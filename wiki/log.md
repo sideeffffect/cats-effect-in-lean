@@ -564,3 +564,7 @@
 - Updated: cats-effect/hotswap-model.md (final-harness run: 86,700 cases agree; per-op counts; default-mix rule of `tpl_hs`; CE-0100 scenario D)
 - Raw: raw/cats-effect/2026-11-30-track-h-hotswap-notes.md
 - CE-0100 priority low → medium: a `get` concurrent with the close hangs the release (default runtime 20/20; a fixed copy 0/40). Found because the self-test bound on blocked outcomes failed.
+
+## [2026-11-30] update | Decision 69 closed (CI evidence)
+- Raw: raw/project-decisions/2026-11-30-decision-69-closed.md
+- Main Lean job: 10.9 min (run 46352887847). Heavy paranoid run 46395044722 on `9a3bbcc`: all 6 kernels pass. The gate-relaxing scope fix was rejected; the strict root-export fix and the partial-constant fix were applied.
