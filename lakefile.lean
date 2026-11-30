@@ -75,7 +75,9 @@ lean_exe leaksmoke where
 lean_lib HeavyProofs where
   roots := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
     -- Phase 7, track P7D: Dispatcher witnesses, battery, refutations (kernel runs in chunks)
-    `CatsEffectInLean.Proofs.Phase7.DispatcherBattery]
+    `CatsEffectInLean.Proofs.Phase7.DispatcherBattery,
+    -- Phase 7, track H: Hotswap refutation (CE-0100), witnesses, battery (kernel runs R01-R10)
+    `CatsEffectInLean.Proofs.Phase7.HotswapBattery]
 
 lean_exe audit_heavy where
   srcDir := "tools"
@@ -109,3 +111,9 @@ lean_exe supsmoke where
 lean_exe dispsmoke where
   srcDir := "tools"
   root := `DispSmoke.Main
+
+-- Phase 7, track H: random-schedule smoke test of the `Hotswap` statements
+-- (`Props/Phase7/Hotswap.lean`), the fixed twin and the battery variants. Not a default target.
+lean_exe hssmoke where
+  srcDir := "tools"
+  root := `HsSmoke.Main

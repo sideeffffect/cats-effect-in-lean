@@ -26,7 +26,9 @@ namespace CatsEffectInLean
 /-- The modules with the heavy proofs (roots of lean_lib `HeavyProofs`). The heavy audit
 imports them. -/
 def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
-  `CatsEffectInLean.Proofs.Phase7.DispatcherBattery]
+  `CatsEffectInLean.Proofs.Phase7.DispatcherBattery,
+  -- Phase 7, track H: Hotswap refutation (CE-0100), witnesses, battery (kernel runs R01-R10)
+  `CatsEffectInLean.Proofs.Phase7.HotswapBattery]
 
 /-- The heavy registry. -/
 def registryHeavy : List Entry := [
@@ -54,7 +56,39 @@ def registryHeavy : List Entry := [
     status := .refuted
     thm := `CatsEffectInLean.Proofs.Phase7.DispatcherBattery.dispNoLostSubmission_refuted
     bug := some "bugs/CE-0090.yaml"
-    note := "Phase 7, track P7D: await = true, pure effects submitted by the use body and by a fiber the body starts; the root joins that fiber after use returned (review batch 16, B1). When the root is done, every accepted submission (it returned: accepted) has run to its end; a rejected or never-made submission claims nothing (review batch 17, B2: the former conclusion threw-or-ran was false for every Dispatcher with c = IO.canceled). Scaladoc DP:130-133. Refuted (CE-0090): parallel(await = true), schedule sched 18 300 (run R32, 370 micro-steps): the body effect runs, the release waits for it, the concurrent submission passes the doneR check, returns (accepted, kernel fact ce0090_accepted_never_run), is queued behind the PoisonPill and never runs. Fixed twin 32 (doneR set before the pill, and the Worker finalizer waits for the pill): the conclusion holds on the same input and schedule (noLost_twin32, R33: task 0 accepted and ran; task 1 threw, not accepted). Satisfiable (noLost_sat, R34: task 0 accepted and ran). A Dispatcher that rejects every submission meets this statement vacuously; its success companion is std.Dispatcher.awaitDrains (submit raises, variant 1, breaks it: awaitDrains_v1, run R02). Heavy (decision 55)." }
+    note := "Phase 7, track P7D: await = true, pure effects submitted by the use body and by a fiber the body starts; the root joins that fiber after use returned (review batch 16, B1). When the root is done, every accepted submission (it returned: accepted) has run to its end; a rejected or never-made submission claims nothing (review batch 17, B2: the former conclusion threw-or-ran was false for every Dispatcher with c = IO.canceled). Scaladoc DP:130-133. Refuted (CE-0090): parallel(await = true), schedule sched 18 300 (run R32, 370 micro-steps): the body effect runs, the release waits for it, the concurrent submission passes the doneR check, returns (accepted, kernel fact ce0090_accepted_never_run), is queued behind the PoisonPill and never runs. Fixed twin 32 (doneR set before the pill, and the Worker finalizer waits for the pill): the conclusion holds on the same input and schedule (noLost_twin32, R33: task 0 accepted and ran; task 1 threw, not accepted). Satisfiable (noLost_sat, R34: task 0 accepted and ran). A Dispatcher that rejects every submission meets this statement vacuously; its success companion is std.Dispatcher.awaitDrains (submit raises, variant 1, breaks it: awaitDrains_v1, run R02). Heavy (decision 55)." },
+  { id := "std.Hotswap.releaseOnce"
+    rows := ["std.NonEmptyHotswap.apply", "std.NonEmptyHotswap.empty", "std.NonEmptyHotswap.swap", "std.NonEmptyHotswap.get", "std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.getOpt", "std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.clear", "std.Hotswap.apply", "std.Hotswap.create", "std.Hotswap.swap", "std.Hotswap.get", "std.Hotswap.clear"]
+    prop := ``Props.Phase7.Hotswap.hsReleaseOnce
+    status := .«open»
+    note := "Phase 7, track H: in every state each acquired resource instance has at most one release (kind 0 NonEmptyHotswap(res), 1 NonEmptyHotswap.empty, 2 Hotswap.create, 3 Hotswap(res); user resources applyFull with user acquire (polled) and release programs; fiber scripts of swap, get.use, getOpt.use, clear with user lease bodies; cancels; late ops on the saved hotswap after the close; any WellFormed user programs, all PChoice schedules). Scaladoc NH:62-64 ('no resources will be leaked'). Satisfiable (CatsEffectInLean.Proofs.Phase7.HotswapBattery.seqSpec_sat, R02.w6: one instance, released once). Wrong functions: swap releases the old resource twice (seqSpec_v8 via statement 6), final finalizer twice (seqSpec_v4). Open: needs a state invariant over Step/SchedP." },
+  { id := "std.Hotswap.noLeak"
+    rows := ["std.NonEmptyHotswap.apply", "std.NonEmptyHotswap.empty", "std.NonEmptyHotswap.swap", "std.NonEmptyHotswap.get", "std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.getOpt", "std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.clear", "std.Hotswap.apply", "std.Hotswap.create", "std.Hotswap.swap", "std.Hotswap.get", "std.Hotswap.clear"]
+    prop := ``Props.Phase7.Hotswap.hsNoLeak
+    status := .«open»
+    note := "Phase 7, track H: when the root is done, every acquired instance was released exactly once, also when acquire, release or a lease body raises or is canceled (kind 0 NonEmptyHotswap(res), 1 NonEmptyHotswap.empty, 2 Hotswap.create, 3 Hotswap(res); user resources applyFull with user acquire (polled) and release programs; fiber scripts of swap, get.use, getOpt.use, clear with user lease bodies; cancels; late ops on the saved hotswap after the close; any WellFormed user programs, all PChoice schedules). Scaladoc NH:27-30, :62-64, :69-70. Satisfiable (seqSpec_sat, R02.w6). Wrong function: the final finalizer drops the release (variant 3, seqSpec_v3 via statement 6). Open." },
+  { id := "std.Hotswap.leaseSafe"
+    rows := ["std.NonEmptyHotswap.apply", "std.NonEmptyHotswap.empty", "std.NonEmptyHotswap.swap", "std.NonEmptyHotswap.get", "std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.getOpt", "std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.clear", "std.Hotswap.apply", "std.Hotswap.create", "std.Hotswap.swap", "std.Hotswap.get", "std.Hotswap.clear"]
+    prop := ``Props.Phase7.Hotswap.hsLeaseSafe
+    status := .«open»
+    note := "Phase 7, track H: no get/getOpt lease starts on a released instance, and no release starts while a lease on the instance is open (kind 0 NonEmptyHotswap(res), 1 NonEmptyHotswap.empty, 2 Hotswap.create, 3 Hotswap(res); user resources applyFull with user acquire (polled) and release programs; fiber scripts of swap, get.use, getOpt.use, clear with user lease bodies; cancels; late ops on the saved hotswap after the close; any WellFormed user programs, all PChoice schedules). Scaladoc NH:66-67, :75-77 ('guarantees that it will not be released while it is being used'). Satisfiable (leaseSafe_sat, R03.w3: a lease that cedes and a concurrent swap). Wrong functions: get without the lock (leaseSafe_v11), getOpt without the lock (leaseSafe_v19). Open." },
+  { id := "std.Hotswap.swapOrder"
+    rows := ["std.NonEmptyHotswap.apply", "std.NonEmptyHotswap.empty", "std.NonEmptyHotswap.swap", "std.NonEmptyHotswap.get", "std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.getOpt", "std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.clear", "std.Hotswap.apply", "std.Hotswap.create", "std.Hotswap.swap", "std.Hotswap.get", "std.Hotswap.clear"]
+    prop := ``Props.Phase7.Hotswap.hsSwapOrder
+    status := .«open»
+    note := "Phase 7, track H: user acquires pure, no clear in the scripts, no cancels: every release before the end of the use body happens while another instance is live (the diagram NH:35-43: r2 acquired, then r1 released). Other inputs as above. Satisfiable (swapOrder_sat, R03.w5: two concurrent swaps). Open." },
+  { id := "std.Hotswap.seqSpec"
+    rows := ["std.NonEmptyHotswap.apply", "std.NonEmptyHotswap.empty", "std.NonEmptyHotswap.swap", "std.NonEmptyHotswap.get", "std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.getOpt", "std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.clear", "std.Hotswap.apply", "std.Hotswap.create", "std.Hotswap.swap", "std.Hotswap.get", "std.Hotswap.clear"]
+    prop := ``Props.Phase7.Hotswap.hsSeqSpec
+    status := .«open»
+    note := "Phase 7, track H: one fiber script, all user programs pure, no late ops, any kind: the run ends Succeeded(()) and the log (acquires, releases, op results) equals the sequential spec seqLog (swap acquires the new resource, then releases the old; get gives the current resource, Some/None for the Option kinds; clear releases; Hotswap#swap returns the new R; the close releases the current). Decision 63 success companion. Satisfiable (seqSpec_sat, R02.w6). Battery: variants 1-10, 12-18, 20 break it (HotswapBattery.seqSpec_v*). Open." },
+  { id := "std.Hotswap.noDeadlock"
+    rows := ["std.NonEmptyHotswap.apply", "std.NonEmptyHotswap.empty", "std.NonEmptyHotswap.swap", "std.NonEmptyHotswap.get", "std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.getOpt", "std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.clear", "std.Hotswap.apply", "std.Hotswap.create", "std.Hotswap.swap", "std.Hotswap.get", "std.Hotswap.clear"]
+    prop := ``Props.Phase7.Hotswap.hsNoDeadlock
+    status := .refuted
+    thm := `CatsEffectInLean.Proofs.Phase7.HotswapBattery.hsNoDeadlock_refuted
+    bug := some "bugs/CE-0100.yaml"
+    note := "Phase 7, track H: all user programs pure, any kind, fiber scripts, cancels and late ops: every stopped run is Succeeded(()), every late op gives the documented IllegalStateException (swap/clear: 'Cannot swap after finalization', NH:69-70, HS:83-86; get/getOpt: 'Hotswap already finalized'), every fiber op succeeds (a Hotswap#swap may give NoSuchElementException under a concurrent clear). Refuted (CE-0100): NonEmptyHotswap(res 0), empty body, late get then late swap, FIFO schedule (run R01): get raises but keeps its semaphore permit, swap acquires resource 1 and waits for acquireN(Long.MaxValue) forever: blocked (CatsEffectInLean.Proofs.Phase7.HotswapBattery.ce0100_blocked). Fixed twin 50 (get gives the permit back before it raises): the conclusion holds on the same input (noDeadlock_twin50). Satisfiable (noDeadlock_sat, R02.w4). Heavy (decision 55: each kernel run about 1 min, 6.5 GB)." }
 ]
 
 end CatsEffectInLean

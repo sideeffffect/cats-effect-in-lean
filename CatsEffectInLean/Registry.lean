@@ -23,6 +23,7 @@ import CatsEffectInLean.Props.Phase7.CountDownLatch
 import CatsEffectInLean.Props.Phase7.CyclicBarrier
 import CatsEffectInLean.Props.Phase7.Supervisor
 import CatsEffectInLean.Props.Phase7.Dispatcher
+import CatsEffectInLean.Props.Phase7.Hotswap
 
 /-!
 # Property registry

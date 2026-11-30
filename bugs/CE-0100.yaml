@@ -1,0 +1,105 @@
+id: CE-0100
+title: "NonEmptyHotswap/Hotswap: get after the close keeps its semaphore permit, so a later swap or clear hangs forever instead of raising"
+status: draft  # found in Phase 7 batch 7.3, track H (2026-11-30) by reading the source; reproduced on v3.7.1, series/3.x, series/3.7.x; refuted in Lean (2026-11-30)
+priority: low
+kind: hang
+area: std
+files:
+  - std/shared/src/main/scala/cats/effect/std/NonEmptyHotswap.scala:131-138  # get: makeFull { poll(semaphore.acquire) *> state.get.flatMap { ... raise } }(_ => semaphore.release)
+  - std/shared/src/main/scala/cats/effect/std/NonEmptyHotswap.scala:114-116  # exclusive = acquireN(Long.MaxValue) / releaseN(Long.MaxValue)
+  - std/shared/src/main/scala/cats/effect/std/NonEmptyHotswap.scala:121-129  # swap: allocate next, then exclusive.mapK(poll).onCancel(fin).surround(swapFinalizer)
+  - std/shared/src/main/scala/cats/effect/std/NonEmptyHotswap.scala:140-150  # swapFinalizer: Finalized -> fin *> raise("Cannot swap after finalization")
+  - std/shared/src/main/scala/cats/effect/std/NonEmptyHotswap.scala:172-180  # getOpt (via hs.get.allocatedCase) and clear = swap(Resource.pure(none))
+  - std/shared/src/main/scala/cats/effect/std/Hotswap.scala:106-119           # deprecated Hotswap: get = nes.getOpt, clear = nes.clear
+  - kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala:942-944    # makeFull = applyFull(poll => acquire(poll).map(a => (a, _ => release(a)))): no release if acquire raises
+functions:
+  - NonEmptyHotswap#get (also getOpt, and the deprecated Hotswap#get)
+  - NonEmptyHotswap#swap, NonEmptyHotswap#clear (Option), Hotswap#swap, Hotswap#clear
+summary: >
+  After the `Resource` of a `NonEmptyHotswap` is finalized, the state is `Finalized`. `get` is
+  `Resource.makeFull { poll => poll(semaphore.acquire) *> state.get.flatMap { case Acquired(r, _) =>
+  F.pure(r); case _ => raise("Hotswap already finalized") } }(_ => semaphore.release)`
+  (NonEmptyHotswap.scala:131-138). On `Finalized` the acquire effect raises after it took a shared
+  permit. `makeFull` registers the release only when the acquire succeeds (Resource.scala:942-944),
+  so the permit is never given back. A later `swap(next)` (or `clear`, which is
+  `swap(Resource.pure(none))`) first allocates `next`, then takes `exclusive` =
+  `semaphore.acquireN(Long.MaxValue)` (:114-116), which can never complete with one permit missing:
+  the call hangs forever, `next` stays acquired and is released only if the caller cancels the
+  `swap` (onCancel). The documented behavior is that a `swap` after the lifetime "will raise an
+  error, but will ensure that all resources are finalized before returning", and that `clear`
+  after the lifetime "results in an error"; without the earlier `get`, `swap` does raise
+  `IllegalStateException("Cannot swap after finalization")` and releases `next`. The deprecated
+  `Hotswap` shares the code (`get` = `nes.getOpt`, which calls `hs.get.allocatedCase`).
+likelihood: >
+  Low. It needs a use of the hotswap after its `Resource` scope ended, which is a misuse; but the
+  Scaladoc defines what `swap` and `clear` do in that case, and the case happens in practice when a
+  hotswap escapes its scope (stored in a field, captured by a callback or a background fiber that
+  outlives the scope, a race between a shutdown and a periodic rotation). Typical shape: a
+  rotation fiber that calls `get` (fails with "Hotswap already finalized", the error is logged
+  and the loop continues) and then `swap`: the fiber hangs instead of failing, and the resource
+  it acquired (a file, a connection) stays open. The reproducer shows the hang on every run under
+  TestControl and on the default runtime.
+maybe_intended: >
+  Unlikely. The code raises a dedicated error for `get` after finalization ("Hotswap already
+  finalized"), and `swap`/`clear` have a dedicated path for the finalized state
+  (`swapFinalizer`: release `next`, then raise "Cannot swap after finalization"). The hang only
+  comes from the permit that the failed `get` keeps. A maintainer can say that any use after the
+  scope is undefined; then the Scaladoc sentences of `swap` and `clear` should go.
+reproducer: reproducers/CE-0100/Repro.scala
+output:
+  # v3.7.1, scripts/run_reproducers.sh CE-0100 (scala-cli), 2026-11-30
+  v3.7.1: |
+    (A) get: Left(IllegalStateException(Hotswap already finalized)); swap: pending after 10 seconds, released=0
+    (B) released at close=1; get: Left(IllegalStateException(Hotswap already finalized)); clear: pending after 10 seconds, released=1
+    (C) swap: raised IllegalStateException(Cannot swap after finalization); released=1
+    (A) default runtime: swap: pending after 1 second, released=0
+    REPRODUCED CE-0100
+  # series/3.x = 3.7.1-89-de84c01 (publishLocal snapshot of origin/series/3.x head
+  # de84c01f76b2f42fcee9d43aba66c82992add103, still the head on 2026-11-30; NonEmptyHotswap.scala,
+  # Hotswap.scala, Semaphore.scala and Resource.scala unchanged on series/3.x since v3.7.1)
+  series/3.x: |
+    (same 4 lines as v3.7.1)
+    REPRODUCED CE-0100
+  # series/3.7.x = 3.7.1-15-2f94201 (publishLocal, 2026-11-10). The head is now c5a5e8dbb7; the
+  # only later change in the four files is f76eb94c1c (cached Resource.liftK), not on this path.
+  series/3.7.x: |
+    (same 4 lines as v3.7.1)
+    REPRODUCED CE-0100
+expected: |
+  (A) swap raises IllegalStateException("Cannot swap after finalization") and the resource it
+  acquired is released (as in (C)); (B) clear raises IllegalStateException. The reproducer then
+  prints "raised ..." for (A) and (B), and its last line is NOT REPRODUCED CE-0100.
+promised_by:
+  - "Scaladoc of NonEmptyHotswap#swap (NonEmptyHotswap.scala:69-70) and Hotswap#swap (Hotswap.scala:69-70): 'If swap is called after the lifetime of the NonEmptyHotswap is over, it will raise an error, but will ensure that all resources are finalized before returning.'"
+  - "Scaladoc of Hotswap#clear (Hotswap.scala:83-86): 'Calling clear after the lifetime of this Hotswap results in an error.'"
+  - "Scaladoc of NonEmptyHotswap#swap (NonEmptyHotswap.scala:62-64): 'In any case, no resources will be leaked.'"
+cause: >
+  `get` takes the shared permit inside the acquire of `Resource.makeFull` and then raises in the
+  same acquire effect; `makeFull` only registers the release for a successful acquire. The
+  exclusive lock needs all `Long.MaxValue` permits.
+possible_fix: >
+  Give the permit back when the state is `Finalized`, for example
+  `poll(semaphore.acquire) *> state.get.flatMap { case Acquired(r, _) => F.pure(r); case _ =>
+  semaphore.release *> raise("Hotswap already finalized") }` (the fixed twin, variant 50 of
+  Std/Hotswap.lean), or read the state in the `use` part (acquire the permit with `makeFull`, then
+  `evalMap` the state check), so that the permit is released by the `Resource` finalizer.
+duplicates:
+  upstream: []
+  related:
+    - "typelevel/cats-effect#3802 (closed) Prevent Hotswap#get from acquiring a lock when there is no Resource present (PR #3922, merged): other get/lock interaction"
+    - "typelevel/cats-effect#3840 (closed) Hotswap#get scaladoc/impl mismatch"
+    - "typelevel/cats-effect#3841 (merged) Acquire exclusive lock before finalizing Hotswap"
+    - "typelevel/cats-effect#3800 (merged) Fix Hotswap#get being blocked by Hotswap#swap"
+    - "typelevel/cats-effect#2050 (closed) Hotswap exposes problems with resource leaks on concurrent access"
+    - "typelevel/cats-effect#4267 (merged) Add NonEmptyHotswap (the current code)"
+  queries:
+    - "gh search issues 'Hotswap get finalized' / 'Hotswap semaphore leak' / 'NonEmptyHotswap get' / 'Hotswap swap hang' / 'Hotswap deadlock' --repo typelevel/cats-effect (2026-11-30): no result"
+    - "gh search issues 'Hotswap' --repo typelevel/cats-effect --limit 30 (2026-11-30): #3527, #1863, #4268, #3802, #3884, #3840, #3473, #3635, #2050, #1325; none about get after the close"
+    - "gh search prs 'Hotswap' --repo typelevel/cats-effect --limit 30 (2026-11-30): #4267, #3542, #3885, #3922, #3800, #3841, #3799, #3480, #2015, #1326 (and version bumps); none changes get after finalization"
+lean:
+  property: CatsEffectInLean.Props.Phase7.Hotswap.hsNoDeadlock
+  theorem: CatsEffectInLean.Proofs.Phase7.HotswapBattery.hsNoDeadlock_refuted
+  registry: CatsEffectInLean/RegistryHeavy.lean (std.Hotswap.noDeadlock, refuted; heavy, decision 55)
+  run: "Proofs/Phase7/HotswapRuns/R01.lean: NonEmptyHotswap(res 0), empty use body, late ops get 0 then swap 1 on the saved hotswap, all user programs IO.pure(()), FIFO schedule, fuel 900 (the run stops after fewer than 200 micro-steps). Kernel facts R01.ref (the run stops and the conclusion of statement 4 fails) and R01.blocked (the stop is blocked; HotswapBattery.ce0100_blocked)."
+  fixed_twin: "variant 50 of Std/Hotswap.lean (not Cats Effect code): get and getOpt give the permit back before they raise on Finalized. Same input and schedule: the run ends Succeeded(()), the late results are 'Hotswap already finalized' and 'Cannot swap after finalization' (R01.twin, HotswapBattery.noDeadlock_twin50). Checked on this input and schedule only (decision 39)."
+  ordinary_inputs: "The input is ordinary for a use after the scope (one get, one swap, pure user code). Without the earlier get, statement 4 holds on the witness noDeadlock_sat (R02.w4: late swap raises 'Cannot swap after finalization', the run ends Succeeded(())). In the difftest, generated cases with a late get then a late swap end blocked on both sides (Scala v3.7.1 and the model agree)."
