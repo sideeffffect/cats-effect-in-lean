@@ -26,7 +26,26 @@ namespace CatsEffectInLean
 /-- The modules with the heavy proofs (roots of lean_lib `HeavyProofs`). The heavy audit
 imports them. -/
 def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
-  `CatsEffectInLean.Proofs.Phase7.DispatcherBattery]
+  `CatsEffectInLean.Proofs.Phase7.DispatcherBattery,
+  -- decision 69: kernel-heavy witness, battery and example modules (see lakefile.lean)
+  `CatsEffectInLean.Proofs.Phase7.SupervisorWitness,
+  `CatsEffectInLean.Proofs.Phase7.QueueBatteryConcOther,
+  `CatsEffectInLean.Proofs.Phase7.QueueWrongFunction,
+  `CatsEffectInLean.Proofs.Phase7.QueueBatteryAsyncOther,
+  `CatsEffectInLean.Proofs.Phase7.SemaphoreWitness,
+  `CatsEffectInLean.Proofs.Phase7.SemaphoreBattery,
+  `CatsEffectInLean.Proofs.Calibration.SyncStepTwin,
+  `CatsEffectInLean.Proofs.Phase7.QueueBatteryConc,
+  `CatsEffectInLean.Proofs.Phase7.LatchWitness,
+  `CatsEffectInLean.Proofs.Phase7.QueueBatteryAsync,
+  `CatsEffectInLean.Proofs.Phase7.LatchBattery,
+  `CatsEffectInLean.Proofs.Phase6.ParTraverseWitness,
+  `CatsEffectInLean.Model.EnumPExamples,
+  `CatsEffectInLean.Proofs.Phase7.QueueBatterySync,
+  `CatsEffectInLean.Proofs.Phase7.QueueWitness,
+  `CatsEffectInLean.Proofs.Phase7.QueueBatteryHonest,
+  `CatsEffectInLean.Model.ResourceUseExamples,
+  `CatsEffectInLean.Proofs.Phase7.QueueBatteryFactory]
 
 /-- The heavy registry. -/
 def registryHeavy : List Entry := [
