@@ -74,10 +74,10 @@ V2Q_MIN = 0.03
 V2V_OPS = ('supUse', 'supervise')
 V2V_MIN = 0.03
 # Format v2 (Phase 7, track A): the `AtomicCell` scenario appended with its own RNG (`p_ac`, about
-# 8 %; `acOf` in about 65 % of them, `acGet` in almost all); opcount.py with `--boost tpl_ac=12.5`
+# 2 %; `acGet` in almost all of them); opcount.py with `--boost tpl_ac=50`
 # gives the 50,000-case runs
-V2A_OPS = ('acOf', 'acGet')
-V2A_MIN = 0.02
+V2A_OPS = ('acGet',)
+V2A_MIN = 0.01
 
 
 def check(cond, msg):

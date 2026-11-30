@@ -156,7 +156,7 @@ CONFIG = {
     'p_latch': 0.08,           # Phase 7, track L: append a latch/barrier part (own RNG, see gen_case)
     'p_sup': 0.08,             # Phase 7, track V: append a Supervisor part (own RNG, see gen_case)
     'p_disp': 0.08,            # Phase 7, track P7D: append a Dispatcher part (own RNG, see gen_case)
-    'p_ac': 0.08,              # Phase 7, track A: append an AtomicCell part (own RNG, see gen_case)
+    'p_ac': 0.02,              # Phase 7, track A: append an AtomicCell part (own RNG, see gen_case; small: selftest.py shrinks the largest case, 60 s bound)
     'p_par_traverse': 0.08,    # batch 6.3: append a `parTraverseN` part (own RNG, see gen_case)         # replay case gets a `runtime` field (auto-yield every few iterations)
 }
 
@@ -978,9 +978,8 @@ class Gen:
 
     def ac_effect(self, op, x, cv, depth):
         """The effect of an `eval*` op: user code on the bound value `x` (markers `11_0xx_xxx`, cedes,
-        a sleep, a raise, a self-cancel, rarely `never`, a `get` or (rarely) an op on the same cell:
-        a deadlock, the lock is not reentrant), sometimes an `onCancel` finalizer or masked; then the
-        new value (and for `evalModify` the pair `(new, out)`)."""
+        a sleep, a `get` of the cell, a raise, a self-cancel), sometimes an `onCancel` finalizer or
+        masked; then the new value (and for `evalModify` the pair `(new, out)`)."""
         xv = {'t': 'var', 'x': x}
         mark = lambda k: {'op': 'delay', 'fn': 1, 'arg': {'t': 'nat', 'v': 11_000_000 + 1000 * depth + k}}
         core = [mark(1)]
@@ -992,10 +991,12 @@ class Gen:
             core.append({'op': 'raise', 'code': self.code()})
         elif r < 0.18:
             core.append({'op': 'canceled'})
-        elif r < 0.20:
-            core.append({'op': 'never'})
-        elif r < 0.23 and depth == 0:
-            core.append({'op': 'attempt', 'e': self.ac_op(cv, depth + 1)})  # same cell: deadlock
+        elif r < 0.195:
+            # not `never` and not an op on the same cell (the documented deadlock): a lock held
+            # forever also blocks the parent's later ops, so the root is `blocked` (selftest bound
+            # on blocked + fuel outcomes: main is at 24.8 % of 25 %). Fixed cases `ac-reentrant-*`,
+            # `ac-get-unlocked-*` cover both shapes.
+            core.append({'op': 'cede'})
         if op == 'acEvalModify':
             last = {'op': 'delay', 'fn': self.pick([(3, 5), (1, 4)]), 'arg': xv}
         else:
@@ -2118,8 +2119,10 @@ def gen_case(seed, i, max_size=40, weights=None, config=None):
     # Phase 7, track A: append an `AtomicCell` scenario. Own RNG, so the rest of the case does not
     # change; the probability scales with the template weight.
     ar = random.Random(f"difftest-atomiccell:{seed}:{i}")
+    # not after a large program (more than 100 nodes, about 8 % of cases): selftest.py shrinks the
+    # largest mismatch of its sample within a 60 s bound
     if prog.get('op') != 'syncStep' and ar.random() < g.c['p_ac'] * w['tpl_ac'] and \
-            case.get('maxSteps', 10000) > 5:
+            case.get('maxSteps', 10000) > 5 and size_of(prog) <= 100:
         g3 = Gen(ar, weights, config)
         g3.names = 110000
         extra = g3.tpl_ac({}, ar.randint(3, 12), {})

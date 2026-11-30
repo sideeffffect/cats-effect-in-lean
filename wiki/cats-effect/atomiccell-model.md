@@ -14,7 +14,7 @@ Phase 7, batch 7.3, track A. Mirror of `std.AtomicCell` with `F = IO`: both impl
 | `CatsEffectInLean/Std/AtomicCell.lean` | Mirror (`AL` closures, `opIO`, `ofIO`, `emptyIO`); variants for the battery |
 | `CatsEffectInLean/Props/Phase7/AtomicCell.lean` | Harness (`HS`, `SQ`, behaviours `BH`), `seqSpec`, the 4 statements |
 | `CatsEffectInLean/Proofs/Phase7/AtomicCellDefs.lean` | `UserOK u0`, `breaks_of_*` lemmas (default build) |
-| `Proofs/Phase7/AtomicCellBattery{A,B,C}.lean`, `AtomicCellWitness*.lean` | Kernel runs (lean_lib `TwinChecks`) |
+| `Proofs/Phase7/AtomicCellBattery{A,B,C}.lean`, `AtomicCellWitness.lean`, `AtomicCellWitnessConc.lean` | Kernel runs (lean_lib `TwinChecks`) |
 | `tools/AcSmoke/Main.lean` | `lake exe acsmoke`: random-schedule smoke of the statements and variants |
 | `difftest/cases/gen_atomiccell.py`, `atomiccell.jsonl` | 36 fixed difftest cases |
 
@@ -34,6 +34,11 @@ Phase 7, batch 7.3, track A. Mirror of `std.AtomicCell` with `F = IO`: both impl
 | `std.AtomicCell.evalModify.exclusive` | All user code (`UserOK`), fibers, cancels, schedules: at most one counted `eval*` effect runs at a time | `excl_sat`; variant 100 (no lock) gives 2 |
 | `std.AtomicCell.noLostUpdate` | `+1` updates (succeed, raise, self-cancel), readers, cancels, joins: `Succeeded(fin)` (lock free at the end), `init + okJoined ≤ fin ≤ init + okOps`, joined outcomes match the behaviour, reader values non-decreasing in `[init, fin]` | `nlu_sat`; `update` drops |
 | `std.AtomicCell.implTwin` | `AsyncImpl` and `ConcurrentImpl`: same halts and traces, both directions | `twin_sat` |
+
+## Results (2026-11-30)
+
+- Smoke (`lake exe acsmoke 100`): Cats Effect v3.7.1 (variant 0) has 0 violations in 100 random samples of each statement (all `acSeqSpec` samples in the domain). Variant 100 breaks `acExclusive` in 19 of 100. Every meaningful battery variant breaks `acSeqSpec` or `acNoLostUpdate` in random samples; the variants that never break are the rows marked meaningless (`get`/`set` doubles, `of`/`empty` drops and doubles). `acTwin`: 100 of 100 FIFO samples equal.
+- Kernel (lean_lib `TwinChecks`, machine under load 25-65): battery parts A 1:14 (3.2 GB), B 3:37 (4.9 GB), C 2:37 (5.3 GB); `AtomicCellWitness` 3:17 (3.1 GB); `AtomicCellWitnessConc` 2:49 (6.1 GB). An 11-operation script run needed more than 6 GB and 3 min alone: witnesses use one-operation scripts. Twelve `decide +kernel` goals in one `refine` hit the heartbeat limit: one theorem per run.
 
 ## Gotchas
 

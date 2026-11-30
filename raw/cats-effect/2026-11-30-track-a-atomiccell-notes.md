@@ -73,3 +73,11 @@ cats-core 2.13.0 sources (`cats/FlatMap.scala`, `cats/SemigroupalArityFunctions.
   `acNoLostUpdate` broken by an `update` that drops its write.
 - Battery kernel cost: about 5 s and 2.6-5.3 GB per row; three modules of 14-16 rows take 1.2 to
   3.6 min each (machine under load).
+- Smoke `acsmoke 100`: v0 0 violations (4 statements); variant 100 breaks `acExclusive` 19/100; all
+  meaningful variants break in samples; the never-breaking ones are the meaningless rows.
+- Witness costs: 11-op script > 6 GB, > 3 min (dropped); `AtomicCellWitness` 3:17, 3.1 GB;
+  `AtomicCellWitnessConc` 2:49, 6.1 GB. `refine ⟨…⟩ <;> decide +kernel` over 12 runs: heartbeat
+  timeout (200000); one theorem per run works.
+- `pkill -f <pattern>` killed the calling shell (the pattern was in its own command line): stop
+  processes by PID.
+
