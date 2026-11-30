@@ -76,7 +76,7 @@ lean_lib HeavyProofs where
   roots := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
     -- Phase 7, track P7D: Dispatcher witnesses, battery, refutations (kernel runs in chunks)
     `CatsEffectInLean.Proofs.Phase7.DispatcherBattery,
-    -- Phase 7, track H: Hotswap refutation (CE-0100), witnesses, battery (kernel runs R01-R10)
+    -- Phase 7, track H: Hotswap refutation (CE-0100), witnesses, battery (kernel runs HotswapRuns/R_*, in chunks)
     `CatsEffectInLean.Proofs.Phase7.HotswapBattery]
 
 lean_exe audit_heavy where

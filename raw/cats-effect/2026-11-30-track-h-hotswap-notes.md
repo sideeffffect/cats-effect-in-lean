@@ -49,5 +49,9 @@ against the real library yet.
   `swap` in the root: both sides stop `blocked`.
 - Kernel cost: one run of about 200 micro-steps with `decide +kernel` takes about 65 s and 6.5 GB.
   A conjunction of several observations of the same run evaluates the run once per observation
-  (no sharing): 212 s and 10 GB for three. So each kernel fact is one observation equal to a
-  literal (`tools/HsRuns/gen.py`).
+  (no sharing): 212 s and 10 GB for three. A module of three one-observation facts still peaked at
+  10.1 GB (a longer run). So the runs are checked in chunks of 70 micro-steps (state literals,
+  as track P7D): about 35 s and 4.4 GB per chunk. The `Repr` of a state inside a task (`cur = some
+  {...}`) is not valid Lean syntax when it spans lines (field columns); one line
+  (`Format.pretty _ 1000000`) parses. The root runs about 150 micro-steps without a task switch,
+  so chunk boundaries cannot wait for `cur = none`.

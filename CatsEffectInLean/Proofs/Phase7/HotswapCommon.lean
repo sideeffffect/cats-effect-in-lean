@@ -109,4 +109,44 @@ theorem dead_break_h {v kind : Nat} {fs : List (List Op)} {late : List Op} {h : 
     (hh : (runK kind P3 fs late v).halt = some h) (hne : h ≠ .done (.succeeded .unit)) :
     ¬ hsNoDeadlockV v := fun hs => hne (hs u kind P3 P3 P3 fs [] late allWF_P3 hk pure_P3 900 [] h hh).1
 
+/-! ## Chunks of a run (kernel memory, decision 55)
+
+One `decide +kernel` over a whole run needs up to 10 GB. So a run is checked in chunks, as track
+P7D does it (`DispatcherCommon`): the state after `a` micro-steps is written out as a literal
+(generated from `Repr`), one kernel check shows that the run reaches it, and the next chunk starts
+from it. -/
+
+section
+variable {M : Type} (cfg : Config) (mm : MaskModel M) (e : UserEnv)
+
+theorem runP_halted : ∀ (fuel : Nat) (cs : List PChoice) (s : Sched M), s.halt.isSome →
+    runSchedStateP cfg mm e fuel cs s = s
+  | 0, _, _, _ => rfl
+  | fuel + 1, cs, s, h => by
+    cases hs : s.halt with
+    | none => simp [hs] at h
+    | some _ => simp [runSchedStateP, hs]
+
+theorem runP_add : ∀ (a b : Nat) (cs : List PChoice) (s : Sched M),
+    runSchedStateP cfg mm e (a + b) cs s =
+      runSchedStateP cfg mm e b (cs.drop a) (runSchedStateP cfg mm e a cs s)
+  | 0, b, cs, s => by simp [runSchedStateP]
+  | a + 1, b, cs, s => by
+    rw [show a + 1 + b = (a + b) + 1 by omega]
+    cases hs : s.halt with
+    | some _ =>
+      simp only [runSchedStateP, hs]
+      exact (runP_halted cfg mm e b _ s (by simp [hs])).symm
+    | none =>
+      simp only [runSchedStateP, hs]
+      rw [runP_add a b cs.tail]
+      cases cs <;> simp
+
+end
+
+/-- `runK` as a run of the scheduler (the form the chunks rewrite). -/
+theorem runK_eq (kind : Nat) (bs : List IO) (fs : List (List Op)) (late : List Op) (v : Nat) :
+    runK kind bs fs late v = runSchedStateP {} counterMaskModel (env P3 P3 bs u) 900 []
+      (Sched.init counterMaskModel (prog kind fs [] late v)) := rfl
+
 end CatsEffectInLean.Proofs.Phase7.HotswapCommon

@@ -243,7 +243,7 @@ New ops, each one `IO#` entry point. `"v":2`; a v2 op in a v0/v1 case is a decod
 
 | op | fields | term |
 |----|--------|------|
-| `hsUse` | `kind` (0-3), `res` (kinds 0, 3), `x`, `k` | kind 0 `NonEmptyHotswap[IO, Val](I_R(res))`, 1 `NonEmptyHotswap.empty[IO, Val]`, 2 `Hotswap.create[IO, Val]`, 3 `Hotswap[IO, Val](I_R(res))`; then `.use(h => I(k)[x := hs(h.newHs(kind, h))])` (kind 3: `x := pair(hs, r)`) |
+| `hsUse` | `kind` (0-3), `res` (kinds 0, 3), `x`, `k` | kind 0 `NonEmptyHotswap(I_R(res))`, 1 `NonEmptyHotswap.empty`, 2 `Hotswap.create`, 3 `Hotswap(I_R(res))` (all with `F = IO`, `R = Val`); then `.use(h => I(k)[x := hs(h.newHs(kind, h))])` (kind 3: `x := pair(hs, r)`) |
 | `hsSwap` | `h`, `res` | kind 0: `swap(I_R(res)).as(VUnit)`; kind 1: `swap(I_R(res).map(Some(_))).as(VUnit)`; `Hotswap`: `swap(I_R(res))` (returns `R`) |
 | `hsGet` | `h`, `y`, `e` | kind 0: `get.use(y => I(e))`; kind 1: `getOpt.use(o => I(e)[y := optVal(o)])`; `Hotswap`: `get.use(o => ...)`; `optVal`: `Some(v)` → `right(v)`, `None` → `left(unit)` |
 | `hsClear` | `h` | `clear.as(VUnit)` (kinds 1, 2; kind 0 is ill-typed) |

@@ -540,3 +540,10 @@
 ## [2026-11-30] ingest | Phase 7 batch 7.3 start (decisions 68–69)
 - Updated: methodology/project-plan.md
 - Raw: raw/project-decisions/2026-11-30-phase7-batch3-start.md
+
+## [2026-11-30] ingest | Track H: Hotswap mirror, difftest, statements, CE-0100
+- Created: cats-effect/hotswap-model.md
+- Updated: methodology/difftest-program-format.md (track H ops), index.md
+- Raw: raw/cats-effect/2026-11-30-track-h-hotswap-notes.md
+- Decision (track H): inventory rows `std.Hotswap.apply`, `std.Hotswap.create` were `excluded` ("trivial: deprecated shim"); `create` builds its own `swap` (`nes.swap(next.map(_.some)) *> get.use(_.get.pure[F])`), so they are mirrored and now `modelled` with the other 9 rows (settled by the refuted entry `std.Hotswap.noDeadlock`).
+- Difftest model bug fixed: `raise` is an `Error` node (7 of 1,500 cases had `steps` one off).

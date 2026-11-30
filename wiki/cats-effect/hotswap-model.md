@@ -14,7 +14,7 @@ Phase 7, batch 7.3, track H. Mirror of `std.NonEmptyHotswap` and the deprecated 
 | `Std/Hotswap.lean` | Mirror: closures `HL`, descriptors `HD`, `useIO` (4 factory kinds + `use`), `swapIO`, `getUseIO`, `getOptUseIO`, `clearIO`, `hswapIO`; variants 1-20 (battery), 50 (fixed twin) |
 | `Props/Phase7/Hotswap.lean` | Harness `HH` (instrumented user resources, fiber scripts, late ops), six statements `hsXV v`, `seqLog` |
 | `Proofs/Phase7/HotswapCommon.lean` | `WellFormed` of the run inputs, `runK`, the break lemmas (light) |
-| `Proofs/Phase7/HotswapRuns/R*.lean` | Kernel facts, one observation of one run each (generated, `tools/HsRuns/gen.py`); heavy |
+| `Proofs/Phase7/HotswapRuns/R_<run>.lean` | Kernel runs in chunks of 70 micro-steps (state literals), the observations of the last chunk (generated, `tools/HsRuns/gen.py`, `Dump.lean`); heavy |
 | `Proofs/Phase7/HotswapBattery.lean` | CE-0100 refutation, fixed twin, witnesses, battery (heavy root) |
 | `tools/HsSmoke/Main.lean` | `lake exe hssmoke [runs]` |
 | `difftest/src/main/scala/cats/effect/std/HotswapShim.scala` | The deprecated `Hotswap` without deprecation warnings |
@@ -50,7 +50,7 @@ Battery (decision 63, kernel, `HotswapBattery`): factory, `swap`, `get.use`, `cl
 
 ## CE-0100
 
-`get` = `makeFull { poll => poll(semaphore.acquire) *> state.get.flatMap { ...; case _ => raise } }(_ => release)`: on `Finalized` the acquire raises after it took a permit, and `makeFull` registers no release. A later `swap` allocates `next`, then waits in `acquireN(Long.MaxValue)` forever; `next` stays open. Scaladoc: a `swap` after the lifetime "will raise an error, but will ensure that all resources are finalized"; `Hotswap#clear` after the lifetime "results in an error". Priority low (use after the scope), likely not intended. Lean: `hsNoDeadlock_refuted` (run R01, blocked); fixed twin 50 (`semaphore.release *> raise`). Reproducer: v3.7.1, series/3.x, series/3.7.x.
+`get` = `makeFull { poll => poll(semaphore.acquire) *> state.get.flatMap { ...; case _ => raise } }(_ => release)`: on `Finalized` the acquire raises after it took a permit, and `makeFull` registers no release. A later `swap` allocates `next`, then waits in `acquireN(Long.MaxValue)` forever; `next` stays open. Scaladoc: a `swap` after the lifetime "will raise an error, but will ensure that all resources are finalized"; `Hotswap#clear` after the lifetime "results in an error". Priority low (use after the scope), likely not intended. Lean: `hsNoDeadlock_refuted` (run `ref`, 156 micro-steps, blocked); fixed twin 50 (`semaphore.release *> raise`). Reproducer: v3.7.1, series/3.x, series/3.7.x.
 
 ## See Also
 

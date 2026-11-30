@@ -1,111 +1,122 @@
 #!/usr/bin/env python3
 """Generate the kernel-run modules of track H (Hotswap refutation, fixed twin, witnesses, battery).
 
-Each fact is one observation of one run (`HotswapCommon.runK`): its `halt`, its log (`logS`) or its
-instance table, equal to a literal, proved by `decide +kernel` (the kernel evaluates the run once
-per fact: a conjunction of several observations would evaluate it once per observation; about
-1 min and 6.5 GB per fact). The literals come from `#eval` (step 1, written to a scratch file).
+Each run (`HotswapCommon.runK`, fuel 900, FIFO schedule) is checked in chunks (kernel memory,
+decision 55; one `decide +kernel` over a whole run needs up to 10 GB): `tools/HsRuns/Dump.lean`
+prints the state every CHUNK micro-steps and the final observations; module `R_<run>` writes each
+state as a literal (one line, from `Repr`), proves by `decide +kernel` that the run reaches it from
+the previous one (about 35 s and 4.4 GB per chunk of 70), composes the chunks (`runP_add`) into
+`eq_fin : runK ... = <last chunk>`, and proves each observation (`halt`, the log, the instance table)
+of the last chunk equal to its literal.
 
-Usage: python3 tools/HsRuns/gen.py   (writes CatsEffectInLean/Proofs/Phase7/HotswapRuns/*.lean and
-prints the theorem lines for HotswapBattery.lean)
+Usage: python3 tools/HsRuns/gen.py [run names...]   (default: all; writes
+CatsEffectInLean/Proofs/Phase7/HotswapRuns/R_<run>.lean)
 """
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'CatsEffectInLean' / 'Proofs' / 'Phase7' / 'HotswapRuns'
 NS = 'CatsEffectInLean.Proofs.Phase7.HotswapRuns'
-PER_MODULE = 3
+CHUNK = 70
+FUEL = 900
+DONE = 'some (CatsEffectInLean.Model.Summary.done (CatsEffectInLean.Model.Outcome.succeeded (CatsEffectInLean.Model.Val.unit)))'
 
-S6A = ('0 P3 [[.swap 1, .get 0]] []', '0', '[.swap 1, .get 0]')
-S6B = ('2 P3 [[.swap 1, .clear]] []', '2', '[.swap 1, .clear]')
-S6C = ('2 P3 [[.get 0]] []', '2', '[.get 0]')
-# name: (input, variant, observations, doc)
+S6A = ('0', 'P3', '[[.swap 1, .get 0]]', '[]')
+S6B = ('2', 'P3', '[[.swap 1, .clear]]', '[]')
+S6C = ('2', 'P3', '[[.get 0]]', '[]')
+# name: ((kind, bs, fs, late), variant, observations, doc); the same inputs as `Dump.inputOf`
 RUNS = {
-    'ref': ('0 P3 [] [.get 0, .swap 1]', 0, ['halt'], 'CE-0100: v3.7.1, late `get` then late `swap`'),
-    'twin': ('0 P3 [] [.get 0, .swap 1]', 50, ['halt', 'log'], 'fixed twin 50 on the CE-0100 input'),
-    'w4': ('0 P3 [[.swap 1, .get 0]] [.swap 2]', 0, ['halt', 'log'], 'witness of statement 4'),
-    'w6': ('2 P3 [[.swap 1, .get 0, .clear, .get 0]] []', 0, ['halt', 'log', 'insts'], 'witness of statements 6, 1, 2, 3'),
-    'w5': ('0 P3 [[.swap 1], [.swap 2]] []', 0, ['halt', 'log'], 'witness of statement 5'),
-    'w3': ('0 C3 [[.get 0], [.swap 1]] []', 0, ['halt', 'log'], 'witness of statement 3'),
-    'v11': ('0 C3 [[.get 0], [.swap 1]] []', 11, ['log'], 'variant 11 (get without the lock), statement 3'),
-    'v19': ('2 C3 [[.swap 0], [.get 0], [.swap 1]] []', 19, ['log'], 'variant 19 (getOpt without the lock), statement 3'),
+    'ref': (('0', 'P3', '[]', '[.get 0, .swap 1]'), 0, ['halt'], 'CE-0100: v3.7.1, late `get` then late `swap`'),
+    'twin': (('0', 'P3', '[]', '[.get 0, .swap 1]'), 50, ['halt', 'log'], 'fixed twin 50 on the CE-0100 input'),
+    'w4': (('0', 'P3', '[[.swap 1, .get 0]]', '[.swap 2]'), 0, ['halt', 'log'], 'witness of statement 4'),
+    'w6': (('2', 'P3', '[[.swap 1, .get 0, .clear, .get 0]]', '[]'), 0, ['halt', 'log', 'insts'], 'witness of statements 6, 1, 2, 3'),
+    'w5': (('0', 'P3', '[[.swap 1], [.swap 2]]', '[]'), 0, ['halt', 'log'], 'witness of statement 5'),
+    'w3': (('0', 'C3', '[[.get 0], [.swap 1]]', '[]'), 0, ['halt', 'log'], 'witness of statement 3'),
+    'v11': (('0', 'C3', '[[.get 0], [.swap 1]]', '[]'), 11, ['log'], 'variant 11 (get without the lock), statement 3'),
+    'v19': (('2', 'C3', '[[.swap 0], [.get 0], [.swap 1]]', '[]'), 19, ['log'], 'variant 19 (getOpt without the lock), statement 3'),
 }
 for v in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12]:
-    RUNS[f'v{v}'] = (S6A[0], v, ['halt', 'log?'], f'variant {v}, statement 6')
+    RUNS[f'v{v}'] = (S6A, v, ['halt', 'log?'], f'variant {v}, statement 6')
 for v in [13, 14, 15, 16]:
-    RUNS[f'v{v}'] = (S6B[0], v, ['halt', 'log?'], f'variant {v}, statement 6')
+    RUNS[f'v{v}'] = (S6B, v, ['halt', 'log?'], f'variant {v}, statement 6')
 for v in [17, 18, 20]:
-    RUNS[f'v{v}'] = (S6C[0], v, ['halt', 'log?'], f'variant {v}, statement 6')
+    RUNS[f'v{v}'] = (S6C, v, ['halt', 'log?'], f'variant {v}, statement 6')
 
 OBS = {'halt': '({r}).halt', 'log': 'logS ({r})', 'insts': 'instances (refsOf ({r}))'}
 
 
-def run_expr(name):
-    inp, v, _, _ = RUNS[name]
-    return f'runK {inp} {v}'
-
-
-def evaluate():
-    lines = ['import CatsEffectInLean.Proofs.Phase7.HotswapCommon',
-             'open CatsEffectInLean.Model CatsEffectInLean.Props.Phase7.Hotswap CatsEffectInLean.Proofs.Phase7.HotswapCommon',
-             'def pr {α} [Repr α] (k : String) (x : α) : IO Unit := IO.println (k ++ "|" ++ (Std.Format.pretty (repr x) 1000000))']
-    for name, (_, _, obs, _) in RUNS.items():
-        for o in ['halt', 'log', 'insts']:
-            lines.append(f'#eval pr "{name}.{o}" ({OBS[o].format(r=run_expr(name))})')
-    with tempfile.NamedTemporaryFile('w', suffix='.lean', delete=False, dir=ROOT / '.lake') as f:
-        f.write('\n'.join(lines) + '\n')
-        path = f.name
-    out = subprocess.run(['lake', 'env', 'lean', path], cwd=ROOT, capture_output=True, text=True)
-    Path(path).unlink()
-    vals = {}
-    for ln in out.stdout.splitlines():
-        if '|' in ln:
+def dump(name):
+    out = subprocess.run(['lake', 'env', 'lean', '--run', 'tools/HsRuns/Dump.lean', name, str(CHUNK)],
+                         cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
+    states, obs, end = [], {}, None
+    i = 0
+    while i < len(out):
+        ln = out[i]
+        if ln.startswith('step '):
+            states.append((int(ln.split()[1]), out[i + 1]))
+            i += 2
+            continue
+        if ln.startswith('end '):
+            end = int(ln.split()[1])
+        elif '|' in ln:
             k, v = ln.split('|', 1)
-            vals[k] = v
-    if out.returncode != 0 or not vals:
-        sys.exit(out.stdout + out.stderr)
-    return vals
+            obs[k] = v
+        i += 1
+    return states, end, obs
 
 
-DONE = 'some (CatsEffectInLean.Model.Summary.done (CatsEffectInLean.Model.Outcome.succeeded (CatsEffectInLean.Model.Val.unit)))'
+def gen(name):
+    (kind, bs, fs, late), v, wanted, doc = RUNS[name]
+    states, end, obs = dump(name)
+    envx = f'(env P3 P3 {bs} u)'
+    s0 = f'(Sched.init counterMaskModel (prog {kind} {fs} [] {late} {v}))'
+    runk = f'runK {kind} {bs} {fs} {late} {v}'
+    L = [f'import CatsEffectInLean.Proofs.Phase7.HotswapCommon', '',
+         f'/-! Kernel run `{name}` of track H (`Hotswap`, Phase 7): {doc}. {end} micro-steps.',
+         'Generated by `tools/HsRuns/gen.py` (decision 55): chunk states as literals (from `Repr`), the',
+         'kernel check of each chunk, the composition `eq_fin`, the observations of the last chunk. -/', '',
+         f'namespace {NS}', '', 'open CatsEffectInLean.Model', 'open CatsEffectInLean.Props.Phase7.Hotswap',
+         'open CatsEffectInLean.Proofs.Phase7.HotswapCommon', '', f'namespace {name}', '']
+    prev, prev_k = s0, 0
+    for i, (k, lit) in enumerate(states, 1):
+        L += [f'/-- The state after {k} micro-steps. -/', f'def S{i} : Sched CounterMask :=', f'  {lit}', '',
+              'set_option maxRecDepth 100000 in',
+              f'theorem reach{i} : runSchedStateP {{}} counterMaskModel {envx} {k - prev_k} [] {prev} = S{i} := by',
+              '  decide +kernel', '']
+        prev, prev_k = f'S{i}', k
+    rest = FUEL - prev_k
+    last = f'runSchedStateP {{}} counterMaskModel {envx} {rest} [] {prev}'
+    split = ' + ('.join([str(CHUNK if False else (states[i][0] - (states[i - 1][0] if i else 0))) for i in range(len(states))] + [str(rest)]) + ')' * len(states)
+    rws = ''.join(f'runP_add, List.drop_nil, reach{i}, ' for i in range(1, len(states) + 1))
+    L += [f'/-- `runK` is the last chunk. -/', f'theorem eq_fin : {runk} = {last} := by',
+          f'  rw [runK_eq, show ({FUEL} : Nat) = {split} from rfl, {rws.rstrip(", ")}]' if states else '  rfl', '',
+          f'end {name}', '']
+    facts = []
+    for o in wanted:
+        if o == 'log?':
+            if obs['halt'] != DONE:
+                continue
+            o = 'log'
+        lhs = OBS[o].format(r=runk)
+        facts.append(f'{name}_{o}')
+        L += ['set_option maxRecDepth 100000 in', f'/-- {doc[0].upper() + doc[1:]}: {o}. -/',
+              f'theorem {name}_{o} : {lhs} = {obs[o]} := by', f'  rw [{name}.eq_fin]; decide +kernel', '']
+    L.append(f'end {NS}')
+    (OUT / f'R_{name}.lean').write_text('\n'.join(L) + '\n')
+    return end, len(states), facts
 
 
 def main():
-    vals = evaluate()
-    facts = []  # (fact name, lean statement, doc)
-    for name, (inp, v, obs, doc) in RUNS.items():
-        for o in obs:
-            if o == 'log?':
-                if vals[f'{name}.halt'] != DONE:
-                    continue
-                o = 'log'
-            lhs = OBS[o].format(r=run_expr(name))
-            facts.append((f'{name}_{o}', f'{lhs} = {vals[name + "." + o]}', f'{doc}: {o}'))
-    mods = [facts[i:i + PER_MODULE] for i in range(0, len(facts), PER_MODULE)]
-    for old in OUT.glob('R*.lean'):
-        old.unlink()
     OUT.mkdir(parents=True, exist_ok=True)
-    names = []
-    for i, fs in enumerate(mods, 1):
-        m = f'R{i:02d}'
-        names.append(m)
-        body = [f'import CatsEffectInLean.Proofs.Phase7.HotswapCommon', '',
-                f'/-! Kernel facts {m} of track H (`Hotswap`, Phase 7). Generated by `tools/HsRuns/gen.py`: one',
-                'observation of one run (`HotswapCommon.runK`) per fact, the literal from `#eval`, checked by',
-                '`decide +kernel` (about 1 min, 6.5 GB each). Heavy module (decision 55). -/', '',
-                f'namespace {NS}', '', 'open CatsEffectInLean.Model', 'open CatsEffectInLean.Props.Phase7.Hotswap',
-                'open CatsEffectInLean.Proofs.Phase7.HotswapCommon', '']
-        for fname, stmt, doc in fs:
-            body += ['set_option maxRecDepth 100000 in', f'/-- {doc[0].upper() + doc[1:]}. -/',
-                     f'theorem {fname} : {stmt} := by', '  decide +kernel', '']
-        body.append(f'end {NS}')
-        (OUT / f'{m}.lean').write_text('\n'.join(body) + '\n')
-    for fname, _, _ in facts:
-        print(fname)
-    print('modules', ' '.join(names))
+    names = sys.argv[1:] or list(RUNS)
+    if not sys.argv[1:]:
+        for old in OUT.glob('R*.lean'):
+            old.unlink()
+    for n in names:
+        end, k, facts = gen(n)
+        print(f'R_{n}: {end} micro-steps, {k} chunks, facts {" ".join(facts)}', flush=True)
 
 
 if __name__ == '__main__':

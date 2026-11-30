@@ -60,7 +60,7 @@ def gen (seed : Nat) (pure seq noClear : Bool) : Inp := Id.run do
     x := next x
     r := r.push (x / 16)
   pick := fun i => r[i % 64]!
-  let prog (i : Nat) : IO := if pure then .pure .unit else progs[pick i % progs.size]!
+  let prog (i : Nat) : IO := if pure then .pure .unit else progs.getD (pick i % progs.size) (.pure .unit)
   let op (i : Nat) : Op :=
     match pick i % (if noClear then 3 else 4) with
     | 0 => .swap (pick (i + 1) % 3)
