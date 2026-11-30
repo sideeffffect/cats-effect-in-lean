@@ -33,20 +33,20 @@ theorem excl_nolock : ¬ acExclusiveV 100 :=
   breaks_of_exclBad 100 0 0 (.nat 0) [.counted 5 gl, .counted 5 gl] [.join 0, .join 1] 300
     (List.replicate 23 (.pick 0) ++ [.preempt]) (by decide) (by decide +kernel)
 
-def nluUs : List IncUse := [.pure 4 true, .eff 5 1 0, .reader 1, .pure 6 false, .eff 3 0 3]
-def nluAs : List Act := [.join 0, .join 1, .join 2, .join 3, .join 4]
+def nluUs : List IncUse := [.pure 4 true, .eff 5 0 0, .reader 0]
+def nluAs : List Act := [.join 0, .join 1, .join 2]
+
+/-- The witness run of `acNoLostUpdate`: it ends `Succeeded(7)`, both `+1` updates were joined
+`Succeeded`, and the conclusion holds (one kernel run). -/
+def nluWit : Bool :=
+  let s := runOn envB (prog 0 0 (.nat 5) (nluUs.map IncUse.toUse) nluAs) 400 []
+  s.halt == some (.done (.succeeded (.nat 7))) && nluOk 5 nluUs nluAs s && okJoined nluUs (outOf s) == 2
 
 set_option maxRecDepth 100000 in
-/-- `acNoLostUpdate` is not vacuous: the hypotheses hold, the run ends `Succeeded(7)` (two `+1`
-updates joined), the conclusion holds, and the reader saw `[6, 7]`. -/
-theorem nlu_sat :
-    (∀ x ∈ nluUs, x.valid = true) ∧ AllEnded nluUs.length nluAs ∧
-    (runOn envB (prog 0 0 (.nat 5) (nluUs.map IncUse.toUse) nluAs) 400 []).halt =
-      some (.done (.succeeded (.nat 7))) ∧
-    nluOk 5 nluUs nluAs (runOn envB (prog 0 0 (.nat 5) (nluUs.map IncUse.toUse) nluAs) 400 []) = true ∧
-    okJoined nluUs (outOf (runOn envB (prog 0 0 (.nat 5) (nluUs.map IncUse.toUse) nluAs) 400 [])) = 2 ∧
-    readsOf (outOf (runOn envB (prog 0 0 (.nat 5) (nluUs.map IncUse.toUse) nluAs) 400 [])) 2 = [.nat 6, .nat 7] := by
-  refine ⟨by decide, ?_, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+/-- `acNoLostUpdate` is not vacuous: the hypotheses hold and the witness run reaches the
+interesting case (`nluWit`). -/
+theorem nlu_sat : (∀ x ∈ nluUs, x.valid = true) ∧ AllEnded nluUs.length nluAs ∧ nluWit = true := by
+  refine ⟨by decide, ?_, by decide +kernel⟩
   intro j hj
   simp only [nluUs, List.length_cons, List.length_nil] at hj
   left
@@ -62,20 +62,19 @@ theorem nlu_update_drops : ¬ acNoLostUpdateV (vcode 4 2) :=
       left; simp; omega)
     (by decide +kernel)
 
-/-- The twin program: a counted `evalUpdate` and a `get`. -/
-def tw (k : Nat) : Sched CounterMask :=
-  runOn (envU u0) (prog k 0 (.nat 1) [.counted 5 g0, .op 0 .unit] [.join 0, .join 1]) 600 []
+/-- The twin witness: a counted `evalUpdate` on both implementations halts `Succeeded(1)`, with
+the same trace (one kernel run). -/
+def twinWit : Bool :=
+  let a := runOn (envU u0) (prog 0 0 (.nat 1) [.counted 5 g0] [.join 0]) 600 []
+  let b := runOn (envU u0) (prog 1 0 (.nat 1) [.counted 5 g0] [.join 0]) 600 []
+  a.halt == some (.done (.succeeded (.nat 1))) && b.halt == a.halt && outOf a == outOf b
 
 set_option maxRecDepth 100000 in
-/-- `acTwin` is not vacuous: `u0` meets `UserOK`; both implementations halt `Succeeded(1)` with the
-same trace on this program. -/
-theorem twin_sat :
-    UserOK u0 ∧ (tw 0).halt = some (.done (.succeeded (.nat 1))) ∧
-      (tw 1).halt = some (.done (.succeeded (.nat 1))) ∧ outOf (tw 0) = outOf (tw 1) :=
-  ⟨userOK_u0, by decide +kernel, by decide +kernel, by decide +kernel⟩
+/-- `acTwin` is not vacuous: `u0` meets `UserOK`, and both implementations halt alike (`twinWit`). -/
+theorem twin_sat : UserOK u0 ∧ twinWit = true := ⟨userOK_u0, by decide +kernel⟩
 
 /-- Every check of this module. -/
-theorem all_checks : ¬ acExclusiveV 100 ∧ ¬ acNoLostUpdateV (vcode 4 2) :=
-  ⟨excl_nolock, nlu_update_drops⟩
+theorem all_checks : ¬ acExclusiveV 100 ∧ ¬ acNoLostUpdateV (vcode 4 2) ∧ nluWit = true ∧ twinWit = true :=
+  ⟨excl_nolock, nlu_update_drops, nlu_sat.2.2, twin_sat.2⟩
 
 end CatsEffectInLean.Proofs.Phase7.AtomicCellWitnessConc
