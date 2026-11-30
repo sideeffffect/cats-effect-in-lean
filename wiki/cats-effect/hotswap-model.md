@@ -31,7 +31,16 @@ Phase 7, batch 7.3, track H. Mirror of `std.NonEmptyHotswap` and the deprecated 
 Ops (format v2): `hsUse` (`kind` 0-3, `res` for kinds 0 and 3, `x`, `k`), `hsSwap` (`h`, `res`), `hsGet` (`h`, `y`, `e`), `hsClear` (`h`); value `{"t":"hs"}` (never printed). [Format](../methodology/difftest-program-format.md). Generator `tpl_hs` (own RNG `p_hs`, name base 100000): resources with trace markers `9_7xx_xxx`, fibers, cancels, raises, self-cancel, escape and late ops; the CE-0100 shape (late `get` in an unjoined fiber, then a late `swap`) ends `blocked` on both sides. Library exceptions in `drive.py` `LIB_EXNS`, `Prog.userCodeV?`, `Replay.errText`.
 
 - First run (1,500 cases, seed 100): 7 mismatches (`steps`/`schedule`, small auto-yield thresholds): `raise` was a throw of the lambda (one run-loop iteration less than the `Error` node). Model bug, fixed; the 7 cases agree.
-- Final-harness run: see the log entry of 2026-11-30 (seeds 100-102).
+- **Final-harness run** (`opcount.py --seeds S --n 28500 --boost tpl_hs=12.5`, one process per seed, then `--start 28500 --n 29100` for seeds 100 and 101; the rule below for the default mix does not change these cases): **86,700 cases, all agree** (seed 100: 29,100; 101: 29,100; 102: 28,500). One case (`g102-16436`) was binned `hang` (the Lean batch timeout expired under load 66; Lean alone needs 1,927 s and 2.1 GB for it); rerun with no timeout: agrees on all compared fields. Mismatches: 0.
+
+| Op | seed 100 | seed 101 | seed 102 | total |
+|---|---|---|---|---|
+| `hsUse` | 25,758 | 25,547 | 25,151 | 76,456 |
+| `hsSwap` | 23,044 | 22,814 | 22,407 | 68,265 |
+| `hsGet` | 20,240 | 20,017 | 19,839 | 60,096 |
+| `hsClear` | 16,956 | 16,925 | 16,640 | 50,521 |
+
+- Default mix (`p_hs` × weight < 1, the self-test): `tpl_hs` joins every fiber and omits the late CE-0100 shape, because both end `blocked` in Scala v3.7.1 (CE-0100) and broke the self-test bound on blocked + fuel outcomes (25.0%, baseline 24.8%). Boosted runs (`p_hs` × weight ≥ 1) are unchanged: 3,012 sampled cases identical. Not a gate change.
 
 ## Properties (`Props/Phase7/Hotswap.lean`)
 
@@ -49,6 +58,8 @@ Harness: resource `j` = `applyFull(poll => poll(as[j]).map(_ => (i, rel)))` with
 Battery (decision 63, kernel, `HotswapBattery`): factory, `swap`, `get.use`, `clear`, `getOpt.use` × raises, hangs, drops, doubles: 20 rows; the drops of `get`/`getOpt` (no lock) break `leaseSafe`, all others break `seqSpec`.
 
 ## CE-0100
+
+Scenario D (found through the difftest self-test, 2026-11-30): a `get` that took its permit before the close sets `Finalized` and reads the state after keeps the permit, so the release of the hotswap itself waits forever and later `get`s queue behind it. Default runtime: 20/20 runs hang (4 fibers calling `get.use_` during the close); a copy with the fix: 0/40. Priority medium.
 
 `get` = `makeFull { poll => poll(semaphore.acquire) *> state.get.flatMap { ...; case _ => raise } }(_ => release)`: on `Finalized` the acquire raises after it took a permit, and `makeFull` registers no release. A later `swap` allocates `next`, then waits in `acquireN(Long.MaxValue)` forever; `next` stays open. Scaladoc: a `swap` after the lifetime "will raise an error, but will ensure that all resources are finalized"; `Hotswap#clear` after the lifetime "results in an error". Priority low (use after the scope), likely not intended. Lean: `hsNoDeadlock_refuted` (run `ref`, 156 micro-steps, blocked); fixed twin 50 (`semaphore.release *> raise`). Reproducer: v3.7.1, series/3.x, series/3.7.x.
 

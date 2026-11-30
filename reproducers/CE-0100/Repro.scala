@@ -21,6 +21,11 @@
 //   (A) NonEmptyHotswap: allocated + close; get.use_ (raises); swap(res) races a 10 s sleep.
 //   (B) deprecated Hotswap: create.allocated + close; get.use_ (raises); clear races a 10 s sleep.
 //   (C) control: NonEmptyHotswap, close, swap(res) without the get: raises at once, res released.
+//   (D) default runtime: 4 fibers call get.use_ in a loop while the hotswap is released: a get
+//       that takes its permit before the close sets Finalized and reads the state after keeps the
+//       permit, and the release (exclusive.surround) waits forever (20 runs; printed, not part of
+//       the REPRODUCED condition, it depends on timing; a copy of NonEmptyHotswap whose get gives
+//       the permit back hangs in 0/40 runs, scratch check of 2026-11-30).
 // The last line is REPRODUCED CE-0100 if (A) and (B) are still pending after 10 s with res not
 // released, and (C) raises IllegalStateException with res released.
 
@@ -31,6 +36,7 @@ import cats.effect.std.{Hotswap, NonEmptyHotswap}
 import cats.effect.testkit.TestControl
 import scala.annotation.nowarn
 import scala.concurrent.duration.*
+import cats.syntax.all.*
 
 object Repro extends IOApp.Simple {
   val id = "CE-0100"
@@ -69,6 +75,22 @@ object Repro extends IOApp.Simple {
     c <- within(10.seconds, released)(hs.clear)
   } yield s"(B) released at close=$n0; get: ${g.left.map(name)}; clear: $c"
 
+  /** (D) a `get` concurrent with the close, on the default runtime: 4 fibers run `get.use_` 200
+    * times each; 50 µs later the `Resource` of the hotswap is released. A `get` that took its
+    * permit before the close set `Finalized` and reads the state after it keeps the permit, and the
+    * release waits forever (later `get`s queue behind it). True if the release is still pending
+    * 3 s later. */
+  val scenarioD: IO[Boolean] = for {
+    alloc <- NonEmptyHotswap[IO, Unit](Resource.unit).allocated
+    (hs, close) = alloc
+    fs <- List.fill(4)(hs.get.use_.attempt.replicateA_(200)).traverse(_.start)
+    _ <- IO.sleep(50.micros)
+    c <- close.start
+    _ <- fs.traverse_(_.joinWithNever.timeout(2.seconds).attempt)
+    r <- c.joinWithNever.timeout(1.second).attempt
+    _ <- fs.traverse_(_.cancel)
+  } yield r.isLeft
+
   val scenarioC: IO[String] = for {
     released <- Ref[IO].of(0)
     alloc <- NonEmptyHotswap[IO, Unit](Resource.unit).allocated
@@ -91,6 +113,8 @@ object Repro extends IOApp.Simple {
     _ <- alloc._1.get.use_.attempt
     rt <- within(1.second, released)(alloc._1.swap(res(released)))
     _ <- IO.println(s"(A) default runtime: swap: $rt")
+    d <- scenarioD.replicateA(20)
+    _ <- IO.println(s"(D) default runtime, get concurrent with the close: release hangs in ${d.count(identity)}/20 runs")
     ok = a.contains("pending after 10 seconds, released=0") &&
       b.contains("clear: pending after 10 seconds, released=1") &&
       c.contains("raised IllegalStateException(Cannot swap after finalization); released=1") &&

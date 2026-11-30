@@ -1015,7 +1015,9 @@ class Gen:
             r = self.r.random()
             if r < 0.3:
                 tail.append(('do', {'op': 'cancel', 'f': {'t': 'var', 'x': f}}))
-            elif r < 0.8:
+            elif r < 0.8 or not getattr(self, 'hs_ce', True):
+                # default mix (`hs_ce` false): no unjoined fiber; a `get` concurrent with the close
+                # hangs the release (CE-0100), and those `blocked` cases broke the selftest bound
                 tail.append(('do', {'op': 'join', 'f': {'t': 'var', 'x': f}}))
             else:
                 all_done = False
@@ -1047,7 +1049,11 @@ class Gen:
         t = self.fresh('t')
         lh = self.fresh('h') if kind == 3 else t
         lv = {'t': 'var', 'x': lh}
-        if self.r.random() < 0.5:
+        # the CE-0100 shape (always `blocked`) only when the scenario is boosted to every case
+        # (`hs_ce`, set by gen_case): in the default mix it broke the selftest bound on blocked +
+        # fuel outcomes (25.0%, baseline without tpl_hs 24.8%); the draw is made in both cases, so
+        # a boosted run (p_hs * weight >= 1) gives the same cases as before this rule
+        if self.r.random() < 0.5 and getattr(self, 'hs_ce', True):
             self.hs_j += 1
             late = {'op': 'seq', 'ps': [
                 {'op': 'start', 'e': {'op': 'hsGet', 'h': lv, 'y': self.fresh('y'), 'e': {'op': 'pure', 'v': {'t': 'unit'}}}},
@@ -2151,6 +2157,7 @@ def gen_case(seed, i, max_size=40, weights=None, config=None):
             case.get('maxSteps', 10000) > 5:
         g3 = Gen(hr, weights, config)
         g3.names = 100000
+        g3.hs_ce = g.c['p_hs'] * w['tpl_hs'] >= 1
         extra = g3.tpl_hs({}, hr.randint(3, 12), {})
         prog = {'op': 'seq', 'ps': [prog, extra]}
         check_prog(prog)

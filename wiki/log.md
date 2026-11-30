@@ -547,3 +547,8 @@
 - Raw: raw/cats-effect/2026-11-30-track-h-hotswap-notes.md
 - Decision (track H): inventory rows `std.Hotswap.apply`, `std.Hotswap.create` were `excluded` ("trivial: deprecated shim"); `create` builds its own `swap` (`nes.swap(next.map(_.some)) *> get.use(_.get.pure[F])`), so they are mirrored and now `modelled` with the other 9 rows (settled by the refuted entry `std.Hotswap.noDeadlock`).
 - Difftest model bug fixed: `raise` is an `Error` node (7 of 1,500 cases had `steps` one off).
+
+## [2026-11-30] update | Track H: difftest results, CE-0100 scenario D
+- Updated: cats-effect/hotswap-model.md (final-harness run: 86,700 cases agree; per-op counts; default-mix rule of `tpl_hs`; CE-0100 scenario D)
+- Raw: raw/cats-effect/2026-11-30-track-h-hotswap-notes.md
+- CE-0100 priority low → medium: a `get` concurrent with the close hangs the release (default runtime 20/20; a fixed copy 0/40). Found because the self-test bound on blocked outcomes failed.

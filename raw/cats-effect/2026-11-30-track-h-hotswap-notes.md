@@ -25,6 +25,19 @@ only if the caller cancels). Without the `get`, `swap` raises "Cannot swap after
 releases. Reproduced on v3.7.1, series/3.x (3.7.1-89-de84c01), series/3.7.x (3.7.1-15-2f94201):
 TestControl and default runtime. No upstream duplicate (queries in `bugs/CE-0100.yaml`).
 
+## CE-0100, scenario D (later the same day)
+
+The difftest self-test failed its bound on blocked + fuel outcomes (25.0%, baseline 24.8%). The extra
+blocked case (`g20261110-378`) was a Scala v3.7.1 run: an unjoined fiber whose `get` raced the close.
+Cause: the same kept permit; a `get` between `semaphore.acquire` and `state.get` when the finalizer
+does `getAndSet(Finalized)` keeps the permit, and the finalizer waits forever. Default runtime, 4
+fibers calling `get.use_` 200 times, close after 50 µs: 40/40 runs hang (release still pending
+3 s later, `get` fibers stuck behind it); a copy of `NonEmptyHotswap` with `semaphore.release *>
+raise`: 0/40, the gets fail with "Hotswap already finalized". TestControl (seeds 0..49) did not
+hit the window (no preemption between the two steps). Generator: in the default mix (`p_hs` ×
+weight < 1) `tpl_hs` joins every fiber and omits the late CE-0100 shape; the boosted difftest run
+(`p_hs` × weight ≥ 1) gives the same cases (3,012 sampled, identical). Selftest then 24.8%.
+
 ## Other observation (not a registered bug)
 
 `Hotswap#swap` (deprecated) runs `nes.swap` and then `get.use(_.get.pure[F])` as two steps. A

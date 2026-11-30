@@ -1,7 +1,7 @@
 id: CE-0100
-title: "NonEmptyHotswap/Hotswap: get after the close keeps its semaphore permit, so a later swap or clear hangs forever instead of raising"
+title: "NonEmptyHotswap/Hotswap: a get that sees Finalized keeps its semaphore permit: a get concurrent with the close hangs the release, and a swap or clear after the close hangs instead of raising"
 status: draft  # found in Phase 7 batch 7.3, track H (2026-11-30) by reading the source; reproduced on v3.7.1, series/3.x, series/3.7.x; refuted in Lean (2026-11-30)
-priority: low
+priority: medium
 kind: hang
 area: std
 files:
@@ -30,8 +30,19 @@ summary: >
   after the lifetime "results in an error"; without the earlier `get`, `swap` does raise
   `IllegalStateException("Cannot swap after finalization")` and releases `next`. The deprecated
   `Hotswap` shares the code (`get` = `nes.getOpt`, which calls `hs.get.allocatedCase`).
+  The same permit also hangs the close itself: the finalizer is `state.getAndSet(Finalized)`, then
+  `exclusive.surround(finalizer)` (:105-109). A `get` that took its permit before the `getAndSet`
+  and reads the state after it raises and keeps the permit; the finalizer then waits forever in
+  `acquireN(Long.MaxValue)`, the `Resource` release of the hotswap never ends (the current
+  resource is never released), and every later `get` queues behind it and hangs too. So a fiber
+  that still uses `get` while the scope of the hotswap closes (a background reader, a request
+  being served during shutdown) can deadlock the shutdown.
 likelihood: >
-  Low. It needs a use of the hotswap after its `Resource` scope ended, which is a misuse; but the
+  Medium. The release hang (scenario D) needs only a `get` that runs while the scope of the hotswap
+  closes, a common shape during shutdown: in the reproducer, 4 fibers that call `get.use_` in a
+  loop while the hotswap is released hang the release in 20 of 20 runs on the default runtime (a
+  copy of NonEmptyHotswap whose get gives the permit back: 0 of 40 runs). The other scenarios need a
+  use of the hotswap after its `Resource` scope ended, which is a misuse; but the
   Scaladoc defines what `swap` and `clear` do in that case, and the case happens in practice when a
   hotswap escapes its scope (stored in a field, captured by a callback or a background fiber that
   outlives the scope, a race between a shutdown and a periodic rotation). Typical shape: a
@@ -40,7 +51,8 @@ likelihood: >
   it acquired (a file, a connection) stays open. The reproducer shows the hang on every run under
   TestControl and on the default runtime.
 maybe_intended: >
-  Unlikely. The code raises a dedicated error for `get` after finalization ("Hotswap already
+  Unlikely (the release hang of scenario D is certainly not intended: a resource release that never
+  ends). The code raises a dedicated error for `get` after finalization ("Hotswap already
   finalized"), and `swap`/`clear` have a dedicated path for the finalized state
   (`swapFinalizer`: release `next`, then raise "Cannot swap after finalization"). The hang only
   comes from the permit that the failed `get` keeps. A maintainer can say that any use after the
@@ -53,26 +65,29 @@ output:
     (B) released at close=1; get: Left(IllegalStateException(Hotswap already finalized)); clear: pending after 10 seconds, released=1
     (C) swap: raised IllegalStateException(Cannot swap after finalization); released=1
     (A) default runtime: swap: pending after 1 second, released=0
+    (D) default runtime, get concurrent with the close: release hangs in 20/20 runs
     REPRODUCED CE-0100
   # series/3.x = 3.7.1-89-de84c01 (publishLocal snapshot of origin/series/3.x head
   # de84c01f76b2f42fcee9d43aba66c82992add103, still the head on 2026-11-30; NonEmptyHotswap.scala,
   # Hotswap.scala, Semaphore.scala and Resource.scala unchanged on series/3.x since v3.7.1)
   series/3.x: |
-    (same 4 lines as v3.7.1)
+    (same 5 lines as v3.7.1; (D) 20/20)
     REPRODUCED CE-0100
   # series/3.7.x = 3.7.1-15-2f94201 (publishLocal, 2026-11-10). The head is now c5a5e8dbb7; the
   # only later change in the four files is f76eb94c1c (cached Resource.liftK), not on this path.
   series/3.7.x: |
-    (same 4 lines as v3.7.1)
+    (same 5 lines as v3.7.1; (D) 20/20)
     REPRODUCED CE-0100
 expected: |
   (A) swap raises IllegalStateException("Cannot swap after finalization") and the resource it
   acquired is released (as in (C)); (B) clear raises IllegalStateException. The reproducer then
-  prints "raised ..." for (A) and (B), and its last line is NOT REPRODUCED CE-0100.
+  prints "raised ..." for (A) and (B), and its last line is NOT REPRODUCED CE-0100. (D): the release
+  ends (the late gets raise "Hotswap already finalized"), 0/20 hangs.
 promised_by:
   - "Scaladoc of NonEmptyHotswap#swap (NonEmptyHotswap.scala:69-70) and Hotswap#swap (Hotswap.scala:69-70): 'If swap is called after the lifetime of the NonEmptyHotswap is over, it will raise an error, but will ensure that all resources are finalized before returning.'"
   - "Scaladoc of Hotswap#clear (Hotswap.scala:83-86): 'Calling clear after the lifetime of this Hotswap results in an error.'"
   - "Scaladoc of NonEmptyHotswap#swap (NonEmptyHotswap.scala:62-64): 'In any case, no resources will be leaked.'"
+  - "Scaladoc of NonEmptyHotswap (NonEmptyHotswap.scala:27-30): the newly acquired resource 'is released either when the NonEmptyHotswap is finalized or upon the next call to swap' (scenario D: the finalization never ends, the resource is never released)."
 cause: >
   `get` takes the shared permit inside the acquire of `Resource.makeFull` and then raises in the
   same acquire effect; `makeFull` only registers the release for a successful acquire. The
@@ -102,4 +117,4 @@ lean:
   registry: CatsEffectInLean/RegistryHeavy.lean (std.Hotswap.noDeadlock, refuted; heavy, decision 55)
   run: "Proofs/Phase7/HotswapRuns/R_ref.lean (generated by tools/HsRuns/gen.py, chunks of 70 micro-steps): NonEmptyHotswap(res 0), empty use body, late ops get 0 then swap 1 on the saved hotswap, all user programs IO.pure(()), FIFO schedule, fuel 900 (the run stops after 156 micro-steps). Kernel fact HotswapRuns.ref_halt: the run stops blocked (HotswapBattery.ce0100_blocked), so the conclusion of statement 4 (Succeeded(())) fails."
   fixed_twin: "variant 50 of Std/Hotswap.lean (not Cats Effect code): get and getOpt give the permit back before they raise on Finalized. Same input and schedule: the run ends Succeeded(()), the late results are 'Hotswap already finalized' and 'Cannot swap after finalization' (HotswapRuns.twin_halt, twin_log; HotswapBattery.noDeadlock_twin50). Checked on this input and schedule only (decision 39)."
-  ordinary_inputs: "The input is ordinary for a use after the scope (one get, one swap, pure user code). Without the earlier get, statement 4 holds on the witness noDeadlock_sat (run w4: late swap raises 'Cannot swap after finalization', the run ends Succeeded(())). In the difftest, generated cases with a late get then a late swap end blocked on both sides (Scala v3.7.1 and the model agree)."
+  ordinary_inputs: "The input is ordinary for a use after the scope (one get, one swap, pure user code). Without the earlier get, statement 4 holds on the witness noDeadlock_sat (run w4: late swap raises 'Cannot swap after finalization', the run ends Succeeded(())). In the difftest, generated cases with a late get then a late swap end blocked on both sides (Scala v3.7.1 and the model agree); a generated case with an unjoined fiber whose get raced the close (selftest case g20261110-378) ends blocked in Scala v3.7.1: scenario D was found there. No kernel run of scenario D yet (it needs a preemption between the acquire and the state read; the model can express it, the refutation uses the shorter shape)."
