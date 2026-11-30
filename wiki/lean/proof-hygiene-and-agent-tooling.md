@@ -40,6 +40,8 @@ The main job ("Lean build and proof checks") took 49-55 min (limit 60): `lake ch
 
 Paranoid export check (run 46262731904): without explicit roots, `leanexport` (lean4export 3.1.0) exports only non-internal constants and what they use, so realized internal constants of heavy modules (`match_N.eq_N`, `splitter`, `_sunfold`, `_simp_N_M`) that nothing uses were missing. A first fix relaxed `scripts/check_export_scope.py`; it was rejected (only the user can weaken a gate) and reverted. Strict fix: `paranoid-heavy.yml` passes every `tools/HeavyDecls.lean` name as an export root (`leanexport <modules> -- <constants>`); the scope check is unchanged. The export is now the heavy constants plus their dependency closure (10,499 declarations, 45 MB, instead of the whole environment). Raw: [strict fix](../../raw/project-decisions/2026-11-30-p7d-paranoid-export-roots.md).
 
+No recursive `def` in a heavy module (run 46364015830): Lean 4.35 adds `<f>._unsafe_rec` (safety `partial`) for every recursive `def`, also a structural one. With explicit export roots it is in the export, and nanoda, con-ron and con-leche reject it. Write such helpers with `Nat.rec` (compiled) or a library fold (`List.foldl`; the code generator does not support `List.rec`), or mark them `noncomputable` if no executable uses them. `tools/ModuleAxioms.lean` fails on an `unsafe` or `partial` constant of a heavy module. Raw: [partial constants](../../raw/project-decisions/2026-11-30-p7d-paranoid-partial-constants.md).
+
 ## See Also
 
 - [Lean v4.35.0 toolchain](toolchain-v4-35.md)

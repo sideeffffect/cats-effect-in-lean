@@ -548,3 +548,7 @@
 ## [2026-11-30] update | Paranoid export defect: strict fix with explicit export roots (track P7D)
 - Updated: lean/proof-hygiene-and-agent-tooling.md (relaxed scope check reverted; export roots)
 - Raw: raw/project-decisions/2026-11-30-p7d-paranoid-export-roots.md
+
+## [2026-11-30] update | Partial `_unsafe_rec` constants in the heavy root export (track P7D)
+- Updated: lean/proof-hygiene-and-agent-tooling.md (no recursive `def` in heavy modules; ModuleAxioms guard)
+- Raw: raw/project-decisions/2026-11-30-p7d-paranoid-partial-constants.md
