@@ -58,14 +58,7 @@ lean_lib TwinChecks where
     -- CE-0060 fixed-twin check (Phase 7, track S)
     `CatsEffectInLean.Proofs.Phase7.SemaphoreCountFixed,
     -- Supervisor variant 11 (restart path) wrong-function check (track V; review batch 16, N3)
-    `CatsEffectInLean.Proofs.Phase7.SupervisorRestartWitness,
-    -- AtomicCell decision 63 battery and satisfiability witnesses (Phase 7, track A): kernel runs of
-    -- 1.2 to 3.6 min, up to 5.3 GB each, so not in the default build
-    `CatsEffectInLean.Proofs.Phase7.AtomicCellBatteryA,
-    `CatsEffectInLean.Proofs.Phase7.AtomicCellBatteryB,
-    `CatsEffectInLean.Proofs.Phase7.AtomicCellBatteryC,
-    `CatsEffectInLean.Proofs.Phase7.AtomicCellWitness,
-    `CatsEffectInLean.Proofs.Phase7.AtomicCellWitnessConc]
+    `CatsEffectInLean.Proofs.Phase7.SupervisorRestartWitness]
 
 -- Leak smoke test of track R (Phase 6): exact bounded search (`exploreP`) of `race`, `both`,
 -- `raceOutcome`, `bothOutcome` and `timeout` over a small family of sides, with the leak
@@ -103,7 +96,14 @@ lean_lib HeavyProofs where
     `CatsEffectInLean.Proofs.Phase7.QueueWitness,
     `CatsEffectInLean.Proofs.Phase7.QueueBatteryHonest,
     `CatsEffectInLean.Model.ResourceUseExamples,
-    `CatsEffectInLean.Proofs.Phase7.QueueBatteryFactory]
+    `CatsEffectInLean.Proofs.Phase7.QueueBatteryFactory,
+    -- Phase 7, track A: AtomicCell decision 63 battery and witnesses (kernel runs of 1.2 to 3.6
+    -- min, up to 6.1 GB each; decision 69: heavy matrix, not the default target)
+    `CatsEffectInLean.Proofs.Phase7.AtomicCellBatteryA,
+    `CatsEffectInLean.Proofs.Phase7.AtomicCellBatteryB,
+    `CatsEffectInLean.Proofs.Phase7.AtomicCellBatteryC,
+    `CatsEffectInLean.Proofs.Phase7.AtomicCellWitness,
+    `CatsEffectInLean.Proofs.Phase7.AtomicCellWitnessConc]
 
 lean_exe audit_heavy where
   srcDir := "tools"

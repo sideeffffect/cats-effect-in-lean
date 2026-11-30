@@ -14,7 +14,7 @@ Phase 7, batch 7.3, track A. Mirror of `std.AtomicCell` with `F = IO`: both impl
 | `CatsEffectInLean/Std/AtomicCell.lean` | Mirror (`AL` closures, `opIO`, `ofIO`, `emptyIO`); variants for the battery |
 | `CatsEffectInLean/Props/Phase7/AtomicCell.lean` | Harness (`HS`, `SQ`, behaviours `BH`), `seqSpec`, the 4 statements |
 | `CatsEffectInLean/Proofs/Phase7/AtomicCellDefs.lean` | `UserOK u0`, `breaks_of_*` lemmas (default build) |
-| `Proofs/Phase7/AtomicCellBattery{A,B,C}.lean`, `AtomicCellWitness.lean`, `AtomicCellWitnessConc.lean` | Kernel runs (lean_lib `TwinChecks`) |
+| `Proofs/Phase7/AtomicCellBattery{A,B,C}.lean`, `AtomicCellWitness.lean`, `AtomicCellWitnessConc.lean` | Kernel runs (lean_lib `HeavyProofs`, decision 69) |
 | `tools/AcSmoke/Main.lean` | `lake exe acsmoke`: random-schedule smoke of the statements and variants |
 | `difftest/cases/gen_atomiccell.py`, `atomiccell.jsonl` | 36 fixed difftest cases |
 
@@ -38,7 +38,11 @@ Phase 7, batch 7.3, track A. Mirror of `std.AtomicCell` with `F = IO`: both impl
 ## Results (2026-11-30)
 
 - Smoke (`lake exe acsmoke 100`): Cats Effect v3.7.1 (variant 0) has 0 violations in 100 random samples of each statement (all `acSeqSpec` samples in the domain). Variant 100 breaks `acExclusive` in 19 of 100. Every meaningful battery variant breaks `acSeqSpec` or `acNoLostUpdate` in random samples; the variants that never break are the rows marked meaningless (`get`/`set` doubles, `of`/`empty` drops and doubles). `acTwin`: 100 of 100 FIFO samples equal.
-- Kernel (lean_lib `TwinChecks`, machine under load 25-65): battery parts A 1:14 (3.2 GB), B 3:37 (4.9 GB), C 2:37 (5.3 GB); `AtomicCellWitness` 3:17 (3.1 GB); `AtomicCellWitnessConc` 2:49 (6.1 GB). An 11-operation script run needed more than 6 GB and 3 min alone: witnesses use one-operation scripts. Twelve `decide +kernel` goals in one `refine` hit the heartbeat limit: one theorem per run.
+- Kernel (lean_lib `HeavyProofs` (moved from `TwinChecks` at the merge of decision 69), machine under load 25-65): battery parts A 1:14 (3.2 GB), B 3:37 (4.9 GB), C 2:37 (5.3 GB); `AtomicCellWitness` 3:17 (3.1 GB); `AtomicCellWitnessConc` 2:49 (6.1 GB). An 11-operation script run needed more than 6 GB and 3 min alone: witnesses use one-operation scripts. Twelve `decide +kernel` goals in one `refine` hit the heartbeat limit: one theorem per run.
+
+## Difftest counts (2026-11-30)
+
+Final generator and harness, seeds 121-123, `opcount.py --boost tpl_ac=50`: 184,002 of 184,002 cases agree, 0 mismatches. Agreeing cases per op: `acOf` 97,020; `acEmpty` 51,894; `acGet` 148,914; `acSet` 62,907; `acGetAndSet` 66,198; `acModify` 69,448; `acUpdate` 69,442; `acGetAndUpdate` 66,290; `acUpdateAndGet` 66,289; `acEvalModify` 82,854; `acEvalUpdate` 83,066; `acEvalGetAndUpdate` 69,694; `acEvalUpdateAndGet` 69,506 (each above 17,000 per seed). An earlier run with the previous generator (seeds 111-113): 168,000 of 168,000. Fixed cases: 36 of 36.
 
 ## Gotchas
 

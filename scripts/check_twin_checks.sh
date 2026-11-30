@@ -35,11 +35,6 @@ theorems=(
   CatsEffectInLean.Proofs.Phase6.ResourceBothFixed.all_checks
   CatsEffectInLean.Proofs.Phase7.SemaphoreCountFixed.all_checks
   CatsEffectInLean.Proofs.Phase7.SupervisorRestartWitness.all_checks
-  CatsEffectInLean.Proofs.Phase7.AtomicCellBatteryA.all_checks
-  CatsEffectInLean.Proofs.Phase7.AtomicCellBatteryB.all_checks
-  CatsEffectInLean.Proofs.Phase7.AtomicCellBatteryC.all_checks
-  CatsEffectInLean.Proofs.Phase7.AtomicCellWitness.all_checks
-  CatsEffectInLean.Proofs.Phase7.AtomicCellWitnessConc.all_checks
 )
 
 safe=$(mktemp -d)

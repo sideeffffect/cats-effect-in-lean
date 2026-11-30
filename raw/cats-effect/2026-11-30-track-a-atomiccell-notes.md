@@ -81,3 +81,26 @@ cats-core 2.13.0 sources (`cats/FlatMap.scala`, `cats/SemigroupalArityFunctions.
 - `pkill -f <pattern>` killed the calling shell (the pattern was in its own command line): stop
   processes by PID.
 
+## Self-test budget (selftest.py) and the final generator
+
+- With `p_ac` 0.08, `selftest.py` failed twice: (1) "blocked + fuel outcomes 25.0 % < 25 %"
+  (`origin/main` is at 24.83 %): case `g20261110-226` had a same-cell op inside an effect (the
+  documented deadlock) in an unjoined fiber; the parent's later `acUpdate` waited for the held lock,
+  so the root was `blocked`; (2) time 65-75 s > 60 s (`origin/main`: 39-48 s): the self-test shrinks
+  the largest mock mismatch of its sample (`g20261110-68`, 218 nodes with an AtomicCell part; the
+  shrink took 37 s).
+- Final generator: an effect never runs `never` or an op on the same cell (that branch is a `cede`;
+  the fixed cases `ac-reentrant-*`, `ac-get-unlocked-*` cover both shapes); `p_ac` 0.02; no
+  AtomicCell part after a program of more than 100 nodes (about 8 % of cases). Self-test: 42 s,
+  24.8 %, the same as `origin/main`.
+- The first 168,000-case run (seeds 111-113, 168,000 agree, every op at least 52,322) used the
+  generator before these changes. The final run uses seeds 121-123 and `--boost tpl_ac=50`.
+- Final run (final generator and harness; seeds 121-123, 4 processes, `--boost tpl_ac=50`):
+  184,002 of 184,002 agree, 0 mismatches; per op (total; seeds 121/122/123): acOf 97,020;
+  acEmpty 51,894 (17,281/17,414/17,199); acGet 148,914; acSet 62,907; acGetAndSet 66,198;
+  acModify 69,448; acUpdate 69,442; acGetAndUpdate 66,290; acUpdateAndGet 66,289; acEvalModify
+  82,854; acEvalUpdate 83,066; acEvalGetAndUpdate 69,694; acEvalUpdateAndGet 69,506.
+- Merge of `origin/main` (decision 69 fixes): kernel-heavy battery/witness modules now go to lean_lib
+  `HeavyProofs` (per-constant axiom check, leanchecker replay, paranoid export). The five
+  AtomicCell kernel modules moved there from `TwinChecks`.
+

@@ -5,7 +5,7 @@ import CatsEffectInLean.Proofs.Phase7.AtomicCellDefs
 
 Decision 53 witnesses and review-rubric wrong-function tests for `acExclusive`, `acNoLostUpdate`,
 `acTwin` (`Props/Phase7/AtomicCell.lean`). The table is in `Proofs/Phase7/AtomicCellWitness.lean`.
-Kernel runs (`decide +kernel`); lean_lib `TwinChecks`.
+Kernel runs (`decide +kernel`); lean_lib `HeavyProofs` (decision 69).
 -/
 
 namespace CatsEffectInLean.Proofs.Phase7.AtomicCellWitnessConc

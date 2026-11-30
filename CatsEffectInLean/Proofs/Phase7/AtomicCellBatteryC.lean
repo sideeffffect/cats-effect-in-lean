@@ -6,7 +6,7 @@ import CatsEffectInLean.Proofs.Phase7.AtomicCellDefs
 Each theorem: the mirror variant (`Std/AtomicCell.lean`, `vcode i w`: operation `i`, wrong kind `w` =
 raises, hangs, drops, doubles) breaks `acSeqSpec` on one script (cell `of(5)`, `AsyncImpl`; `empty`:
 `fac = 1`), kernel-checked (`decide +kernel`, fuel 100, FIFO schedule). The table is in
-`Proofs/Phase7/AtomicCellWitness.lean`. Kernel runs: in lean_lib `TwinChecks` (not the default build).
+`Proofs/Phase7/AtomicCellWitness.lean`. Kernel runs: in lean_lib `HeavyProofs` (decision 69; not the default build).
 -/
 
 namespace CatsEffectInLean.Proofs.Phase7.AtomicCellBatteryC

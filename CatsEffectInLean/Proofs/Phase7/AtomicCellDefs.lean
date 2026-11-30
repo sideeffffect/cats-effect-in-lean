@@ -3,7 +3,7 @@ import CatsEffectInLean.Props.Phase7.AtomicCell
 /-!
 # `AtomicCell`: shared definitions of the witnesses and the battery (Phase 7, track A)
 
-Light lemmas (default build). The kernel runs are in the `TwinChecks` modules
+Light lemmas (default build). The kernel runs are in the `HeavyProofs` modules (decision 69)
 `Proofs/Phase7/AtomicCellBattery*.lean` and `Proofs/Phase7/AtomicCellWitness.lean`.
 
 * `u0`: no user function (every even id throws). `userOK_u0`: it meets `UserOK` (the hypothesis of

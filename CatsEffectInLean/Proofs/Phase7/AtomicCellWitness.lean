@@ -5,7 +5,7 @@ import CatsEffectInLean.Proofs.Phase7.AtomicCellDefs
 
 Decision 53: for each statement of `Props/Phase7/AtomicCell.lean`, one input meets every hypothesis
 and reaches the interesting case of the conclusion (kernel-checked, `decide +kernel`; lean_lib
-`TwinChecks`). Review rubric (wrong-function test): a wrong variant of the mirror breaks the
+`HeavyProofs`, decision 69). Review rubric (wrong-function test): a wrong variant of the mirror breaks the
 statement on a well-formed input.
 
 | Statement | Witness (interesting case) | Wrong function |
