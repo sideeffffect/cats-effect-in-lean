@@ -994,7 +994,7 @@ class Gen:
         escapes the body and is used after the close: a late op (it raises), or a late `get` in a
         fiber then a late `swap` (CE-0100: the swap blocks)."""
         self.hs_j = 0
-        kind = self.pick([(3, 0), (2, 1), (2, 2), (2, 3)])
+        kind = self.pick([(1.5, 0), (2, 1), (2, 2), (2, 3)])
         x = self.fresh('h')
         h = self.fresh('h') if kind == 3 else x
         hv = {'t': 'var', 'x': h}
@@ -1010,12 +1010,20 @@ class Gen:
             tail.append(('do', self.hs_op(hv, kind, kind >= 1 and (not fibs or kind == 1))))
             for c in cedes():
                 tail.append(('do', c))
+        all_done = True
         for f in fibs:
             r = self.r.random()
             if r < 0.3:
                 tail.append(('do', {'op': 'cancel', 'f': {'t': 'var', 'x': f}}))
             elif r < 0.8:
                 tail.append(('do', {'op': 'join', 'f': {'t': 'var', 'x': f}}))
+            else:
+                all_done = False
+        # `clear` coverage: after the fibers (all joined or canceled, or kind 1: no `None.get`)
+        if kind >= 1 and (all_done or kind == 1) and self.r.random() < 0.85:
+            tail.append(('do', {'op': 'attempt', 'e': {'op': 'hsClear', 'h': hv}}))
+            if self.r.random() < 0.5:
+                tail.append(('do', self.hs_op(hv, kind, True)))
         r = self.r.random()
         if r < 0.06:
             tail.append(('do', {'op': 'raise', 'code': self.code()}))

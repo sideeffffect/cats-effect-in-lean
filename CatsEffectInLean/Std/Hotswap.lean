@@ -650,7 +650,8 @@ def call (uc : Nat → Val → View → UserResult) (ioOf : Val → IO) (l : HL)
       if v == 3 then prog (.pure .unit)
       else if v == 4 then prog (exclSurroundIO s (HD.twice fin).toVal)
       else prog (exclSurroundIO s fin)
-    | .none => { out := .throw iseFinalized }
+    -- `raise(...)` = `F.raiseError(...)`: an `Error` node (not a throw of the lambda)
+    | .none => prog (.error iseFinalized)
     | _ => illTyped
   | .swapBody s st next v =>
     match arg with
@@ -687,7 +688,7 @@ def call (uc : Nat → Val → View → UserResult) (ioOf : Val → IO) (l : HL)
     | .pair r _ => prog (.pure r)
     -- `g = 3` (fixed twin, not Cats Effect code): `semaphore.release *> raise(...)`
     | _ => if g == 3 then prog (.flatMap (Semaphore.releaseNIO s 1) (HL.raiseK iseGet).fn)
-           else { out := .throw iseGet }
+           else prog (.error iseGet)
   | .getPair s g => ret (.pair arg (HL.constF (if g == 1 then HD.unit else HD.rel1 s).toVal).v)
   | .useF f =>
     match arg with
