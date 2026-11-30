@@ -34,6 +34,10 @@ Agents cheat, mostly by accident. Proof hygiene must be enforced mechanically in
 
 `scripts/check_forbidden.py` also forbids `\bsorryAx\b` (user answer to Q2). Before, only `sorry` was matched; a direct `sorryAx` term passed the source scan and only the axiom audits caught it.
 
+## Default target vs heavy matrix (decision 69, 2026-11-30)
+
+The main job ("Lean build and proof checks") took 49-55 min (limit 60): `lake check` 25.8 min, build 10.5, leanchecker 8.1. Kernel-heavy witness, battery and example modules (no registry `thm`, imported by no default module) now live in `HeavyProofs` (18 moved; `lake check` locally 1,860 s → 261 s). Each heavy module is built in the sandbox, its constants' axioms checked (`tools/ModuleAxioms.lean`) and replayed with `leanchecker` in the required `heavy-proofs` matrix; the heavy audit also checks every heavy module's axioms (step 5b). Rule for new tracks: put witness/battery modules that need minutes of `decide +kernel` into `HeavyProofs`, not the default target. Paranoid export check: a missing internal auxiliary constant (`match_N.eq_N`, `splitter`, `_sunfold`, `_simp_*`) is accepted only if no exported declaration refers to it (`scripts/check_export_scope.py`). Raw: [P7D CI defects](../../raw/project-decisions/2026-11-30-p7d-ci-defects.md).
+
 ## See Also
 
 - [Lean v4.35.0 toolchain](toolchain-v4-35.md)

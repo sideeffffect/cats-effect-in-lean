@@ -540,3 +540,7 @@
 ## [2026-11-30] ingest | Phase 7 batch 7.3 start (decisions 68–69)
 - Updated: methodology/project-plan.md
 - Raw: raw/project-decisions/2026-11-30-phase7-batch3-start.md
+
+## [2026-11-30] update | Decision 69 CI defects (track P7D): paranoid export scope, main-job time
+- Updated: lean/proof-hygiene-and-agent-tooling.md
+- Raw: raw/project-decisions/2026-11-30-p7d-ci-defects.md
