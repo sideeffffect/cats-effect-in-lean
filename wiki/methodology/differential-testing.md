@@ -158,6 +158,9 @@ Ops `supUse`, `supervise` (`std.Supervisor`). Template `tpl_sup` with its own RN
 
 Ops `dUse`, `dSubmit`, `dForget`, `dCancel`, `dPoll` (`std.Dispatcher`). Template `tpl_disp` with its own RNG (`p_disp`). Lessons: (1) a nondeterministic library choice (`ThreadLocalRandom` worker) is fixed by setting the library's `Cpus` field in a shim, and kept as a model input; a JVM flag (`-XX:ActiveProcessorCount=1`) also works but changes the JVM for every op (it moved a track V identity-hash order and failed the self-test); (2) never wait on a Scala `Future` with `IO.fromFuture` in the harness (not cancelable: a lost Future hangs the case); poll `Future#value`; (3) the map-order alternatives cost k! replays: keep the map counters of a template small (cost limit; record it); (4) a bug can show first as an *agreeing* generated case (CE-0091: both sides dropped the effect). (5) Identity hashes: HotSpot's default identity hash is a per-thread sequence, so a `ConcurrentHashMap` keyed by objects without `hashCode` (the `Supervisor` state) iterates differently depending on the earlier cases of the JVM batch; `run.sh` and the golden-test JVM now use `-XX:+UnlockExperimentalVMOptions -XX:hashCode=2` (insertion order everywhere; this fixed 11 `CasesSuite` failures on `main` and a self-test prefix violation; decision 67, [note](../../raw/project-decisions/2026-11-25-decision-67-jvm-hashcode.md): not a weaker gate, the Lean outcome set still allows every map order). Counts: [Dispatcher model](../cats-effect/dispatcher-model.md).
 
+## Format v2, track A (Phase 7, 2026-11-30)
+Ops `acOf`, `acEmpty`, `acGet`, `acSet`, `acGetAndSet`, `acModify`, `acUpdate`, `acGetAndUpdate`, `acUpdateAndGet`, `acEvalModify`, `acEvalUpdate`, `acEvalGetAndUpdate`, `acEvalUpdateAndGet` (`std.AtomicCell`, both implementations). Template `tpl_ac` with its own RNG (`p_ac`). The first 300 generated cases and the 36 fixed cases agreed on the first run. Lessons: (1) the Lean side was 80 times slower than Scala: nested closure references double the code size and the decode is quadratic (fix: store a handle as `.ref q`, small captured environments; see [AtomicCell model](../cats-effect/atomiccell-model.md)); (2) record op results with `map fn1`, not `bind`: bound values grow every later captured environment. Counts: [AtomicCell model](../cats-effect/atomiccell-model.md).
+
 ## See Also
 
 - [Difftest program format v0 and Scala runner](difftest-program-format.md)
@@ -170,3 +173,4 @@ Ops `dUse`, `dSubmit`, `dForget`, `dCancel`, `dPoll` (`std.Dispatcher`). Templat
 - [Formalization precedents](../precedents/formalization-precedents.md)
 - [CountDownLatch and CyclicBarrier model](../cats-effect/latch-barrier-model.md)
 - [Supervisor model](../cats-effect/supervisor-model.md)
+- [AtomicCell model](../cats-effect/atomiccell-model.md)

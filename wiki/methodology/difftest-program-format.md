@@ -239,6 +239,22 @@ New ops, each one `IO#` entry point. `"v":2`; a v2 op in a v0/v1 case is a decod
 - Alternatives: `dSubmit`, `dForget`, `dCancel` count as `supervise` for the map-order alternatives (`Env.dispCount`). The Scala JVM runs with `-XX:hashCode=2` (all identity hashes equal), so Scala's map order is the insertion order, one of the alternatives.
 - Fixed cases `cases/track_p7d_dispatcher.jsonl` (`cases/gen_dispatcher.py`, 68; named to sort after `supervisor.jsonl`, see the generator doc). Generator: `tpl_disp`, appended by `gen_case` with its own RNG (`p_disp`). See [Dispatcher model](../cats-effect/dispatcher-model.md).
 
+### Format v2 ops of track A (Phase 7; same version, same `checkNoV2` gate)
+
+| op | fields | term |
+|----|--------|------|
+| `acOf` | `k` (0 or 1), `v`: atom | `k = 0`: `AtomicCell[IO].of(⟦v⟧)`; `k = 1`: `AtomicCell.concurrent` (type `Val`) of `⟦v⟧`; then `.map(c => cell(h.newCell(c)))` |
+| `acEmpty` | none | `AtomicCell[IO].empty[Val](using valZero, IO.asyncForIO).map(...)`; `valZero.empty = nat 0` |
+| `acGet` | `c`: atom | `cellOf(⟦c⟧).get` |
+| `acSet`, `acGetAndSet` | `c`, `v`: atoms | `cellOf(⟦c⟧).set(⟦v⟧).as(VUnit)`, `cellOf(⟦c⟧).getAndSet(⟦v⟧)` |
+| `acModify`, `acUpdate`, `acGetAndUpdate`, `acUpdateAndGet` | `c`: atom, `fn` | `cellOf(⟦c⟧).<op>(s => call(fn, s))`; `modify`: the result must be a pair (else `TypeError`); `update`: `.as(VUnit)` |
+| `acEvalModify`, `acEvalUpdate`, `acEvalGetAndUpdate`, `acEvalUpdateAndGet` | `c`: atom, `x`, `e` | `cellOf(⟦c⟧).<op>(s => I(e)[x := s])`; `evalModify`: `.map` to a pair; `evalUpdate`: `.as(VUnit)` |
+
+- `k = 1` reaches `ConcurrentImpl` through the `private[effect]` `AtomicCell.concurrent` (the `of` of a `Concurrent`-only `F`); `IO`'s own `of` is always `AsyncImpl`.
+- Values `{"t":"cell","id":n}` (output only; generated programs never print a cell). A literal is a decode error. Type `('cell', A)` in `typecheck.py`.
+- Lean side: `Prog.acOf`, `acEmpty`, `acGet`, `acVal i`, `acFn i`, `acEval i` (`i` = the mirror's operation index, `acOpName i` the JSON name); lambdas `acCellHandle`, `acPureFn` (no environment), `acEvalFn`, `acPairCheck`; mirror `Std/AtomicCell.lean` (`opIO`, `ofIO`, `emptyIO`). Its closures are dispatched in `Env.dispatch` (`libClo?`, `.acell`) and `Env.dispatchSemLeaf` (the `use` functions of `lock.surround`), both through `Env.dispatchAC`.
+- Fixed cases `cases/atomiccell.jsonl` (`cases/gen_atomiccell.py`, 36). Generator: `tpl_ac`, appended by `gen_case` with its own RNG (`p_ac`). See [AtomicCell model](../cats-effect/atomiccell-model.md).
+
 ## User function table
 
 `call(fn, v)` first emits `{"ev":"call","fn":fn,"arg":v}`, then applies the function. Lean must implement the same table.

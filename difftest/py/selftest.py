@@ -73,6 +73,11 @@ V2Q_MIN = 0.03
 # 8 %; it uses both ops); opcount.py with `--boost tpl_sup=12` gives the 50,000-case runs
 V2V_OPS = ('supUse', 'supervise')
 V2V_MIN = 0.03
+# Format v2 (Phase 7, track A): the `AtomicCell` scenario appended with its own RNG (`p_ac`, about
+# 8 %; `acOf` in about 65 % of them, `acGet` in almost all); opcount.py with `--boost tpl_ac=12.5`
+# gives the 50,000-case runs
+V2A_OPS = ('acOf', 'acGet')
+V2A_MIN = 0.02
 
 
 def check(cond, msg):
@@ -172,6 +177,9 @@ def main():
     v2vcov = {op: sum(1 for c in a if drive._has_op(c['prog'], (op,))) / N for op in V2V_OPS}
     lowv = {op: f for op, f in v2vcov.items() if f < V2V_MIN}
     check(not lowv, f"each format v2 op of track V in >= {V2V_MIN:.1%} of {N} cases {lowv}")
+    v2acov = {op: sum(1 for c in a if drive._has_op(c['prog'], (op,))) / N for op in V2A_OPS}
+    lowa = {op: f for op, f in v2acov.items() if f < V2A_MIN}
+    check(not lowa, f"each format v2 op of track A (AtomicCell) in >= {V2A_MIN:.1%} of {N} cases {lowa}")
     v2qcov = {op: sum(1 for c in a if drive._has_op(c['prog'], (op,))) / N for op in V2Q_OPS}
     lowq = {op: f for op, f in v2qcov.items() if f < V2Q_MIN}
     check(not lowq, f"each format v2 op of track Q (Queue) in >= {V2Q_MIN:.0%} of {N} cases {lowq}")

@@ -2667,34 +2667,34 @@ std.native.SecureRandomCompanionPlatform.of,std,method,std/native/src/main/scala
 std.native.SecureRandomCompanionPlatform.in,std,method,std/native/src/main/scala/cats/effect/std/SecureRandomCompanionPlatform.scala,66,excluded,platform: native-only source; JVM is the target platform,
 std.native.SecureRandomCompanionPlatform.unsafeJavaSecuritySecureRandom,std,method,std/native/src/main/scala/cats/effect/std/SecureRandomCompanionPlatform.scala,69,excluded,platform: native-only source; JVM is the target platform,
 std.native.sysrandom.getentropy,std,method,std/native/src/main/scala/cats/effect/std/SecureRandomCompanionPlatform.scala,77,excluded,platform: native-only source; JVM is the target platform,
-std.AtomicCell.get,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,53,todo,,
-std.AtomicCell.set,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,58,todo,,
-std.AtomicCell.modify,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,63,todo,,
-std.AtomicCell.evalModify,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,68,todo,,
-std.AtomicCell.update,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,73,todo,,
-std.AtomicCell.evalUpdate,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,79,todo,,
-std.AtomicCell.getAndUpdate,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,84,todo,,
-std.AtomicCell.evalGetAndUpdate,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,91,todo,,
-std.AtomicCell.updateAndGet,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,96,todo,,
-std.AtomicCell.evalUpdateAndGet,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,106,todo,,
-std.AtomicCell.getAndSet,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,111,todo,,
-std.AtomicCell.apply,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,125,todo,,
-std.AtomicCell.ApplyPartiallyApplied.of,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,133,todo,,
+std.AtomicCell.get,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,53,todo,,std.AtomicCell.seqSpec;std.AtomicCell.noLostUpdate
+std.AtomicCell.set,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,58,todo,,std.AtomicCell.seqSpec
+std.AtomicCell.modify,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,63,todo,,std.AtomicCell.seqSpec;std.AtomicCell.noLostUpdate
+std.AtomicCell.evalModify,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,68,todo,,std.AtomicCell.seqSpec;std.AtomicCell.evalModify.exclusive;std.AtomicCell.noLostUpdate
+std.AtomicCell.update,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,73,todo,,std.AtomicCell.seqSpec;std.AtomicCell.noLostUpdate
+std.AtomicCell.evalUpdate,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,79,todo,,std.AtomicCell.seqSpec;std.AtomicCell.evalModify.exclusive;std.AtomicCell.noLostUpdate
+std.AtomicCell.getAndUpdate,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,84,todo,,std.AtomicCell.seqSpec;std.AtomicCell.noLostUpdate
+std.AtomicCell.evalGetAndUpdate,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,91,todo,,std.AtomicCell.seqSpec;std.AtomicCell.evalModify.exclusive;std.AtomicCell.noLostUpdate
+std.AtomicCell.updateAndGet,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,96,todo,,std.AtomicCell.seqSpec;std.AtomicCell.noLostUpdate
+std.AtomicCell.evalUpdateAndGet,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,106,todo,,std.AtomicCell.seqSpec;std.AtomicCell.evalModify.exclusive;std.AtomicCell.noLostUpdate
+std.AtomicCell.getAndSet,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,111,todo,,std.AtomicCell.seqSpec
+std.AtomicCell.apply,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,125,todo,,std.AtomicCell.seqSpec
+std.AtomicCell.ApplyPartiallyApplied.of,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,133,todo,,std.AtomicCell.seqSpec;std.AtomicCell.evalModify.exclusive;std.AtomicCell.noLostUpdate;std.AtomicCell.implTwin
 std.AtomicCell.ApplyPartiallyApplied.of#2,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,142,excluded,internal: private helper; modelled as part of its public caller,
-std.AtomicCell.ApplyPartiallyApplied.empty,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,148,todo,,
+std.AtomicCell.ApplyPartiallyApplied.empty,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,148,todo,,std.AtomicCell.seqSpec;std.AtomicCell.evalModify.exclusive;std.AtomicCell.noLostUpdate;std.AtomicCell.implTwin
 std.AtomicCell.ApplyPartiallyApplied.empty#2,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,152,excluded,internal: private helper; modelled as part of its public caller,
 std.AtomicCell.async,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,156,excluded,internal: private helper; modelled as part of its public caller,
 std.AtomicCell.concurrent,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,163,excluded,internal: private helper; modelled as part of its public caller,
-std.AtomicCell.CommonImpl.modify,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,176,todo,,
-std.AtomicCell.CommonImpl.evalUpdate,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,179,todo,,
-std.AtomicCell.CommonImpl.evalGetAndUpdate,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,182,todo,,
-std.AtomicCell.CommonImpl.evalUpdateAndGet,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,185,todo,,
-std.AtomicCell.ConcurrentImpl.get,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,195,todo,,
-std.AtomicCell.ConcurrentImpl.set,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,198,todo,,
-std.AtomicCell.ConcurrentImpl.evalModify,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,201,todo,,
-std.AtomicCell.AsyncImpl.get,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,218,todo,,
-std.AtomicCell.AsyncImpl.set,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,223,todo,,
-std.AtomicCell.AsyncImpl.evalModify,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,230,todo,,
+std.AtomicCell.CommonImpl.modify,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,176,todo,,std.AtomicCell.seqSpec;std.AtomicCell.noLostUpdate
+std.AtomicCell.CommonImpl.evalUpdate,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,179,todo,,std.AtomicCell.seqSpec;std.AtomicCell.evalModify.exclusive;std.AtomicCell.noLostUpdate
+std.AtomicCell.CommonImpl.evalGetAndUpdate,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,182,todo,,std.AtomicCell.seqSpec;std.AtomicCell.evalModify.exclusive;std.AtomicCell.noLostUpdate
+std.AtomicCell.CommonImpl.evalUpdateAndGet,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,185,todo,,std.AtomicCell.seqSpec;std.AtomicCell.evalModify.exclusive;std.AtomicCell.noLostUpdate
+std.AtomicCell.ConcurrentImpl.get,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,195,todo,,std.AtomicCell.seqSpec;std.AtomicCell.noLostUpdate;std.AtomicCell.implTwin
+std.AtomicCell.ConcurrentImpl.set,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,198,todo,,std.AtomicCell.seqSpec;std.AtomicCell.implTwin
+std.AtomicCell.ConcurrentImpl.evalModify,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,201,todo,,std.AtomicCell.seqSpec;std.AtomicCell.evalModify.exclusive;std.AtomicCell.noLostUpdate;std.AtomicCell.implTwin
+std.AtomicCell.AsyncImpl.get,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,218,todo,,std.AtomicCell.seqSpec;std.AtomicCell.noLostUpdate;std.AtomicCell.implTwin
+std.AtomicCell.AsyncImpl.set,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,223,todo,,std.AtomicCell.seqSpec;std.AtomicCell.implTwin
+std.AtomicCell.AsyncImpl.evalModify,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,230,todo,,std.AtomicCell.seqSpec;std.AtomicCell.evalModify.exclusive;std.AtomicCell.noLostUpdate;std.AtomicCell.implTwin
 std.AtomicCell.defaultedAtomicCell,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,248,todo,,
 std.AtomicCell.DefaultedAtomicCell.get,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,262,todo,,
 std.AtomicCell.DefaultedAtomicCell.set,std,method,std/shared/src/main/scala/cats/effect/std/AtomicCell.scala,265,todo,,

@@ -111,3 +111,6 @@ import CatsEffectInLean.Props.Phase7.Supervisor
 import CatsEffectInLean.Proofs.Phase7.SupervisorWitness
 import CatsEffectInLean.Std.Dispatcher
 import CatsEffectInLean.Props.Phase7.Dispatcher
+import CatsEffectInLean.Std.AtomicCell
+import CatsEffectInLean.Props.Phase7.AtomicCell
+import CatsEffectInLean.Proofs.Phase7.AtomicCellDefs

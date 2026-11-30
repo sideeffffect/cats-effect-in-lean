@@ -305,4 +305,20 @@ def vDone : View := { outcomes := [none, some (.succeeded (.nat 3))], deferreds 
 #guard [TraceEv.semH 3, .mutexH 4].all fun e => TraceEv.ofVal? e.toVal == some e
 #guard unsupportedOps (.semPermit (.lit .unit) .cede) == []
 
+/-! ## Format v2, Phase 7 track A (`AtomicCell`) -/
+
+#guard isErr (decCase r#"{"v":1,"id":"x","mode":"replay","prog":{"op":"acEmpty"}}"#)
+#guard isErr (decCase r#"{"v":2,"id":"x","mode":"replay","prog":{"op":"pure","v":{"t":"cell","id":0}}}"#)
+#guard isErr (decCase r#"{"v":2,"id":"x","mode":"replay","prog":{"op":"acOf","k":2,"v":{"t":"nat","v":1}}}"#)
+#guard (decCase r#"{"v":2,"id":"x","mode":"replay","prog":{"op":"bind","x":"c","e":{"op":"acOf","k":1,"v":{"t":"nat","v":5}},"k":{"op":"acEvalUpdate","c":{"t":"var","x":"c"},"x":"a","e":{"op":"pure","v":{"t":"var","x":"a"}}}}}"#).map (·.prog) ==
+  .ok (.bind (.acOf 1 (.lit (.nat 5))) (.acEval 5 (.var 0) (.pure (.var 0))))
+#guard (decCase r#"{"v":2,"id":"x","mode":"replay","prog":{"op":"bind","x":"c","e":{"op":"acEmpty"},"k":{"op":"acGetAndSet","c":{"t":"var","x":"c"},"v":{"t":"nat","v":3}}}}"#).map (·.prog) ==
+  .ok (.bind .acEmpty (.acVal 10 (.var 0) (.lit (.nat 3))))
+#guard acOpNames.length == 11 && (acOpNames.map acOpNames.idxOf) == List.range 11
+-- the ops run on the mirror; a cell is a reference to its object closure
+#guard rootTerm (.acOf 0 (.lit (.nat 5))) == .ok (.map (CatsEffectInLean.Std.AtomicCell.ofIO 0 (.nat 5)) (clo 0 .acCellHandle []))
+#guard rootTerm .acEmpty == .ok (.map (CatsEffectInLean.Std.AtomicCell.emptyIO 0 (.nat 0)) (clo 0 .acCellHandle []))
+#guard rootTerm (.acGet (.lit (.nat 1))) == .error .typeError
+#guard unsupportedOps (.acEval 3 (.lit .unit) .cede) == []
+
 end Difftest.Tests
