@@ -125,6 +125,9 @@ WEIGHTS = {
     # format v2 (Phase 7, track P7D): a `Dispatcher` scenario, appended by `gen_case` with its own
     # RNG (`p_disp`), like `parTraverseN`. The weight scales the probability (`--boost`).
     'tpl_disp': 1.0,
+    # format v2 (Phase 7, track H): a `NonEmptyHotswap`/`Hotswap` scenario, appended by `gen_case`
+    # with its own RNG (`p_hs`), like `parTraverseN`. The weight scales the probability (`--boost`).
+    'tpl_hs': 1.0,
 }
 
 # Other knobs (probabilities and ranges).
@@ -153,6 +156,7 @@ CONFIG = {
     'p_latch': 0.08,           # Phase 7, track L: append a latch/barrier part (own RNG, see gen_case)
     'p_sup': 0.08,             # Phase 7, track V: append a Supervisor part (own RNG, see gen_case)
     'p_disp': 0.08,            # Phase 7, track P7D: append a Dispatcher part (own RNG, see gen_case)
+    'p_hs': 0.08,              # Phase 7, track H: append a Hotswap part (own RNG, see gen_case)
     'p_par_traverse': 0.08,    # batch 6.3: append a `parTraverseN` part (own RNG, see gen_case)         # replay case gets a `runtime` field (auto-yield every few iterations)
 }
 
@@ -932,6 +936,121 @@ class Gen:
                     'e': {'op': 'delay', 'fn': 1, 'arg': {'t': 'nat', 'v': 9_599_999}}}}
             return {'op': 'bind', 'x': t, 'e': use, 'k': {'op': 'seq', 'ps': [late, {'op': 'pure', 'v': {'t': 'unit'}}]}}
         return {'op': 'seq', 'ps': [{'op': 'attempt', 'e': use}, {'op': 'pure', 'v': {'t': 'unit'}}]}
+
+    # ---- Phase 7, track H: NonEmptyHotswap / Hotswap
+    def hs_res(self, j):
+        """A user resource of a hotswap (value `nat j`): `rMake` whose acquire and release show in the
+        trace (markers `9_700_000 + 100 j + 1/2`), sometimes with a cede, a raise or a self-cancel in
+        the acquire, a cede or a raise in the release; sometimes `rPure` (no events)."""
+        if self.r.random() < 0.12:
+            return {'op': 'rPure', 'v': {'t': 'nat', 'v': j}}
+        mark = lambda k: {'op': 'delay', 'fn': 1, 'arg': {'t': 'nat', 'v': 9_700_000 + 100 * j + k}}
+        acq = [mark(1)]
+        y = self.r.random()
+        if y < 0.15:
+            acq = [{'op': 'cede'}] + acq
+        elif y < 0.22:
+            acq = acq + [{'op': 'raise', 'code': self.code()}]
+        elif y < 0.25:
+            acq = acq + [{'op': 'canceled'}]
+        acq += [{'op': 'pure', 'v': {'t': 'nat', 'v': j}}]
+        rel = [mark(2)]
+        z = self.r.random()
+        if z < 0.15:
+            rel = [{'op': 'cede'}] + rel
+        elif z < 0.22:
+            rel = rel + [{'op': 'raise', 'code': self.code()}]
+        seq = lambda ps: ps[0] if len(ps) == 1 else {'op': 'seq', 'ps': ps}
+        return {'op': 'rMake', 'acq': seq(acq), 'x': self.fresh('a'), 'rel': seq(rel)}
+
+    def hs_op(self, hv, kind, clear_ok):
+        """One hotswap op as `attempt(op)` (a user error of an acquire or release is caught; a
+        library exception is not): `swap` (a `Hotswap#swap` result goes to the trace), `get` (the
+        lease shows its value in the trace, sometimes cedes), `clear` (Option kinds)."""
+        x = self.r.random()
+        mark = lambda v: {'op': 'delay', 'fn': 1, 'arg': v}
+        if x < 0.45 or (x >= 0.8 and not clear_ok):
+            self.hs_j += 1
+            op = {'op': 'hsSwap', 'h': hv, 'res': self.hs_res(self.hs_j)}
+            if kind >= 2:
+                y = self.fresh('y')
+                op = {'op': 'bind', 'x': y, 'e': op, 'k': mark({'t': 'var', 'x': y})}
+        elif x < 0.8:
+            y = self.fresh('y')
+            body = [mark({'t': 'var', 'x': y})]
+            if self.r.random() < 0.3:
+                body += [{'op': 'cede'}, mark({'t': 'nat', 'v': 9_799_999})]
+            body = body[0] if len(body) == 1 else {'op': 'seq', 'ps': body}
+            op = {'op': 'hsGet', 'h': hv, 'y': y, 'e': body}
+        else:
+            op = {'op': 'hsClear', 'h': hv}
+        return {'op': 'attempt', 'e': op}
+
+    def tpl_hs(self, env, size, ctx):
+        """A hotswap scenario of type unit: `hsUse` of kind 0-3 (`NonEmptyHotswap(res)`, `.empty`,
+        `Hotswap.create`, `Hotswap(res)`), then 1-4 ops in the body, sometimes 1-2 fibers with 1-3
+        ops each (cancelled or joined; for the `Hotswap` kinds the fibers do not `clear`, so a
+        `Hotswap#swap` gives no `None.get`), sometimes a raise or a self-cancel; sometimes the hotswap
+        escapes the body and is used after the close: a late op (it raises), or a late `get` in a
+        fiber then a late `swap` (CE-0100: the swap blocks)."""
+        self.hs_j = 0
+        kind = self.pick([(3, 0), (2, 1), (2, 2), (2, 3)])
+        x = self.fresh('h')
+        h = self.fresh('h') if kind == 3 else x
+        hv = {'t': 'var', 'x': h}
+        cedes = lambda: [{'op': 'cede'} for _ in range(self.pick([(3, 0), (2, 1), (1, 2)]))]
+        tail = []
+        fibs = []
+        for _ in range(self.pick([(3, 0), (2, 1), (1, 2)])):
+            ops = [self.hs_op(hv, kind, kind == 1) for _ in range(self.pick([(2, 1), (2, 2), (1, 3)]))]
+            f = self.fresh('f')
+            fibs.append(f)
+            tail.append(('bind', f, {'op': 'start', 'e': {'op': 'seq', 'ps': ops + [{'op': 'pure', 'v': {'t': 'unit'}}]}}))
+        for _ in range(self.pick([(2, 1), (2, 2), (1, 3), (1, 4)])):
+            tail.append(('do', self.hs_op(hv, kind, kind >= 1 and (not fibs or kind == 1))))
+            for c in cedes():
+                tail.append(('do', c))
+        for f in fibs:
+            r = self.r.random()
+            if r < 0.3:
+                tail.append(('do', {'op': 'cancel', 'f': {'t': 'var', 'x': f}}))
+            elif r < 0.8:
+                tail.append(('do', {'op': 'join', 'f': {'t': 'var', 'x': f}}))
+        r = self.r.random()
+        if r < 0.06:
+            tail.append(('do', {'op': 'raise', 'code': self.code()}))
+        elif r < 0.09:
+            tail.append(('do', {'op': 'canceled'}))
+        escape = self.r.random() < 0.3
+        body = {'op': 'pure', 'v': {'t': 'var', 'x': x} if escape else {'t': 'unit'}}
+        for t in reversed(tail):
+            if t[0] == 'bind':
+                body = {'op': 'bind', 'x': t[1], 'e': t[2], 'k': body}
+            else:
+                body = {'op': 'seq', 'ps': [t[1], body]}
+        if kind == 3:
+            body = {'op': 'split', 'on': {'t': 'var', 'x': x}, 'a': h, 'b': self.fresh('r'), 'k': body}
+        use = {'op': 'hsUse', 'kind': kind, 'x': x, 'k': body}
+        if kind in (0, 3):
+            self.hs_j += 1
+            use['res'] = self.hs_res(self.hs_j)
+        if not escape:
+            return {'op': 'seq', 'ps': [{'op': 'attempt', 'e': use}, {'op': 'pure', 'v': {'t': 'unit'}}]}
+        t = self.fresh('t')
+        lh = self.fresh('h') if kind == 3 else t
+        lv = {'t': 'var', 'x': lh}
+        if self.r.random() < 0.5:
+            self.hs_j += 1
+            late = {'op': 'seq', 'ps': [
+                {'op': 'start', 'e': {'op': 'hsGet', 'h': lv, 'y': self.fresh('y'), 'e': {'op': 'pure', 'v': {'t': 'unit'}}}},
+                {'op': 'cede'},
+                {'op': 'hsSwap', 'h': lv, 'res': self.hs_res(self.hs_j)},
+                {'op': 'pure', 'v': {'t': 'unit'}}]}
+        else:
+            late = {'op': 'seq', 'ps': [self.hs_op(lv, kind, kind >= 1), {'op': 'pure', 'v': {'t': 'unit'}}]}
+        if kind == 3:
+            late = {'op': 'split', 'on': {'t': 'var', 'x': t}, 'a': lh, 'b': self.fresh('r'), 'k': late}
+        return {'op': 'bind', 'x': t, 'e': use, 'k': late}
 
     def disp_child(self, j, env, size, ctx, gv, dv, depth):
         """A dispatched effect: user code (`latch_prefix`), markers `9_6xx_xxx`, sometimes a wait on
@@ -2015,6 +2134,16 @@ def gen_case(seed, i, max_size=40, weights=None, config=None):
         g3 = Gen(dr, weights, config)
         g3.names = 90000
         extra = g3.tpl_disp({}, dr.randint(3, 12), {})
+        prog = {'op': 'seq', 'ps': [prog, extra]}
+        check_prog(prog)
+    # Phase 7, track H: append a `NonEmptyHotswap`/`Hotswap` scenario. Own RNG, so the rest of the
+    # case does not change; the probability scales with the template weight.
+    hr = random.Random(f"difftest-hotswap:{seed}:{i}")
+    if prog.get('op') != 'syncStep' and hr.random() < g.c['p_hs'] * w['tpl_hs'] and \
+            case.get('maxSteps', 10000) > 5:
+        g3 = Gen(hr, weights, config)
+        g3.names = 100000
+        extra = g3.tpl_hs({}, hr.randint(3, 12), {})
         prog = {'op': 'seq', 'ps': [prog, extra]}
         check_prog(prog)
     case['prog'] = prog

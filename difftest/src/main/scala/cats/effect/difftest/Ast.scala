@@ -32,6 +32,7 @@ enum Val:
   case VSup(id: Int) // v2 (Phase 7, track V): a `Supervisor[IO]`
   case VDisp(id: Int) // v2 (Phase 7, track P7D): a `Dispatcher[IO]`
   case VFut(id: Int) // v2 (Phase 7, track P7D): a `Future` (and the cancel action, if any) of a submission
+  case VHs(id: Int) // v2 (Phase 7, track H): a `NonEmptyHotswap` or `Hotswap`
 
 /** An argument position: a literal value or a bound variable. */
 enum Atom:
@@ -171,6 +172,15 @@ enum Prog:
   case DCancel(f: Atom)
   /** `IO(futOf(f)._1.value).map(pollVal)`. */
   case DPoll(f: Atom)
+  // ---- format v2 (Phase 7, track H)
+  /** `kind` 0 `NonEmptyHotswap(res)`, 1 `NonEmptyHotswap.empty`, 2 `Hotswap.create`, 3 `Hotswap(res)`; then `.use(h => k[x := ...])`. */
+  case HsUse(kind: Int, res: Option[Res], x: String, k: Prog)
+  /** `hsOf(h).swap(res)` (kind 1: `res.map(Some(_))`); `.as(VUnit)` except for `Hotswap` (returns `R`). */
+  case HsSwap(h: Atom, res: Res)
+  /** `hsOf(h).get.use(y => e)` (kind 1: `getOpt`; the `Option` kinds bind `optVal`). */
+  case HsGet(h: Atom, y: String, e: Prog)
+  /** `hsOf(h).clear.as(VUnit)` (kinds 1, 2). */
+  case HsClear(h: Atom)
 
 /** A `Resource[IO, Val]` (format v1). It occurs only under `AllocatedCase`. */
 enum Res:

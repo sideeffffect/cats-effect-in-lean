@@ -55,7 +55,7 @@ object Json:
       case "succeeded" => only("v"); Val.VSucceeded(decodeVal(field(o, "v", t)))
       case "errored" => only("code"); Val.VErrored(Err.User(nat(field(o, "code", t), "errored.code")))
       case "canceled" => only(); Val.VCanceled
-      case "fiber" | "ref" | "deferred" | "queue" | "memo" | "sem" | "mutex" | "latch" | "barrier" | "sup" | "disp" | "fut" => fail(s"value '$t': handles cannot be literals")
+      case "fiber" | "ref" | "deferred" | "queue" | "memo" | "sem" | "mutex" | "latch" | "barrier" | "sup" | "disp" | "fut" | "hs" => fail(s"value '$t': handles cannot be literals")
       case _ => fail(s"unknown value tag '$t'")
 
   def encodeErr(e: Err): ujson.Obj = e match
@@ -84,6 +84,7 @@ object Json:
     case Val.VSup(i) => ujson.Obj("t" -> "sup", "id" -> i)
     case Val.VDisp(i) => ujson.Obj("t" -> "disp", "id" -> i)
     case Val.VFut(i) => ujson.Obj("t" -> "fut", "id" -> i)
+    case Val.VHs(i) => ujson.Obj("t" -> "hs", "id" -> i)
 
   // --------------------------------------------------------------- programs
 
@@ -120,7 +121,9 @@ object Json:
     // Phase 7, track V
     "supUse", "supervise",
     // Phase 7, track P7D
-    "dUse", "dSubmit", "dForget", "dCancel", "dPoll")
+    "dUse", "dSubmit", "dForget", "dCancel", "dPoll",
+    // Phase 7, track H
+    "hsUse", "hsSwap", "hsGet", "hsClear")
 
   /** The queue kinds of `qNew` (format v2, track Q); `Prog.qKinds` in `tools/Difftest/Prog.lean`. */
   val QKinds: List[String] = List("bounded", "dropping", "circularBuffer", "synchronous", "unbounded",
@@ -338,6 +341,21 @@ object Json:
       case "dForget" => only("d", "e"); Prog.DForget(a("d"), p("e"))
       case "dCancel" => only("f"); Prog.DCancel(a("f"))
       case "dPoll" => only("f"); Prog.DPoll(a("f"))
+      // ---- format v2 (Phase 7, track H)
+      case "hsUse" =>
+        val kind = field(o, "kind", ctx) match
+          case ujson.Num(n) if n == n.floor && n >= 0 && n <= 3 => n.toInt
+          case _ => fail(s"$ctx.kind: expected 0..3")
+        val x = s("x")
+        if kind == 0 || kind == 3 then
+          only("kind", "res", "x", "k")
+          Prog.HsUse(kind, Some(res(field(o, "res", ctx), scope, v1)), x, p("k", scope + (x -> Kind.V)))
+        else
+          only("kind", "x", "k")
+          Prog.HsUse(kind, None, x, p("k", scope + (x -> Kind.V)))
+      case "hsSwap" => only("h", "res"); Prog.HsSwap(a("h"), res(field(o, "res", ctx), scope, v1))
+      case "hsGet" => only("h", "y", "e"); val y = s("y"); Prog.HsGet(a("h"), y, p("e", scope + (y -> Kind.V)))
+      case "hsClear" => only("h"); Prog.HsClear(a("h"))
       case "syncStep" => fail(s"$ctx: only at the root of a program")
       case r if ResOps.contains(r) => fail(s"$ctx: a resource op outside a resource position")
       case _ => fail(s"unknown op '$op'")

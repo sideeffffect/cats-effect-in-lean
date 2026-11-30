@@ -395,6 +395,29 @@ class Checker:
             a = self.fresh()
             u(t, ('fut', a), op)
             return ('either', ('unit',), ('either', self.fresh(), a))
+        # ---- format v2 (Phase 7, track H): NonEmptyHotswap (`hs0`: R = A; `hs1`: R = Option[A],
+        # `NonEmptyHotswap.empty`) and Hotswap (`hs2`)
+        if op == 'hsUse':
+            kind = p.get('kind')
+            if isinstance(kind, bool) or kind not in (0, 1, 2, 3):
+                raise TypeErr(f"hsUse kind {kind!r}")
+            a = self.res(p['res'], env) if kind in (0, 3) else self.fresh()
+            xt = {0: ('hs0', a), 1: ('hs1', a), 2: ('hs2', a), 3: ('pair', ('hs2', a), a)}[kind]
+            return self.prog(p['k'], {**env, p['x']: ('val', xt)})
+        if op in ('hsSwap', 'hsGet', 'hsClear'):
+            t = self.resolve(self.atom(p['h'], env))
+            if t[0] not in ('hs0', 'hs1', 'hs2'):
+                raise TypeErr(f"{op}: not a hotswap: {self.zonk(t)}")
+            a = t[1]
+            if op == 'hsSwap':
+                u(self.res(p['res'], env), a, op)
+                return a if t[0] == 'hs2' else ('unit',)
+            if op == 'hsGet':
+                yt = a if t[0] == 'hs0' else ('either', ('unit',), a)
+                return self.prog(p['e'], {**env, p['y']: ('val', yt)})
+            if t[0] == 'hs0':
+                raise TypeErr("hsClear on a NonEmptyHotswap that is not of an Option")
+            return ('unit',)
         if op == 'syncStep':
             raise TypeErr("syncStep below the root")
         if op in RES_OPS:

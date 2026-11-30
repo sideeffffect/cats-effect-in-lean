@@ -14,6 +14,7 @@ import CatsEffectInLean.Std.CountDownLatch
 import CatsEffectInLean.Std.CyclicBarrier
 import CatsEffectInLean.Std.Supervisor
 import CatsEffectInLean.Std.Dispatcher
+import CatsEffectInLean.Std.Hotswap
 
 /-!
 # Translation: difftest program → `Model.IO` + user environment
@@ -283,6 +284,16 @@ def semObj (env : List Val) (a : Atom) : Except TrErr Nat := do
   match ← atomVal env a with
   | .fn k => if (Semaphore.semRef? k).isSome then pure k else throw .typeError
   | _ => throw .typeError
+
+/-- `hsOf` (`Interp.scala`, Phase 7 track H): `(opt, isHotswap, s, st, v)` of a hotswap value;
+`opt`: kind 1 (`pair (nat 1) h`, the `use` function of `hsUse`). -/
+def hsAtom? (x : Val) : Option (Bool × Bool × Nat × Nat × Nat) :=
+  match x with
+  | .pair (.nat 1) h =>
+    match CatsEffectInLean.Std.Hotswap.objOf? h with
+    | some (false, s, st, v) => some (true, false, s, st, v)
+    | _ => none
+  | h => (CatsEffectInLean.Std.Hotswap.objOf? h).map fun (isH, s, st, v) => (false, isH, s, st, v)
 
 /-- `mutexOf` (`Interp.scala`, Phase 7 track S): the mutex object id of an atom. -/
 def mutexObj (env : List Val) (a : Atom) : Except TrErr Nat := do
@@ -663,6 +674,38 @@ def tr (R : Resource.REnv) : Prog → (node : Nat) → (env : List Val) → (vw 
     match ← atomVal env f with
     | .pair (.ref r) _ => pure (.map (.delay (clo node .dPollThunk [.ref r])) (clo node .dPollVal []))
     | _ => throw .typeError
+  -- format v2 (Phase 7, track H): the mirror `Std/Hotswap.lean`. `I_R(res)` is the code `hsRes`
+  -- (`UEnv.resOf`). The `use` function of kind 1 binds `pair (nat 1) h` (the static type
+  -- `NonEmptyHotswap[IO, Option[Val]]`; programs never print a hotswap handle).
+  | .hsUse kind r _, node, env, _ => do
+    if kind == 0 || kind == 3 then do let _ ← trRes R r (node + 1) env
+    pure (CatsEffectInLean.Std.Hotswap.useIO kind 0 (.nat (Clo.encode { node, lam := .hsRes, vals := env }))
+      (cloId node .hsUseK env))
+  | .hsSwap h r, node, env, _ => do
+    let _ ← trRes R r (node + 1) env
+    let code : Val := .nat (Clo.encode { node, lam := .hsRes, vals := env })
+    match hsAtom? (← atomVal env h) with
+    -- `Hotswap#swap` returns `R`
+    | some (_, true, s, st, v) => pure (CatsEffectInLean.Std.Hotswap.hswapIO s st code v)
+    -- kind 1: `swap(I_R(res).map(Some(_))).as(VUnit)`
+    | some (true, false, s, st, v) =>
+      pure (.map (CatsEffectInLean.Std.Hotswap.swapIO s st (CatsEffectInLean.Std.Hotswap.someRes code) v)
+        (clo node .asUnit []))
+    | some (false, false, s, st, v) =>
+      pure (.map (CatsEffectInLean.Std.Hotswap.swapIO s st code v) (clo node .asUnit []))
+    | none => throw .typeError
+  | .hsGet h _, node, env, _ => do
+    match hsAtom? (← atomVal env h) with
+    | some (opt, isH, s, st, v) =>
+      if opt || isH then pure (CatsEffectInLean.Std.Hotswap.getOptUseIO s st (cloId node .hsGetK env) v)
+      else pure (CatsEffectInLean.Std.Hotswap.getUseIO s st (cloId node .hsGetK env) v)
+    | none => throw .typeError
+  | .hsClear h, node, env, _ => do
+    match hsAtom? (← atomVal env h) with
+    | some (opt, isH, s, st, v) =>
+      if opt || isH then pure (.map (CatsEffectInLean.Std.Hotswap.clearIO s st v) (clo node .asUnit []))
+      else throw .typeError
+    | none => throw .typeError
   | .cbNew n, node, _, _ =>
     -- `CyclicBarrier[IO](n).map(b => VBarrier(h.newBarrier(b)))` (`CyclicBarrier.scala:58-91`)
     match CatsEffectInLean.Std.CyclicBarrier.apply? n with
@@ -713,8 +756,9 @@ def harnessUser : UserEnv where
 /-- The `REnv` codes of the program at level `R` (the level below). -/
 def rawEnv (look : Nat → Option Prog) (R : Resource.REnv) : Resource.REnv :=
     { user := harnessUser
-      -- `v => I_R(k)[x := v]` of `rFlatMap`
-      bind := fun k v =>
+      -- `v => I_R(k)[x := v]` of `rFlatMap`; Phase 7, track H: `a => Resource.pure(Some(a))` of
+      -- `next.map(_.some)` (`Hotswap#swap`, `HotswapShim`, `hsSwap` of kind 1)
+      bind := CatsEffectInLean.Std.Hotswap.bindH fun k v =>
         match Clo.decode? k with
         | some { node, lam := .resBind, vals } =>
           match look node with
@@ -773,6 +817,11 @@ def resOfR (look : Nat → Option Prog) (R : Resource.REnv) (c : Val) : Option R
       match look node with
       | some (.rBoth a b) => ok (trRes R b (node + 1 + a.size) vals)
       | _ => none
+    -- Phase 7, track H: `I_R(res)` of `hsUse`/`hsSwap`
+    | some { node, lam := .hsRes, vals } =>
+      match look node with
+      | some (.hsUse _ r _) | some (.hsSwap _ r) => ok (trRes R r (node + 1) vals)
+      | _ => none
     | _ => none
   | _ => none
 
@@ -785,12 +834,12 @@ def renvF (look : Nat → Option Prog) : Nat → Resource.REnv
       release := fun _ _ => .error harnessErr }
   | n + 1 =>
     let R := renvF look n
-    ResourceUse.UEnv.rx { r := rawEnv look R, resOf := resOfR look R }
+    ResourceUse.UEnv.rx { r := rawEnv look R, resOf := CatsEffectInLean.Std.Hotswap.resOfH (resOfR look R) }
 
 /-- The `UEnv` of root program `p` (track Res): `(uenvOf p).rx = renvOf p`. -/
 def uenvOf (p : Prog) : ResourceUse.UEnv :=
   let R := renvF p.at? p.size
-  { r := rawEnv p.at? R, resOf := resOfR p.at? R }
+  { r := rawEnv p.at? R, resOf := CatsEffectInLean.Std.Hotswap.resOfH (resOfR p.at? R) }
 
 /-- The `REnv` of root program `p`. -/
 def renvOf (p : Prog) : Resource.REnv := renvF p.at? (p.size + 1)

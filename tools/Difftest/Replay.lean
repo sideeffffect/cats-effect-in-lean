@@ -105,6 +105,11 @@ def errText (e : Err) : String :=
   -- Phase 7, track P7D (`Std/Dispatcher.lean`)
   if e.code == dispIseCode then "IllegalStateException: Dispatcher already closed" else
   if e.code == dispIseCode + 2 then "IllegalStateException: Promise already completed." else
+  -- Phase 7, track H (`Std/Hotswap.lean`)
+  if e.code == hsIseCode then "IllegalStateException: NonEmptyHotswap already finalized" else
+  if e.code == hsIseCode + 1 then "IllegalStateException: Hotswap already finalized" else
+  if e.code == hsIseCode + 2 then "IllegalStateException: Cannot swap after finalization" else
+  if e.code == hsIseCode + 3 then "NoSuchElementException: None.get" else
   match userCodeV? e with
   | some c => s!"UserError: UserError({c})"
   | none => if e == typeErr then "TypeError: ?" else s!"ModelError: code {e.code}"

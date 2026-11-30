@@ -417,6 +417,16 @@ def runClo (U : ResourceUse.UEnv) (c : Clo) (n : Prog) (arg : Val) (vw : View) :
       | some c => ret (.right (.left (.nat c)))
       | none => ret (.right (.left .unit))
     | _ => DResult.harness
+  -- Phase 7, track H: `h => I(k)` of `hsUse` (the hotswap is the object reference of the mirror;
+  -- kind 3 passes `(h, r)`); `y => I(e)` of `hsGet` (`Option` values as `optVal`)
+  | .hsUseK, .hsUse kind r k =>
+    ofTr (tr R k (node + 1 + r.size) ((if kind == 1 then .pair (.nat 1) arg else arg) :: env) vw)
+  | .hsGetK, .hsGet _ e =>
+    let y : Val := match arg with
+      | .some v => .right v
+      | .none => .left .unit
+      | v => v
+    ofTr (tr R e (node + 1) (y :: env) vw)
   -- format v2 (batch 6.3): `x => run(f, env + x)`, called by the mirror inside the fiber
   | .ptF, .parTraverseN _ _ f => ofTr (tr R f (node + 1) (arg :: env) vw)
   -- `.map(bs => list)`: the model already holds the list encoding
@@ -512,6 +522,10 @@ def srcIO (p : Prog) (srcV : Val) : IO :=
     else if (CatsEffectInLean.Model.Codec.ofCloVal srcV).any (·.1 == ParTraverse.ns) then ParTraverse.ioOf srcV
     -- Phase 7, track P7D: a descriptor of the `Dispatcher` mirror (namespace 91)
     else if let some e := CatsEffectInLean.Std.Dispatcher.E.ofVal? srcV then CatsEffectInLean.Std.Dispatcher.eIO e
+    -- Phase 7, track H: a descriptor of the `Hotswap` mirror (namespace 101); its user `fin`
+    -- codes are `USrc` codes
+    else if (CatsEffectInLean.Std.Hotswap.HD.ofVal? srcV).isSome then
+      CatsEffectInLean.Std.Hotswap.srcH (ResourceUse.srcU (uenvOf p)) srcV
     -- Phase 7, track V: a descriptor of the `Supervisor` mirror (namespace 81)
     else match CatsEffectInLean.Std.Supervisor.D.ofVal? srcV with
       | some d => CatsEffectInLean.Std.Supervisor.dIO d
@@ -544,6 +558,10 @@ def bracketSrcIO (p : Prog) (srcV : Val) : IO :=
     else if (CatsEffectInLean.Model.Codec.ofCloVal srcV).any (·.1 == ParTraverse.ns) then ParTraverse.ioOf srcV
     -- Phase 7, track P7D: a descriptor of the `Dispatcher` mirror (namespace 91)
     else if let some e := CatsEffectInLean.Std.Dispatcher.E.ofVal? srcV then CatsEffectInLean.Std.Dispatcher.eIO e
+    -- Phase 7, track H: a descriptor of the `Hotswap` mirror (namespace 101); its user `fin`
+    -- codes are `USrc` codes
+    else if (CatsEffectInLean.Std.Hotswap.HD.ofVal? srcV).isSome then
+      CatsEffectInLean.Std.Hotswap.srcH (ResourceUse.srcU (uenvOf p)) srcV
     -- Phase 7, track V: a descriptor of the `Supervisor` mirror (namespace 81)
     else match CatsEffectInLean.Std.Supervisor.D.ofVal? srcV with
       | some d => CatsEffectInLean.Std.Supervisor.dIO d
@@ -565,6 +583,7 @@ inductive LibClo where
   | cb (l : CatsEffectInLean.Std.CyclicBarrier.BLam)
   | sup (l : CatsEffectInLean.Std.Supervisor.SLam)
   | disp (l : CatsEffectInLean.Std.Dispatcher.DL)
+  | hs (l : CatsEffectInLean.Std.Hotswap.HL)
 
 /-- The library closure of an id that is not a difftest closure id, if exactly one mirror
 decodes it. -/
@@ -594,6 +613,8 @@ def libClo? (id : Nat) : Option LibClo :=
             (CatsEffectInLean.Std.Supervisor.SLam.ofFields tag fs).map .sup
           else if k == CatsEffectInLean.Std.Dispatcher.ns then
             (CatsEffectInLean.Std.Dispatcher.DL.ofFields tag fs).map .disp
+          else if k == CatsEffectInLean.Std.Hotswap.ns then
+            (CatsEffectInLean.Std.Hotswap.HL.ofFields tag fs).map .hs
           else none
         | none => none
       match res, lib with
@@ -659,6 +680,16 @@ def dispatchSup (ho : List Val → List Val → List Val) (p : Prog) : Nat → N
       | some l => CatsEffectInLean.Std.Dispatcher.call (dispatchDt p) (srcIO p) l arg vw
       | none => dispatchDt p id arg vw
 
+/-- Phase 7, track H: the `Hotswap` closures; their user functions are difftest closures (the `use`
+function, the `get` function) or the mirror's own `optGet`. -/
+def dispatchHs (p : Prog) : Nat → Nat → Val → View → UserResult
+  | 0, id, arg, vw => dispatchDt p id arg vw
+  | fuel + 1, id, arg, vw =>
+    match CatsEffectInLean.Std.Hotswap.HL.ofId? id with
+    | some l => CatsEffectInLean.Std.Hotswap.call (dispatchHs p fuel)
+        (CatsEffectInLean.Std.Hotswap.srcH (ResourceUse.srcU (uenvOf p))) l arg vw
+    | none => dispatchDt p id arg vw
+
 /-- The difftest closures and the `ResourceUse` lambdas of program `p` (the functions that the
 `Bracket` mirror calls: `IO.bracketFull` of `Resource#fold`, track Res). -/
 def dispatchRes (ho : List Val → List Val → List Val) (p : Prog) (id : Nat) (arg : Val) (vw : View) : UserResult :=
@@ -674,6 +705,8 @@ def dispatchRes (ho : List Val → List Val → List Val) (p : Prog) (id : Nat) 
       -- Phase 7, track P7D: the `Allocate` and fold closures of the `Dispatcher` mirror
       else if let some l := CatsEffectInLean.Std.Dispatcher.DL.ofId? id then
         CatsEffectInLean.Std.Dispatcher.call (dispatchDt p) (srcIO p) l arg vw
+      -- Phase 7, track H: the `bracketFull` functions of the `Hotswap` mirror
+      else if (CatsEffectInLean.Std.Hotswap.HL.ofId? id).isSome then dispatchHs p 4 id arg vw
       -- Phase 7, track S: the `Allocate` and fold closures of `permit.use`/`lock.use`
       else dispatchSem p id arg vw
 
@@ -698,6 +731,7 @@ def dispatch (ho : List Val → List Val → List Val) (p : Prog) (id : Nat) (ar
     | some (.cb l) => CatsEffectInLean.Std.CyclicBarrier.call l arg vw
     | some (.sup _) => dispatchSup ho p 4 id arg vw
     | some (.disp l) => CatsEffectInLean.Std.Dispatcher.call (dispatchDt p) (srcIO p) l arg vw
+    | some (.hs _) => dispatchHs p 4 id arg vw
     | none =>
       -- format v2 (track Q): the queue mirrors (namespaces 50, 52)
       match CatsEffectInLean.Std.QueueFactory.call? id arg vw with

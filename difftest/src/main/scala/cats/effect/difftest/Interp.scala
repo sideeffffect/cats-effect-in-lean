@@ -1,7 +1,8 @@
 package cats.effect.difftest
 
 import cats.effect.{Deferred, Fiber, IO, Outcome, Poll, Ref, Resource}
-import cats.effect.std.{CountDownLatch, CyclicBarrier, Dispatcher, DispatcherShim, Mutex, Queue, Semaphore, Supervisor, SupervisorShim}
+import cats.effect.std.{CountDownLatch, CyclicBarrier, Dispatcher, DispatcherShim, Mutex, NonEmptyHotswap, Queue, Semaphore, Supervisor, SupervisorShim}
+import cats.effect.std.HotswapShim
 
 import scala.concurrent.Future
 import scala.util.{Failure, Success}
@@ -76,6 +77,9 @@ final class Harness:
   def newDisp(d: Dispatcher[IO]): Int = synchronized { disps += d; disps.size - 1 }
   val futs = ArrayBuffer.empty[(Future[Val], () => Future[Unit])]
   def newFut(p: (Future[Val], () => Future[Unit])): Int = synchronized { futs += p; futs.size - 1 }
+  /** Phase 7, track H: the hotswaps, with their kind (`0` `NonEmptyHotswap[Val]`, `1` `NonEmptyHotswap[Option[Val]]`, `2` `Hotswap[Val]`). */
+  val hss = ArrayBuffer.empty[(Int, AnyRef)]
+  def newHs(kind: Int, hs: AnyRef): Int = synchronized { hss += ((kind, hs)); hss.size - 1 }
   def newAsync(): Int = synchronized { asyncs += 1; asyncs - 1 }
 
 /** The error code of `java.util.concurrent.TimeoutException` (format v1). The value language has
@@ -178,6 +182,15 @@ final class Interp(h: Harness):
   private def dispOf(v: Val): Dispatcher[IO] = v match
     case VDisp(i) => h.disps(i)
     case _ => throw TypeError(s"not a dispatcher handle: $v")
+
+  private def hsOf(v: Val): (Int, AnyRef) = v match
+    case VHs(i) => h.hss(i)
+    case _ => throw TypeError(s"not a hotswap handle: $v")
+
+  /** `Option[Val]` as a value (format v2, track H): `Some(v)` → `right(v)`, `None` → `left(unit)`. */
+  private def optVal(o: Option[Val]): Val = o match
+    case Some(v) => VRight(v)
+    case None => VLeft(VUnit)
 
   private def futOf(v: Val): (Future[Val], () => Future[Unit]) = v match
     case VFut(i) => h.futs(i)
@@ -406,6 +419,30 @@ final class Interp(h: Harness):
     case Prog.DCancel(f) =>
       IO(futOf(atom(f, env))._2()).map(c => VFut(h.newFut((c.asInstanceOf[Future[Val]], null))))
     case Prog.DPoll(f) => IO(futOf(atom(f, env))._1.value).map(o => pollVal(o))
+    // ---- format v2 (Phase 7, track H): std.NonEmptyHotswap, std.Hotswap (deprecated; `HotswapShim`)
+    case Prog.HsUse(kind, r, x, k) =>
+      def bind(v: Val): Env = env + (x -> Bound.V(v))
+      kind match
+        case 0 => NonEmptyHotswap[IO, Val](res(r.get, env)).use(hs => run(k, bind(VHs(h.newHs(0, hs)))))
+        case 1 => NonEmptyHotswap.empty[IO, Val].use(hs => run(k, bind(VHs(h.newHs(1, hs)))))
+        case 2 => HotswapShim.create.use(hs => run(k, bind(VHs(h.newHs(2, hs)))))
+        case _ => HotswapShim.apply(res(r.get, env)).use { case (hs, v) => run(k, bind(VPair(VHs(h.newHs(2, hs)), v))) }
+    case Prog.HsSwap(hv, r) =>
+      hsOf(atom(hv, env)) match
+        case (0, hs) => hs.asInstanceOf[NonEmptyHotswap[IO, Val]].swap(res(r, env)).as(VUnit)
+        case (1, hs) => hs.asInstanceOf[NonEmptyHotswap[IO, Option[Val]]].swap(res(r, env).map(Some(_))).as(VUnit)
+        case (_, hs) => HotswapShim.swap(hs, res(r, env))
+    case Prog.HsGet(hv, y, e) =>
+      def bind(v: Val): Env = env + (y -> Bound.V(v))
+      hsOf(atom(hv, env)) match
+        case (0, hs) => hs.asInstanceOf[NonEmptyHotswap[IO, Val]].get.use(v => run(e, bind(v)))
+        case (1, hs) => hs.asInstanceOf[NonEmptyHotswap[IO, Option[Val]]].getOpt.use(o => run(e, bind(optVal(o))))
+        case (_, hs) => HotswapShim.get(hs).use(o => run(e, bind(optVal(o))))
+    case Prog.HsClear(hv) =>
+      hsOf(atom(hv, env)) match
+        case (1, hs) => hs.asInstanceOf[NonEmptyHotswap[IO, Option[Val]]].clear.as(VUnit)
+        case (2, hs) => HotswapShim.clear(hs).as(VUnit)
+        case _ => throw TypeError("hsClear: not an Option hotswap")
 
   /** The factory of a `qNew` kind (format v2, track Q). The `*Conc` kinds are the private
     * `Concurrent` factories (`Queue.scala:93-110`), reachable here because this file is in

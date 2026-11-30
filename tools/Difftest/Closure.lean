@@ -281,6 +281,13 @@ inductive Lam where
   | dPollThunk
   /-- `dPoll`: `o => pollVal(o)`. -/
   | dPollVal
+  -- format v2 (Phase 7, track H): `std.NonEmptyHotswap`/`Hotswap` run on `Std/Hotswap.lean`
+  /-- `hsUse`: `h => I(k)` (the `use` function; kind 3: `(h, r) => ...`). `vals = env`. -/
+  | hsUseK
+  /-- `hsUse`/`hsSwap`: the code of `I_R(res)` (`UEnv.resOf`). `vals = env`. -/
+  | hsRes
+  /-- `hsGet`: `y => I(e)` (`Option` kinds: `optVal` first). `vals = env`. -/
+  | hsGetK
   deriving DecidableEq, Repr
 
 /-- All lambdas, in a fixed order. The index is the code of the lambda. -/
@@ -303,7 +310,8 @@ def Lam.all : List Lam :=
    .semHandle, .semUse, .semVal, .semCountMap, .mutexHandle, .mutexUse,
    .latchHandle, .barrierHandle,
    .supUseK, .supSrc, .supFiberHandle, .alwaysTrue,
-   .dUseK, .dSrc, .dFutHandle, .dPollThunk, .dPollVal]
+   .dUseK, .dSrc, .dFutHandle, .dPollThunk, .dPollVal,
+   .hsUseK, .hsRes, .hsGetK]
 
 def Lam.toNat (l : Lam) : Nat := Lam.all.idxOf l
 def Lam.ofNat? (n : Nat) : Option Lam := Lam.all[n]?

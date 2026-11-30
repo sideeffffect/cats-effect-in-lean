@@ -158,7 +158,13 @@ def run_lean(lean_cmd, cases):
 # Library exceptions that a well-typed program can raise (they are compared like any outcome).
 LIB_EXNS = ('IllegalStateException: supervisor already shutdown',
             # Phase 7, track P7D: `unsafeToFutureCancelable` after the close (`Dispatcher.scala:293-295`)
-            'IllegalStateException: Dispatcher already closed')
+            'IllegalStateException: Dispatcher already closed',
+            # Phase 7, track H: `NonEmptyHotswap` after the close (`NonEmptyHotswap.scala:108`, `:136`,
+            # `:149`) and `Hotswap#swap` under a concurrent `clear` (`Hotswap.scala:112`, `None.get`)
+            'IllegalStateException: NonEmptyHotswap already finalized',
+            'IllegalStateException: Hotswap already finalized',
+            'IllegalStateException: Cannot swap after finalization',
+            'NoSuchElementException: None.get')
 
 
 def scala_problem(s):
