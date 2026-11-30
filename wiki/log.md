@@ -544,3 +544,7 @@
 ## [2026-11-30] update | Decision 69 CI defects (track P7D): paranoid export scope, main-job time
 - Updated: lean/proof-hygiene-and-agent-tooling.md
 - Raw: raw/project-decisions/2026-11-30-p7d-ci-defects.md
+
+## [2026-11-30] update | Paranoid export defect: strict fix with explicit export roots (track P7D)
+- Updated: lean/proof-hygiene-and-agent-tooling.md (relaxed scope check reverted; export roots)
+- Raw: raw/project-decisions/2026-11-30-p7d-paranoid-export-roots.md
