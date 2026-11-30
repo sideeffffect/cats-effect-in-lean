@@ -8,6 +8,8 @@
 # 2. Build the default-target dependencies (outside the sandbox, as the main CI job does).
 # 3. Build the library dependencies and the entry's modules one at a time in the bwrap sandbox,
 #    each build checked to change only its own artifacts (scripts/heavy_build.sh).
+# 3b. Axioms of every constant of the entry's modules, in the sandbox (tools/ModuleAxioms.lean;
+#    decision 69: heavy modules are outside `lake check` and the lean-action axiom audit).
 # 4. Unless SKIP_REPLAY=1: kernel replay of each of the entry's modules with `leanchecker` in
 #    the sandbox (`leanchecker M` replays only M's own declarations; dependencies are replayed by
 #    the entries that own them).
@@ -33,6 +35,11 @@ if [[ ${#light[@]} -gt 0 ]]; then lake build --wfail "${light[@]}"; fi
 
 echo "== $lib dependencies and the entry's modules, sandboxed, one at a time"
 scripts/heavy_build.sh "${heavy[@]}"
+
+# Axioms of every constant of the entry's modules (decision 69): a module of a heavy library is
+# not in the default target, so neither `lake check` nor the lean-action axiom audit sees it.
+echo "== axioms of every constant (tools/ModuleAxioms.lean) ${own[*]}"
+scripts/sandbox.sh "$lake_bin" env lean --run tools/ModuleAxioms.lean "${own[@]}"
 
 if [[ "${SKIP_REPLAY:-0}" != 1 ]]; then
   for m in "${own[@]}"; do

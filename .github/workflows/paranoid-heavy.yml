@@ -7,9 +7,15 @@ name: Paranoid kernel check (heavy proofs)
 #    `scripts/check_export_scope.py` then checks that the export declares every constant of
 #    every heavy module (list from tools/HeavyDecls.lean), so the scope is checked on each run,
 #    not assumed (review batch 8, gap 4).
+#    Decision 69 (run 46262731904): without explicit roots, lean4export 3.1.0 exports only the
+#    non-internal constants of the environment (`dumpEnv`), so realized internal constants of the
+#    heavy modules (`match_N.eq_N`, `splitter`, `_sunfold`, `_simp_N_M`) that no other
+#    declaration uses were missing. The export now takes the HeavyDecls list as explicit roots
+#    (`leanexport <modules> -- <constants>`): it declares every heavy constant and the closure
+#    of its dependencies, and the scope check stays unchanged.
 # 2. paranoid-heavy-kernel runs one kernel per job (scripts/run_kernel.sh, the same commands as
 #    `lake check --paranoid`), so each job has its own 360 min budget. The default kernel took
-#    33 min on the export locally (2026-11-14).
+#    33 min on the full-environment export locally (2026-11-14).
 on:
   schedule:
     - cron: "41 3 * * 0" # Sundays 03:41 UTC
@@ -40,11 +46,13 @@ jobs:
           export PATH="$HOME/.elan/bin:$PATH"
           mapfile -t mods < "$RUNNER_TEMP/heavy-modules.txt"
           mkdir -p "$RUNNER_TEMP/export"
-          scripts/sandbox.sh "$(command -v lake)" env leanexport "${mods[@]}" > "$RUNNER_TEMP/export/heavy.ndjson"
-          ls -l "$RUNNER_TEMP/export/heavy.ndjson"
-          # evidence for the export scope (review batch 8): every constant of every heavy module
-          # (tools/HeavyDecls.lean, in the sandbox) is declared in the export
+          # every constant of every heavy module (tools/HeavyDecls.lean, in the sandbox): the
+          # export roots, and the evidence for the export scope (review batch 8)
           scripts/sandbox.sh "$(command -v lake)" env lean --run tools/HeavyDecls.lean "${mods[@]}" > "$RUNNER_TEMP/heavy-decls.txt"
+          mapfile -t roots < "$RUNNER_TEMP/heavy-decls.txt"
+          echo "export roots: ${#roots[@]} constants, $(wc -c < "$RUNNER_TEMP/heavy-decls.txt") bytes"
+          scripts/sandbox.sh "$(command -v lake)" env leanexport "${mods[@]}" -- "${roots[@]}" > "$RUNNER_TEMP/export/heavy.ndjson"
+          ls -l "$RUNNER_TEMP/export/heavy.ndjson"
           python3 scripts/check_export_scope.py "$RUNNER_TEMP/export/heavy.ndjson" "$RUNNER_TEMP/heavy-decls.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

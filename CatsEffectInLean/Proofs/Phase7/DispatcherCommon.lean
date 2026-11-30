@@ -115,9 +115,10 @@ end
 else `pick k` with `k < 4`. -/
 def nx (x : Nat) : Nat := (x * 1103515245 + 12345) % 2147483648
 
-def schedAux : Nat → Nat → List PChoice
-  | 0, _ => []
-  | len + 1, x => let y := nx x; (if y % 5 == 0 then .preempt else .pick ((y / 7) % 4)) :: schedAux len y
+/-- `schedAux len x`: `len` choices from the generator state `x`. Written with the recursor, not as a recursive `def`: a recursive `def` makes the compiler add `schedAux._unsafe_rec` (safety `partial`), and the paranoid export of the heavy modules (explicit roots, decision 69) would then contain it; nanoda and the con-* kernels reject `partial` definitions (run 46364015830). -/
+def schedAux (len : Nat) : Nat → List PChoice :=
+  Nat.rec (motive := fun _ => Nat → List PChoice) (fun _ => [])
+    (fun _ ih x => let y := nx x; (if y % 5 == 0 then .preempt else .pick ((y / 7) % 4)) :: ih y) len
 
 def sched (seed len : Nat) : List PChoice := schedAux len (nx (seed + 17))
 

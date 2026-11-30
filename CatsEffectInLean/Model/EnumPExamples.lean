@@ -32,10 +32,9 @@ open CatsEffectInLean.Model
 /-- User function `k` (even id `2 * k`). -/
 def u (k : Nat) : Fn := .user (2 * k)
 
-/-- `n` trailing `flatMap(_ => IO.pure(()))`. -/
-def chain : Nat → IO → IO
-  | 0, x => x
-  | n + 1, x => chain n (.flatMap x (u 11))
+/-- `n` trailing `flatMap(_ => IO.pure(()))`. Written with the recursor, not as a recursive `def`: a recursive `def` makes the compiler add `chain._unsafe_rec` (safety `partial`), and the paranoid export of the heavy modules (explicit roots, decision 69) would then contain it; nanoda and the con-* kernels reject `partial` definitions (run 46364015830). -/
+def chain (n : Nat) : IO → IO :=
+  Nat.rec (motive := fun _ => IO → IO) (fun x => x) (fun _ ih x => ih (.flatMap x (u 11))) n
 
 /-- `fa n = start(emit 9) >> emit 1 >> n flatMaps >> emit 2`. -/
 def faN (n : Nat) : IO :=
