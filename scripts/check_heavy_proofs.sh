@@ -22,7 +22,8 @@
 #    replayed).
 # 4. Run the copied `audit_heavy`: both registries in full, full inventory cross-check
 #    (deferred rows included).
-# 5. `#print axioms` of every heavy theorem, in the sandbox.
+# 5. `#print axioms` of every heavy theorem, in the sandbox; 5b. the axioms of every constant of
+#    every heavy module (tools/ModuleAxioms.lean, decision 69).
 # 6. `leanchecker` replay, one module per process, in the sandbox: every heavy module (full
 #    mode) or the roots (audit mode). Skip with SKIP_REPLAY=1 (paranoid-heavy.yml replays the
 #    export through all kernels instead).
@@ -102,6 +103,10 @@ fi
 bad=$(echo "$flat" | grep -o '\[[^]]*\]' | tr -d '[]' | tr ',' '\n' | sed 's/^ *//; s/ *$//' \
   | grep -v -E '^(propext|Classical\.choice|Quot\.sound)$' | grep -v '^$' || true)
 if [[ -n $bad ]]; then echo "FAIL: forbidden axioms: $bad"; exit 1; fi
+
+echo "== 5b. axioms of every constant of every heavy module (tools/ModuleAxioms.lean)"
+# decision 69: heavy modules are outside `lake check` and the lean-action axiom audit
+scripts/sandbox.sh "$lake_bin" env lean --run tools/ModuleAxioms.lean "${mods[@]}"
 
 if [[ "${SKIP_REPLAY:-0}" != 1 ]]; then
   for m in "${replay[@]}"; do

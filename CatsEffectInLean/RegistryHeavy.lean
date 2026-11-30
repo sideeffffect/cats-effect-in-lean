@@ -27,6 +27,25 @@ namespace CatsEffectInLean
 imports them. -/
 def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
   `CatsEffectInLean.Proofs.Phase7.DispatcherBattery,
+  -- decision 69: kernel-heavy witness, battery and example modules (see lakefile.lean)
+  `CatsEffectInLean.Proofs.Phase7.SupervisorWitness,
+  `CatsEffectInLean.Proofs.Phase7.QueueBatteryConcOther,
+  `CatsEffectInLean.Proofs.Phase7.QueueWrongFunction,
+  `CatsEffectInLean.Proofs.Phase7.QueueBatteryAsyncOther,
+  `CatsEffectInLean.Proofs.Phase7.SemaphoreWitness,
+  `CatsEffectInLean.Proofs.Phase7.SemaphoreBattery,
+  `CatsEffectInLean.Proofs.Calibration.SyncStepTwin,
+  `CatsEffectInLean.Proofs.Phase7.QueueBatteryConc,
+  `CatsEffectInLean.Proofs.Phase7.LatchWitness,
+  `CatsEffectInLean.Proofs.Phase7.QueueBatteryAsync,
+  `CatsEffectInLean.Proofs.Phase7.LatchBattery,
+  `CatsEffectInLean.Proofs.Phase6.ParTraverseWitness,
+  `CatsEffectInLean.Model.EnumPExamples,
+  `CatsEffectInLean.Proofs.Phase7.QueueBatterySync,
+  `CatsEffectInLean.Proofs.Phase7.QueueWitness,
+  `CatsEffectInLean.Proofs.Phase7.QueueBatteryHonest,
+  `CatsEffectInLean.Model.ResourceUseExamples,
+  `CatsEffectInLean.Proofs.Phase7.QueueBatteryFactory,
   -- Phase 7, track H: Hotswap refutation (CE-0100), witnesses, battery (kernel runs HotswapRuns/R_*, in chunks)
   `CatsEffectInLean.Proofs.Phase7.HotswapBattery]
 

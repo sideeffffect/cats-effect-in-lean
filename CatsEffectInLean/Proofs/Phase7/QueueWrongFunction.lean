@@ -204,10 +204,11 @@ def runWith (e : UserEnv) (k : QKind) (s : List (List Op)) (p : List (Nat × Nat
 
 def subMultiB (a b : List Val) : Bool := a.all fun x => a.count x ≤ b.count x
 
-def isSublistB : List Val → List Val → Bool
-  | [], _ => true
-  | _, [] => false
-  | x :: xs, y :: ys => if x == y then isSublistB xs ys else isSublistB (x :: xs) ys
+/-- `isSublistB xs ys`: `xs` is a sublist of `ys` (greedy match along `ys`). Written with `List.foldl`, not as a recursive `def`: a recursive `def` makes the compiler add `isSublistB._unsafe_rec` (safety `partial`), and the paranoid export of the heavy modules (explicit roots, decision 69) would then contain it; nanoda and the con-* kernels reject `partial` definitions (run 46364015830). -/
+def isSublistB (xs ys : List Val) : Bool :=
+  (ys.foldl (fun rest y => match rest with
+    | x :: r => if x == y then r else rest
+    | [] => []) xs).isEmpty
 
 /-! ## `NoLoss`: the wrong function loses the element; the mirror does not -/
 
