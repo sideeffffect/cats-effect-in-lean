@@ -556,3 +556,19 @@
 ## [2026-11-30] update | Partial `_unsafe_rec` constants in the heavy root export (track P7D)
 - Updated: lean/proof-hygiene-and-agent-tooling.md (no recursive `def` in heavy modules; ModuleAxioms guard)
 - Raw: raw/project-decisions/2026-11-30-p7d-paranoid-partial-constants.md
+
+## [2026-11-30] ingest | Track H: Hotswap mirror, difftest, statements, CE-0100
+- Created: cats-effect/hotswap-model.md
+- Updated: methodology/difftest-program-format.md (track H ops), index.md
+- Raw: raw/cats-effect/2026-11-30-track-h-hotswap-notes.md
+- Decision (track H): inventory rows `std.Hotswap.apply`, `std.Hotswap.create` were `excluded` ("trivial: deprecated shim"); `create` builds its own `swap` (`nes.swap(next.map(_.some)) *> get.use(_.get.pure[F])`), so they are mirrored and now `modelled` with the other 9 rows (settled by the refuted entry `std.Hotswap.noDeadlock`).
+- Difftest model bug fixed: `raise` is an `Error` node (7 of 1,500 cases had `steps` one off).
+
+## [2026-11-30] update | Track H: difftest results, CE-0100 scenario D
+- Updated: cats-effect/hotswap-model.md (final-harness run: 86,700 cases agree; per-op counts; default-mix rule of `tpl_hs`; CE-0100 scenario D)
+- Raw: raw/cats-effect/2026-11-30-track-h-hotswap-notes.md
+- CE-0100 priority low → medium: a `get` concurrent with the close hangs the release (default runtime 20/20; a fixed copy 0/40). Found because the self-test bound on blocked outcomes failed.
+
+## [2026-11-30] update | Decision 69 closed (CI evidence)
+- Raw: raw/project-decisions/2026-11-30-decision-69-closed.md
+- Main Lean job: 10.9 min (run 46352887847). Heavy paranoid run 46395044722 on `9a3bbcc`: all 6 kernels pass. The gate-relaxing scope fix was rejected; the strict root-export fix and the partial-constant fix were applied.

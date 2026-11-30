@@ -2840,11 +2840,11 @@ std.Env.catsStateTEnv,std,method,std/shared/src/main/scala/cats/effect/std/Env.s
 std.Env.catsWriterTEnv,std,method,std/shared/src/main/scala/cats/effect/std/Env.scala,85,excluded,"out-of-scope: monad-transformer instance (OptionT, EitherT, Kleisli, ...); user decision Q1 (2026-11-10): ignore monad transformers",
 std.Env.catsIorTEnv,std,method,std/shared/src/main/scala/cats/effect/std/Env.scala,95,excluded,"out-of-scope: monad-transformer instance (OptionT, EitherT, Kleisli, ...); user decision Q1 (2026-11-10): ignore monad transformers",
 std.Env.catsReaderWriterStateTEnv,std,method,std/shared/src/main/scala/cats/effect/std/Env.scala,102,excluded,"out-of-scope: monad-transformer instance (OptionT, EitherT, Kleisli, ...); user decision Q1 (2026-11-10): ignore monad transformers",
-std.Hotswap.swap,std,method,std/shared/src/main/scala/cats/effect/std/Hotswap.scala,73,todo,,
-std.Hotswap.get,std,method,std/shared/src/main/scala/cats/effect/std/Hotswap.scala,79,todo,,
-std.Hotswap.clear,std,method,std/shared/src/main/scala/cats/effect/std/Hotswap.scala,87,todo,,
-std.Hotswap.apply,std,method,std/shared/src/main/scala/cats/effect/std/Hotswap.scala,98,excluded,trivial: @deprecated binary-compatibility shim; the current API has its own row,
-std.Hotswap.create,std,method,std/shared/src/main/scala/cats/effect/std/Hotswap.scala,106,excluded,trivial: @deprecated binary-compatibility shim; the current API has its own row,
+std.Hotswap.swap,std,method,std/shared/src/main/scala/cats/effect/std/Hotswap.scala,73,modelled,,std.Hotswap.releaseOnce;std.Hotswap.noLeak;std.Hotswap.leaseSafe;std.Hotswap.swapOrder;std.Hotswap.seqSpec;std.Hotswap.noDeadlock
+std.Hotswap.get,std,method,std/shared/src/main/scala/cats/effect/std/Hotswap.scala,79,modelled,,std.Hotswap.releaseOnce;std.Hotswap.noLeak;std.Hotswap.leaseSafe;std.Hotswap.swapOrder;std.Hotswap.seqSpec;std.Hotswap.noDeadlock
+std.Hotswap.clear,std,method,std/shared/src/main/scala/cats/effect/std/Hotswap.scala,87,modelled,,std.Hotswap.releaseOnce;std.Hotswap.noLeak;std.Hotswap.leaseSafe;std.Hotswap.swapOrder;std.Hotswap.seqSpec;std.Hotswap.noDeadlock
+std.Hotswap.apply,std,method,std/shared/src/main/scala/cats/effect/std/Hotswap.scala,98,modelled,,std.Hotswap.releaseOnce;std.Hotswap.noLeak;std.Hotswap.leaseSafe;std.Hotswap.swapOrder;std.Hotswap.seqSpec;std.Hotswap.noDeadlock
+std.Hotswap.create,std,method,std/shared/src/main/scala/cats/effect/std/Hotswap.scala,106,modelled,,std.Hotswap.releaseOnce;std.Hotswap.noLeak;std.Hotswap.leaseSafe;std.Hotswap.swapOrder;std.Hotswap.seqSpec;std.Hotswap.noDeadlock
 std.KeyedMutex.lock,std,method,std/shared/src/main/scala/cats/effect/std/KeyedMutex.scala,42,todo,,
 std.KeyedMutex.mapK,std,method,std/shared/src/main/scala/cats/effect/std/KeyedMutex.scala,47,todo,,
 std.KeyedMutex.cellEq,std,method,std/shared/src/main/scala/cats/effect/std/KeyedMutex.scala,51,excluded,internal: private helper; modelled as part of its public caller,
@@ -2927,12 +2927,12 @@ std.Mutex.ConcurrentImpl.lock,std,method,std/shared/src/main/scala/cats/effect/s
 std.Mutex.ConcurrentImpl.mapK,std,method,std/shared/src/main/scala/cats/effect/std/Mutex.scala,95,todo,,
 std.Mutex.TransformedMutex.lock,std,method,std/shared/src/main/scala/cats/effect/std/Mutex.scala,106,todo,,
 std.Mutex.TransformedMutex.mapK,std,method,std/shared/src/main/scala/cats/effect/std/Mutex.scala,109,todo,,
-std.NonEmptyHotswap.swap,std,method,std/shared/src/main/scala/cats/effect/std/NonEmptyHotswap.scala,72,todo,,
-std.NonEmptyHotswap.get,std,method,std/shared/src/main/scala/cats/effect/std/NonEmptyHotswap.scala,78,todo,,
-std.NonEmptyHotswap.apply,std,method,std/shared/src/main/scala/cats/effect/std/NonEmptyHotswap.scala,88,todo,,
-std.NonEmptyHotswap.empty,std,method,std/shared/src/main/scala/cats/effect/std/NonEmptyHotswap.scala,158,todo,,
-std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.getOpt,std,method,std/shared/src/main/scala/cats/effect/std/NonEmptyHotswap.scala,172,todo,,
-std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.clear,std,method,std/shared/src/main/scala/cats/effect/std/NonEmptyHotswap.scala,180,todo,,
+std.NonEmptyHotswap.swap,std,method,std/shared/src/main/scala/cats/effect/std/NonEmptyHotswap.scala,72,modelled,,std.Hotswap.releaseOnce;std.Hotswap.noLeak;std.Hotswap.leaseSafe;std.Hotswap.swapOrder;std.Hotswap.seqSpec;std.Hotswap.noDeadlock
+std.NonEmptyHotswap.get,std,method,std/shared/src/main/scala/cats/effect/std/NonEmptyHotswap.scala,78,modelled,,std.Hotswap.releaseOnce;std.Hotswap.noLeak;std.Hotswap.leaseSafe;std.Hotswap.swapOrder;std.Hotswap.seqSpec;std.Hotswap.noDeadlock
+std.NonEmptyHotswap.apply,std,method,std/shared/src/main/scala/cats/effect/std/NonEmptyHotswap.scala,88,modelled,,std.Hotswap.releaseOnce;std.Hotswap.noLeak;std.Hotswap.leaseSafe;std.Hotswap.swapOrder;std.Hotswap.seqSpec;std.Hotswap.noDeadlock
+std.NonEmptyHotswap.empty,std,method,std/shared/src/main/scala/cats/effect/std/NonEmptyHotswap.scala,158,modelled,,std.Hotswap.releaseOnce;std.Hotswap.noLeak;std.Hotswap.leaseSafe;std.Hotswap.swapOrder;std.Hotswap.seqSpec;std.Hotswap.noDeadlock
+std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.getOpt,std,method,std/shared/src/main/scala/cats/effect/std/NonEmptyHotswap.scala,172,modelled,,std.Hotswap.releaseOnce;std.Hotswap.noLeak;std.Hotswap.leaseSafe;std.Hotswap.swapOrder;std.Hotswap.seqSpec;std.Hotswap.noDeadlock
+std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.clear,std,method,std/shared/src/main/scala/cats/effect/std/NonEmptyHotswap.scala,180,modelled,,std.Hotswap.releaseOnce;std.Hotswap.noLeak;std.Hotswap.leaseSafe;std.Hotswap.swapOrder;std.Hotswap.seqSpec;std.Hotswap.noDeadlock
 std.PQueue.mapK,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,44,todo,,
 std.PQueue.bounded,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,57,todo,,
 std.PQueue.unbounded,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,67,todo,,

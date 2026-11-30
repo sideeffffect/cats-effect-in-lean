@@ -290,6 +290,13 @@ inductive Lam where
   | acEvalFn
   /-- `acEval` of `evalModify`: `v => asPair(v)` (a pair, else `TypeError`). -/
   | acPairCheck
+  -- format v2 (Phase 7, track H): `std.NonEmptyHotswap`/`Hotswap` run on `Std/Hotswap.lean`
+  /-- `hsUse`: `h => I(k)` (the `use` function; kind 3: `(h, r) => ...`). `vals = env`. -/
+  | hsUseK
+  /-- `hsUse`/`hsSwap`: the code of `I_R(res)` (`UEnv.resOf`). `vals = env`. -/
+  | hsRes
+  /-- `hsGet`: `y => I(e)` (`Option` kinds: `optVal` first). `vals = env`. -/
+  | hsGetK
   deriving DecidableEq, Repr
 
 /-- All lambdas, in a fixed order. The index is the code of the lambda. -/
@@ -313,7 +320,8 @@ def Lam.all : List Lam :=
    .latchHandle, .barrierHandle,
    .supUseK, .supSrc, .supFiberHandle, .alwaysTrue,
    .dUseK, .dSrc, .dFutHandle, .dPollThunk, .dPollVal,
-   .acCellHandle, .acPureFn, .acEvalFn, .acPairCheck]
+   .acCellHandle, .acPureFn, .acEvalFn, .acPairCheck,
+   .hsUseK, .hsRes, .hsGetK]
 
 def Lam.toNat (l : Lam) : Nat := Lam.all.idxOf l
 def Lam.ofNat? (n : Nat) : Option Lam := Lam.all[n]?

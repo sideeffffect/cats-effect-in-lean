@@ -70,9 +70,15 @@ def supIseCode : Nat := 8000001
 (`Std/Dispatcher.lean`, `iseErr`); the next three are `aeErr`, `promErr`, `signalErr`. -/
 def dispIseCode : Nat := 9000001
 
+/-- Phase 7, track H: the model codes of the `NonEmptyHotswap` exceptions (`Std/Hotswap.lean`):
+three `IllegalStateException`s and `NoSuchElementException` (10000001..10000004). -/
+def hsIseCode : Nat := 10000001
+
 /-- `userCode?` without the library exceptions of the Phase 7 mirrors (track V). -/
 def userCodeV? (e : Err) : Option Nat :=
   if supIseCode ≤ e.code && e.code ≤ supIseCode + 2 then none
+  -- Phase 7, track H (`Std/Hotswap.lean`)
+  else if hsIseCode ≤ e.code && e.code ≤ hsIseCode + 3 then none
   -- Phase 7, track P7D: the library exceptions of `Std/Dispatcher.lean` (9000001..9000004)
   else if dispIseCode ≤ e.code && e.code ≤ dispIseCode + 3 then none
   else userCode? e
@@ -272,6 +278,16 @@ inductive Prog where
   /-- `i` = 3, 5, 7, 9: `cellOf(⟦c⟧).<op>(s => I(e)[x := s])` (`evalModify`: `.map` to a pair;
   `evalUpdate`: `.as(VUnit)`); `e` binds `x`. -/
   | acEval (i : Nat) (c : Atom) (e : Prog)
+  -- format v2 (Phase 7, track H): `std.NonEmptyHotswap`, `std.Hotswap`
+  /-- `kind` 0 `NonEmptyHotswap(I_R(res))`, 1 `NonEmptyHotswap.empty`, 2 `Hotswap.create`, 3
+  `Hotswap(I_R(res))`, then `.use(h => I(k)[x := ...])`; `res` is `rPure unit` (unused) for kinds 1, 2. -/
+  | hsUse (kind : Nat) (res k : Prog)
+  /-- `hsOf(⟦h⟧).swap(I_R(res))` (kind 1: `.map(Some(_))`), `.as(VUnit)` except for `Hotswap`. -/
+  | hsSwap (h : Atom) (res : Prog)
+  /-- `hsOf(⟦h⟧).get.use(y => I(e))` (kind 1: `getOpt`; `Option` kinds bind `optVal`). -/
+  | hsGet (h : Atom) (e : Prog)
+  /-- `hsOf(⟦h⟧).clear.as(VUnit)`. -/
+  | hsClear (h : Atom)
   deriving DecidableEq, Repr
 
 /-- The JSON op names of the `AtomicCell` operations (track A), by operation index. -/
@@ -287,12 +303,12 @@ def Prog.size : Prog → Nat
   | .bind e k | .seq e k | .handleErrorWith e k | .onCancel e k _ | .guaranteeCase e k _
   | .racePair e k | .case _ e k | .timeoutTo e k _ | .rMake e k | .rFlatMap e k
   | .race e k | .raceOutcome e k | .both e k | .bothOutcome e k
-  | .rUse e k | .rAllocated e k | .rBoth e k => 1 + e.size + k.size
+  | .rUse e k | .rAllocated e k | .rBoth e k | .hsUse _ e k => 1 + e.size + k.size
   | .map e _ | .attempt e | .uncancelable e | .poll _ e | .start e | .asyncFin _ e _
   | .split _ e | .syncStep e _ | .timeout e _ | .allocatedCase e | .rEval e | .memoize e
   | .parTraverseN _ _ e | .semPermit _ e | .mutexLock _ e
   | .supUse _ _ _ e | .supervise _ e
-  | .dUse _ _ e | .dSubmit _ e | .dForget _ e => 1 + e.size
+  | .dUse _ _ e | .dSubmit _ e | .dForget _ e | .hsSwap _ e | .hsGet _ e => 1 + e.size
   -- Phase 7, track A
   | .acEval _ _ e => 1 + e.size
   | .guarantee e k _ => 1 + e.size + k.size
@@ -307,13 +323,13 @@ def Prog.at? : Prog → Nat → Option Prog
     | .bind e k | .seq e k | .handleErrorWith e k | .onCancel e k _ | .guaranteeCase e k _
     | .racePair e k | .case _ e k | .timeoutTo e k _ | .rMake e k | .rFlatMap e k
     | .race e k | .raceOutcome e k | .both e k | .bothOutcome e k
-    | .rUse e k | .rAllocated e k | .rBoth e k =>
+    | .rUse e k | .rAllocated e k | .rBoth e k | .hsUse _ e k =>
       if i < e.size then e.at? i else k.at? (i - e.size)
     | .map e _ | .attempt e | .uncancelable e | .poll _ e | .start e | .asyncFin _ e _
     | .split _ e | .syncStep e _ | .timeout e _ | .allocatedCase e | .rEval e | .memoize e
     | .parTraverseN _ _ e | .semPermit _ e | .mutexLock _ e
     | .supUse _ _ _ e | .supervise _ e
-    | .dUse _ _ e | .dSubmit _ e | .dForget _ e => e.at? i
+    | .dUse _ _ e | .dSubmit _ e | .dForget _ e | .hsSwap _ e | .hsGet _ e => e.at? i
     -- Phase 7, track A
     | .acEval _ _ e => e.at? i
     | .guarantee e k _ => if i < e.size then e.at? i else k.at? (i - e.size)
@@ -360,6 +376,7 @@ def Prog.opName : Prog → String
   -- Phase 7, track A
   | .acOf .. => "acOf" | .acEmpty => "acEmpty" | .acGet .. => "acGet"
   | .acVal i .. | .acFn i .. | .acEval i .. => acOpName i
+  | .hsUse .. => "hsUse" | .hsSwap .. => "hsSwap" | .hsGet .. => "hsGet" | .hsClear .. => "hsClear"
 
 /-- The two sub-programs of a v2 combinator (`race`, `raceOutcome`, `both`, `bothOutcome`). -/
 def Prog.combArgs? : Prog → Option (Prog × Prog)
@@ -372,12 +389,12 @@ def Prog.ops (p : Prog) : List String :=
     | .bind e k | .seq e k | .handleErrorWith e k | .onCancel e k _ | .guaranteeCase e k _
     | .racePair e k | .case _ e k | .timeoutTo e k _ | .rMake e k | .rFlatMap e k
     | .race e k | .raceOutcome e k | .both e k | .bothOutcome e k
-    | .rUse e k | .rAllocated e k | .rBoth e k => e.ops ++ k.ops
+    | .rUse e k | .rAllocated e k | .rBoth e k | .hsUse _ e k => e.ops ++ k.ops
     | .map e _ | .attempt e | .uncancelable e | .poll _ e | .start e | .asyncFin _ e _
     | .split _ e | .syncStep e _ | .timeout e _ | .allocatedCase e | .rEval e | .memoize e
     | .parTraverseN _ _ e | .semPermit _ e | .mutexLock _ e
     | .supUse _ _ _ e | .supervise _ e
-    | .dUse _ _ e | .dSubmit _ e | .dForget _ e => e.ops
+    | .dUse _ _ e | .dSubmit _ e | .dForget _ e | .hsSwap _ e | .hsGet _ e => e.ops
     -- Phase 7, track A
     | .acEval _ _ e => e.ops
     | .guarantee e k _ => e.ops ++ k.ops
@@ -408,6 +425,8 @@ def Prog.eagerReads : Prog → Bool
   | .supervise _ e => e.eagerReads
   -- Phase 7, track P7D: `dSubmit`/`dForget` build `e` at once
   | .dSubmit _ e | .dForget _ e => e.eagerReads
+  -- Phase 7, track H: `hsUse` (kinds 0, 3) and `hsSwap` build `I_R(res)` at once
+  | .hsUse _ e _ | .hsSwap _ e => e.eagerReads
   | _ => false
 
 /-- The resource restriction: no `IO` program inside a resource node reads state when it is
@@ -419,12 +438,12 @@ def Prog.resViewFree : Prog → Bool
   | .bind e k | .seq e k | .handleErrorWith e k | .onCancel e k _ | .guaranteeCase e k _
   | .racePair e k | .case _ e k | .timeoutTo e k _ | .rFlatMap e k => e.resViewFree && k.resViewFree
   | .race e k | .raceOutcome e k | .both e k | .bothOutcome e k
-  | .rUse e k | .rAllocated e k | .rBoth e k => e.resViewFree && k.resViewFree
+  | .rUse e k | .rAllocated e k | .rBoth e k | .hsUse _ e k => e.resViewFree && k.resViewFree
   | .map e _ | .attempt e | .uncancelable e | .poll _ e | .start e | .asyncFin _ e _
   | .split _ e | .syncStep e _ | .timeout e _ | .allocatedCase e | .memoize e
   | .parTraverseN _ _ e | .semPermit _ e | .mutexLock _ e
   | .supUse _ _ _ e | .supervise _ e
-  | .dUse _ _ e | .dSubmit _ e | .dForget _ e => e.resViewFree
+  | .dUse _ _ e | .dSubmit _ e | .dForget _ e | .hsSwap _ e | .hsGet _ e => e.resViewFree
   -- Phase 7, track A
   | .acEval _ _ e => e.resViewFree
   | .guarantee e k _ => e.resViewFree && k.resViewFree
@@ -483,7 +502,9 @@ def v2Ops : List String := ["race", "raceOutcome", "both", "bothOutcome", "guara
   "dUse", "dSubmit", "dForget", "dCancel", "dPoll",
   -- Phase 7, track A
   "acOf", "acEmpty", "acGet", "acSet", "acGetAndSet", "acModify", "acUpdate", "acGetAndUpdate",
-  "acUpdateAndGet", "acEvalModify", "acEvalUpdate", "acEvalGetAndUpdate", "acEvalUpdateAndGet"]
+  "acUpdateAndGet", "acEvalModify", "acEvalUpdate", "acEvalGetAndUpdate", "acEvalUpdateAndGet",
+  -- Phase 7, track H
+  "hsUse", "hsSwap", "hsGet", "hsClear"]
 /-- The queue kinds of `qNew` (format v2, track Q), by index: the public factories, then the
 `Concurrent` factories that `IO` reaches only through `bounded(1)`, `bounded(n >= 65534)`,
 `dropping(1)` (`Queue.scala:93-110`). -/
@@ -555,7 +576,7 @@ partial def decodeVal (j : Json) : D Val := do
   | "succeeded" => only ["v"]; pure (.ocSucceeded (← decodeVal (← field o "v" t)))
   | "errored" => only ["code"]; pure (.ocErrored (userErr (← nat (← field o "code" t) "errored.code")))
   | "canceled" => only []; pure .ocCanceled
-  | "fiber" | "ref" | "deferred" | "queue" | "memo" | "sem" | "mutex" | "latch" | "barrier" | "sup" | "disp" | "fut" | "cell" => fail s!"value '{t}': handles cannot be literals"
+  | "fiber" | "ref" | "deferred" | "queue" | "memo" | "sem" | "mutex" | "latch" | "barrier" | "sup" | "disp" | "fut" | "hs" | "cell" => fail s!"value '{t}': handles cannot be literals"
   | _ => fail s!"unknown value tag '{t}'"
 
 /-- The kind of a bound name. -/
@@ -712,6 +733,22 @@ partial def decodeProgIn (j : Json) (scope : Scope) (ver : Nat) (pos : Pos := .i
       op == "acEvalUpdateAndGet" then do
     only ["c", "x", "e"]; let x ← s "x"
     pure (.acEval (acOpNames.idxOf op) (← a "c") (← p "e" ((x, .v) :: scope)))
+  -- format v2 (Phase 7, track H)
+  else if op == "hsUse" then do
+    let kind ← n "kind"
+    if kind > 3 then fail s!"{ctx}.kind: expected 0..3"
+    let x ← s "x"
+    if kind == 0 || kind == 3 then do
+      only ["kind", "res", "x", "k"]
+      pure (.hsUse kind (← r "res") (← p "k" ((x, .v) :: scope)))
+    else do
+      only ["kind", "x", "k"]
+      pure (.hsUse kind (.rPure (.lit .unit)) (← p "k" ((x, .v) :: scope)))
+  else if op == "hsSwap" then do only ["h", "res"]; pure (.hsSwap (← a "h") (← r "res"))
+  else if op == "hsGet" then do
+    only ["h", "y", "e"]; let y ← s "y"
+    pure (.hsGet (← a "h") (← p "e" ((y, .v) :: scope)))
+  else if op == "hsClear" then do only ["h"]; .hsClear <$> a "h"
   else
     match op with
     | "pure" => only ["v"]; .pure <$> a "v"

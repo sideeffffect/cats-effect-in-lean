@@ -255,6 +255,22 @@ New ops, each one `IO#` entry point. `"v":2`; a v2 op in a v0/v1 case is a decod
 - Lean side: `Prog.acOf`, `acEmpty`, `acGet`, `acVal i`, `acFn i`, `acEval i` (`i` = the mirror's operation index, `acOpName i` the JSON name); lambdas `acCellHandle`, `acPureFn` (no environment), `acEvalFn`, `acPairCheck`; mirror `Std/AtomicCell.lean` (`opIO`, `ofIO`, `emptyIO`). Its closures are dispatched in `Env.dispatch` (`libClo?`, `.acell`) and `Env.dispatchSemLeaf` (the `use` functions of `lock.surround`), both through `Env.dispatchAC`.
 - Fixed cases `cases/atomiccell.jsonl` (`cases/gen_atomiccell.py`, 36). Generator: `tpl_ac`, appended by `gen_case` with its own RNG (`p_ac`). See [AtomicCell model](../cats-effect/atomiccell-model.md).
 
+### Format v2 ops of track H (Phase 7; same version, same `checkNoV2` gate)
+
+| op | fields | term |
+|----|--------|------|
+| `hsUse` | `kind` (0-3), `res` (kinds 0, 3), `x`, `k` | kind 0 `NonEmptyHotswap(I_R(res))`, 1 `NonEmptyHotswap.empty`, 2 `Hotswap.create`, 3 `Hotswap(I_R(res))` (all with `F = IO`, `R = Val`); then `.use(h => I(k)[x := hs(h.newHs(kind, h))])` (kind 3: `x := pair(hs, r)`) |
+| `hsSwap` | `h`, `res` | kind 0: `swap(I_R(res)).as(VUnit)`; kind 1: `swap(I_R(res).map(Some(_))).as(VUnit)`; `Hotswap`: `swap(I_R(res))` (returns `R`) |
+| `hsGet` | `h`, `y`, `e` | kind 0: `get.use(y => I(e))`; kind 1: `getOpt.use(o => I(e)[y := optVal(o)])`; `Hotswap`: `get.use(o => ...)`; `optVal`: `Some(v)` → `right(v)`, `None` → `left(unit)` |
+| `hsClear` | `h` | `clear.as(VUnit)` (kinds 1, 2; kind 0 is ill-typed) |
+
+- Value `{"t":"hs","id":n}` (output only; generated cases never print it). `typecheck.py` types `hs0`, `hs1`, `hs2` (with the resource type).
+- The deprecated `Hotswap` is called through `std/HotswapShim.scala` (no deprecation warnings).
+- Lean side: `Std/Hotswap.lean` (`useIO`, `swapIO`, `hswapIO`, `getUseIO`, `getOptUseIO`, `clearIO`); lambdas `hsUseK`, `hsRes` (resource code, `resOfR`), `hsGetK`; `Env.dispatchHs`; descriptors in `Env.srcIO`/`bracketSrcIO`; `Translate.rawEnv.bind` and `uenvOf` add `Hotswap.bindH`/`resOfH` (`next.map(_.some)`). Kind 1 binds `pair (nat 1) h` (static type information for `hsSwap`).
+- Library exceptions (`IllegalStateException` with three messages, `NoSuchElementException: None.get`) print as exceptions (`Prog.userCodeV?`, `Replay.errText`, `drive.py` `LIB_EXNS`).
+- `Prog.eagerReads`: `hsUse` and `hsSwap` build `I_R(res)` at once.
+- Generator: `tpl_hs`, appended by `gen_case` with its own RNG (`p_hs`). See [Hotswap model](../cats-effect/hotswap-model.md).
+
 ## User function table
 
 `call(fn, v)` first emits `{"ev":"call","fn":fn,"arg":v}`, then applies the function. Lean must implement the same table.
