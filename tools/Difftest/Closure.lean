@@ -281,6 +281,15 @@ inductive Lam where
   | dPollThunk
   /-- `dPoll`: `o => pollVal(o)`. -/
   | dPollVal
+  -- format v2 (Phase 7, track A): `std.AtomicCell` runs on the mirror `Std/AtomicCell.lean`
+  /-- `acOf`/`acEmpty`: `c => VCell(h.newCell(c))` (the model value is the cell object). -/
+  | acCellHandle
+  /-- `acFn`: `s => call(fn, s)` (`modify`: the result must be a pair). `vals = []`. -/
+  | acPureFn
+  /-- `acEval`: `s => I(e)[x := s]` (`evalModify`: then `.map` to a pair). `vals = env`. -/
+  | acEvalFn
+  /-- `acEval` of `evalModify`: `v => asPair(v)` (a pair, else `TypeError`). -/
+  | acPairCheck
   deriving DecidableEq, Repr
 
 /-- All lambdas, in a fixed order. The index is the code of the lambda. -/
@@ -303,7 +312,8 @@ def Lam.all : List Lam :=
    .semHandle, .semUse, .semVal, .semCountMap, .mutexHandle, .mutexUse,
    .latchHandle, .barrierHandle,
    .supUseK, .supSrc, .supFiberHandle, .alwaysTrue,
-   .dUseK, .dSrc, .dFutHandle, .dPollThunk, .dPollVal]
+   .dUseK, .dSrc, .dFutHandle, .dPollThunk, .dPollVal,
+   .acCellHandle, .acPureFn, .acEvalFn, .acPairCheck]
 
 def Lam.toNat (l : Lam) : Nat := Lam.all.idxOf l
 def Lam.ofNat? (n : Nat) : Option Lam := Lam.all[n]?

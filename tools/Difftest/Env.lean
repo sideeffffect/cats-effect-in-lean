@@ -388,6 +388,27 @@ def runClo (U : ResourceUse.UEnv) (c : Clo) (n : Prog) (arg : Val) (vw : View) :
   -- format v2 (Phase 7, track L): `l => VLatch(h.newLatch(l))`, `b => VBarrier(h.newBarrier(b))`.
   -- The handle number is not observable (generated programs never print a latch or barrier).
   | .latchHandle, _ => ret arg []
+  -- format v2 (Phase 7, track A): `c => VCell(h.newCell(c))`; the handle number is not observable
+  -- (generated programs never print a cell)
+  | .acCellHandle, _ => ret arg []
+  | .acPureFn, .acFn i _ fn =>
+    -- `s => call(fn, s)`; `modify` (`i = 2`): `asPair` (a `TypeError` if not a pair)
+    let r := callUser fn arg
+    if i == 2 then
+      match r.base.out with
+      | .ret (.pair _ _) => r
+      | .ret _ => { r with base := { out := .throw typeErr } }
+      | _ => r
+    else r
+  | .acEvalFn, .acEval i _ e =>
+    -- `s => run(e, env + (x -> s))`; `evalModify` (`i = 3`): `.map(v => asPair(v))`
+    match tr R e (node + 1) (arg :: env) vw with
+    | .ok io => prog (if i == 3 then .map io (clo node .acPairCheck []) else io)
+    | .error err => ofTr (.error err)
+  | .acPairCheck, _ =>
+    match arg with
+    | .pair _ _ => ret arg
+    | _ => ofTr (.error .typeError)
   | .barrierHandle, _ => ret arg []
   -- track V: `s => I(k)` of `supUse`; the supervisor is the object reference of the mirror
   | .supUseK, .supUse _ _ _ k => ofTr (tr R k (node + 1) (arg :: env) vw)
@@ -565,6 +586,7 @@ inductive LibClo where
   | cb (l : CatsEffectInLean.Std.CyclicBarrier.BLam)
   | sup (l : CatsEffectInLean.Std.Supervisor.SLam)
   | disp (l : CatsEffectInLean.Std.Dispatcher.DL)
+  | acell (l : CatsEffectInLean.Std.AtomicCell.AL)
 
 /-- The library closure of an id that is not a difftest closure id, if exactly one mirror
 decodes it. -/
@@ -594,6 +616,8 @@ def libClo? (id : Nat) : Option LibClo :=
             (CatsEffectInLean.Std.Supervisor.SLam.ofFields tag fs).map .sup
           else if k == CatsEffectInLean.Std.Dispatcher.ns then
             (CatsEffectInLean.Std.Dispatcher.DL.ofFields tag fs).map .disp
+          else if k == CatsEffectInLean.Std.AtomicCell.ns then
+            (CatsEffectInLean.Std.AtomicCell.AL.ofFields tag fs).map .acell
           else none
         | none => none
       match res, lib with
@@ -613,6 +637,15 @@ def dispatchDt (p : Prog) (id : Nat) (arg : Val) (vw : View) : UserResult :=
     | none => DResult.harness.toUser
   | none => DResult.harness.toUser
 
+/-- Phase 7, track A: the `AtomicCell` closures (they call user functions and each other: `pureK`
+calls `updK`), then the difftest closures. -/
+def dispatchAC (p : Prog) : Nat → Nat → Val → View → UserResult
+  | 0, id, arg, vw => dispatchDt p id arg vw
+  | fuel + 1, id, arg, vw =>
+    match CatsEffectInLean.Std.AtomicCell.AL.ofId? id with
+    | some l => CatsEffectInLean.Std.AtomicCell.call (dispatchAC p fuel) l arg vw
+    | none => dispatchDt p id arg vw
+
 /-- Phase 7, track S: the closures that the `Semaphore` fold closures call back (`useRel` applies a
 release function value, `SL.relEc` or `ML.relEc`; `useOut` calls the difftest `use` function).
 These never call back again. -/
@@ -622,7 +655,8 @@ def dispatchSemLeaf (p : Prog) (id : Nat) (arg : Val) (vw : View) : UserResult :
   | none =>
     match Mutex.ML.ofId? id with
     | some l => Mutex.call l arg vw
-    | none => dispatchDt p id arg vw
+    -- Phase 7, track A: the `use` functions of `lock.surround` (`AL.setBody`, `AL.modBody`)
+    | none => dispatchAC p 4 id arg vw
 
 /-- Phase 7, track S: the `Semaphore` and `Mutex` closures, then the difftest closures. -/
 def dispatchSem (p : Prog) (id : Nat) (arg : Val) (vw : View) : UserResult :=
@@ -698,6 +732,7 @@ def dispatch (ho : List Val → List Val → List Val) (p : Prog) (id : Nat) (ar
     | some (.cb l) => CatsEffectInLean.Std.CyclicBarrier.call l arg vw
     | some (.sup _) => dispatchSup ho p 4 id arg vw
     | some (.disp l) => CatsEffectInLean.Std.Dispatcher.call (dispatchDt p) (srcIO p) l arg vw
+    | some (.acell _) => dispatchAC p 4 id arg vw
     | none =>
       -- format v2 (track Q): the queue mirrors (namespaces 50, 52)
       match CatsEffectInLean.Std.QueueFactory.call? id arg vw with

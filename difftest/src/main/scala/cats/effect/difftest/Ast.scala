@@ -32,6 +32,7 @@ enum Val:
   case VSup(id: Int) // v2 (Phase 7, track V): a `Supervisor[IO]`
   case VDisp(id: Int) // v2 (Phase 7, track P7D): a `Dispatcher[IO]`
   case VFut(id: Int) // v2 (Phase 7, track P7D): a `Future` (and the cancel action, if any) of a submission
+  case VCell(id: Int) // v2 (Phase 7, track A): an `AtomicCell[IO, Val]`
 
 /** An argument position: a literal value or a bound variable. */
 enum Atom:
@@ -171,6 +172,20 @@ enum Prog:
   case DCancel(f: Atom)
   /** `IO(futOf(f)._1.value).map(pollVal)`. */
   case DPoll(f: Atom)
+  // ---- format v2 (Phase 7, track A): `std.AtomicCell`
+  /** `k = 0`: `AtomicCell[IO].of(v)` (`AsyncImpl`); `k = 1`: `AtomicCell.concurrent[IO, Val](v)`
+    * (`ConcurrentImpl`); then `.map(c => VCell(h.newCell(c)))`. */
+  case AcOf(k: Int, v: Atom)
+  /** `AtomicCell[IO].empty[Val](using ValZero, IO.asyncForIO).map(c => VCell(h.newCell(c)))`. */
+  case AcEmpty
+  /** `cellOf(c).get`. */
+  case AcGet(c: Atom)
+  /** `op` = `acSet` (`cellOf(c).set(v).as(VUnit)`) or `acGetAndSet` (`cellOf(c).getAndSet(v)`). */
+  case AcVal(op: String, c: Atom, v: Atom)
+  /** `cellOf(c).<op>(s => call(fn, s))` (`modify`: the result must be a pair; `update`: `.as(VUnit)`). */
+  case AcFn(op: String, c: Atom, fn: Int)
+  /** `cellOf(c).<op>(s => I(e)[x := s])` (`evalModify`: `.map` to a pair; `evalUpdate`: `.as(VUnit)`). */
+  case AcEval(op: String, c: Atom, x: String, e: Prog)
 
 /** A `Resource[IO, Val]` (format v1). It occurs only under `AllocatedCase`. */
 enum Res:

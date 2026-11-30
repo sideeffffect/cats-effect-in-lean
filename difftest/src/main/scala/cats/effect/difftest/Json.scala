@@ -55,7 +55,7 @@ object Json:
       case "succeeded" => only("v"); Val.VSucceeded(decodeVal(field(o, "v", t)))
       case "errored" => only("code"); Val.VErrored(Err.User(nat(field(o, "code", t), "errored.code")))
       case "canceled" => only(); Val.VCanceled
-      case "fiber" | "ref" | "deferred" | "queue" | "memo" | "sem" | "mutex" | "latch" | "barrier" | "sup" | "disp" | "fut" => fail(s"value '$t': handles cannot be literals")
+      case "fiber" | "ref" | "deferred" | "queue" | "memo" | "sem" | "mutex" | "latch" | "barrier" | "sup" | "disp" | "fut" | "cell" => fail(s"value '$t': handles cannot be literals")
       case _ => fail(s"unknown value tag '$t'")
 
   def encodeErr(e: Err): ujson.Obj = e match
@@ -84,6 +84,7 @@ object Json:
     case Val.VSup(i) => ujson.Obj("t" -> "sup", "id" -> i)
     case Val.VDisp(i) => ujson.Obj("t" -> "disp", "id" -> i)
     case Val.VFut(i) => ujson.Obj("t" -> "fut", "id" -> i)
+    case Val.VCell(i) => ujson.Obj("t" -> "cell", "id" -> i)
 
   // --------------------------------------------------------------- programs
 
@@ -120,7 +121,10 @@ object Json:
     // Phase 7, track V
     "supUse", "supervise",
     // Phase 7, track P7D
-    "dUse", "dSubmit", "dForget", "dCancel", "dPoll")
+    "dUse", "dSubmit", "dForget", "dCancel", "dPoll",
+    // Phase 7, track A
+    "acOf", "acEmpty", "acGet", "acSet", "acGetAndSet", "acModify", "acUpdate", "acGetAndUpdate",
+    "acUpdateAndGet", "acEvalModify", "acEvalUpdate", "acEvalGetAndUpdate", "acEvalUpdateAndGet")
 
   /** The queue kinds of `qNew` (format v2, track Q); `Prog.qKinds` in `tools/Difftest/Prog.lean`. */
   val QKinds: List[String] = List("bounded", "dropping", "circularBuffer", "synchronous", "unbounded",
@@ -338,6 +342,19 @@ object Json:
       case "dForget" => only("d", "e"); Prog.DForget(a("d"), p("e"))
       case "dCancel" => only("f"); Prog.DCancel(a("f"))
       case "dPoll" => only("f"); Prog.DPoll(a("f"))
+      // ---- format v2 (Phase 7, track A)
+      case "acOf" =>
+        only("k", "v")
+        val k = nat(field(o, "k", ctx), s"$ctx.k")
+        if k > 1 then fail(s"$ctx.k: expected 0 or 1")
+        Prog.AcOf(k.toInt, a("v"))
+      case "acEmpty" => only(); Prog.AcEmpty
+      case "acGet" => only("c"); Prog.AcGet(a("c"))
+      case "acSet" | "acGetAndSet" => only("c", "v"); Prog.AcVal(op, a("c"), a("v"))
+      case "acModify" | "acUpdate" | "acGetAndUpdate" | "acUpdateAndGet" => only("c", "fn"); Prog.AcFn(op, a("c"), fn("fn"))
+      case "acEvalModify" | "acEvalUpdate" | "acEvalGetAndUpdate" | "acEvalUpdateAndGet" =>
+        only("c", "x", "e"); val x = s("x")
+        Prog.AcEval(op, a("c"), x, p("e", scope + (x -> Kind.V)))
       case "syncStep" => fail(s"$ctx: only at the root of a program")
       case r if ResOps.contains(r) => fail(s"$ctx: a resource op outside a resource position")
       case _ => fail(s"unknown op '$op'")

@@ -1,7 +1,7 @@
 package cats.effect.difftest
 
 import cats.effect.{Deferred, Fiber, IO, Outcome, Poll, Ref, Resource}
-import cats.effect.std.{CountDownLatch, CyclicBarrier, Dispatcher, DispatcherShim, Mutex, Queue, Semaphore, Supervisor, SupervisorShim}
+import cats.effect.std.{AtomicCell, CountDownLatch, CyclicBarrier, Dispatcher, DispatcherShim, Mutex, Queue, Semaphore, Supervisor, SupervisorShim}
 
 import scala.concurrent.Future
 import scala.util.{Failure, Success}
@@ -76,6 +76,8 @@ final class Harness:
   def newDisp(d: Dispatcher[IO]): Int = synchronized { disps += d; disps.size - 1 }
   val futs = ArrayBuffer.empty[(Future[Val], () => Future[Unit])]
   def newFut(p: (Future[Val], () => Future[Unit])): Int = synchronized { futs += p; futs.size - 1 }
+  val cells = ArrayBuffer.empty[AtomicCell[IO, Val]]
+  def newCell(c: AtomicCell[IO, Val]): Int = synchronized { cells += c; cells.size - 1 }
   def newAsync(): Int = synchronized { asyncs += 1; asyncs - 1 }
 
 /** The error code of `java.util.concurrent.TimeoutException` (format v1). The value language has
@@ -178,6 +180,19 @@ final class Interp(h: Harness):
   private def dispOf(v: Val): Dispatcher[IO] = v match
     case VDisp(i) => h.disps(i)
     case _ => throw TypeError(s"not a dispatcher handle: $v")
+
+  private def cellOf(v: Val): AtomicCell[IO, Val] = v match
+    case VCell(i) => h.cells(i)
+    case _ => throw TypeError(s"not a cell handle: $v")
+
+  /** The `Monoid[Val]` of `acEmpty` (format v2, track A): `empty = VNat(0)`; `combine` is never used. */
+  private val valZero: cats.Monoid[Val] = new cats.Monoid[Val]:
+    def empty: Val = VNat(0)
+    def combine(x: Val, y: Val): Val = throw TypeError("valZero.combine")
+
+  private def asPair(op: String, v: Val): (Val, Val) = v match
+    case VPair(a, b) => (a, b)
+    case other => throw TypeError(s"$op: the function must return a pair, got $other")
 
   private def futOf(v: Val): (Future[Val], () => Future[Unit]) = v match
     case VFut(i) => h.futs(i)
@@ -406,6 +421,32 @@ final class Interp(h: Harness):
     case Prog.DCancel(f) =>
       IO(futOf(atom(f, env))._2()).map(c => VFut(h.newFut((c.asInstanceOf[Future[Val]], null))))
     case Prog.DPoll(f) => IO(futOf(atom(f, env))._1.value).map(o => pollVal(o))
+    // ---- format v2 (Phase 7, track A): std.AtomicCell (AtomicCell.scala:48-240). `concurrent` is
+    // `private[effect]`: it is the `of` of an `F` that is `Concurrent` but not `Async` (`:133-139`).
+    case Prog.AcOf(k, v) =>
+      val init = atom(v, env)
+      (if k == 0 then AtomicCell[IO].of(init) else AtomicCell.concurrent[IO, Val](init)).map(c => VCell(h.newCell(c)))
+    case Prog.AcEmpty => AtomicCell[IO].empty[Val](using valZero, IO.asyncForIO).map(c => VCell(h.newCell(c)))
+    case Prog.AcGet(c) => cellOf(atom(c, env)).get
+    case Prog.AcVal(op, c, v) =>
+      val cell = cellOf(atom(c, env))
+      val x = atom(v, env)
+      if op == "acSet" then cell.set(x).as(VUnit) else cell.getAndSet(x)
+    case Prog.AcFn(op, c, fn) =>
+      val cell = cellOf(atom(c, env))
+      op match
+        case "acModify" => cell.modify(s => asPair(op, call(fn, s)))
+        case "acUpdate" => cell.update(s => call(fn, s)).as(VUnit)
+        case "acGetAndUpdate" => cell.getAndUpdate(s => call(fn, s))
+        case _ => cell.updateAndGet(s => call(fn, s))
+    case Prog.AcEval(op, c, x, e) =>
+      val cell = cellOf(atom(c, env))
+      def f(s: Val): IO[Val] = run(e, env + (x -> Bound.V(s)))
+      op match
+        case "acEvalModify" => cell.evalModify(s => f(s).map(v => asPair(op, v)))
+        case "acEvalUpdate" => cell.evalUpdate(f).as(VUnit)
+        case "acEvalGetAndUpdate" => cell.evalGetAndUpdate(f)
+        case _ => cell.evalUpdateAndGet(f)
 
   /** The factory of a `qNew` kind (format v2, track Q). The `*Conc` kinds are the private
     * `Concurrent` factories (`Queue.scala:93-110`), reachable here because this file is in

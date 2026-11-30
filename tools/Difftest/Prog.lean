@@ -255,7 +255,31 @@ inductive Prog where
   | dCancel (f : Atom)
   /-- `IO(futOf(⟦f⟧)._1.value).map(pollVal)`. -/
   | dPoll (f : Atom)
+  -- format v2 (Phase 7, track A): `std.AtomicCell` (the mirror `Std/AtomicCell.lean`). `i` is the
+  -- operation index of the mirror (`AtomicCell.opIdx`); the JSON op name is `acOpName i`.
+  /-- `AtomicCell[IO].of(⟦v⟧)` (`k = 0`, `AsyncImpl`) or `AtomicCell.concurrent[IO, Val](⟦v⟧)` (`k = 1`,
+  `ConcurrentImpl`), then `.map(c => VCell(h.newCell(c)))`. -/
+  | acOf (k : Nat) (v : Atom)
+  /-- `AtomicCell[IO].empty[Val]` (`Monoid` empty `VNat(0)`), then `VCell`. -/
+  | acEmpty
+  /-- `cellOf(⟦c⟧).get`. -/
+  | acGet (c : Atom)
+  /-- `i = 1`: `cellOf(⟦c⟧).set(⟦v⟧).as(VUnit)`; `i = 10`: `cellOf(⟦c⟧).getAndSet(⟦v⟧)`. -/
+  | acVal (i : Nat) (c v : Atom)
+  /-- `i` = 2, 4, 6, 8: `cellOf(⟦c⟧).<op>(s => call(fn, s))` (`modify`: the result must be a pair;
+  `update`: `.as(VUnit)`). -/
+  | acFn (i : Nat) (c : Atom) (fn : Nat)
+  /-- `i` = 3, 5, 7, 9: `cellOf(⟦c⟧).<op>(s => I(e)[x := s])` (`evalModify`: `.map` to a pair;
+  `evalUpdate`: `.as(VUnit)`); `e` binds `x`. -/
+  | acEval (i : Nat) (c : Atom) (e : Prog)
   deriving DecidableEq, Repr
+
+/-- The JSON op names of the `AtomicCell` operations (track A), by operation index. -/
+def acOpNames : List String := ["acGet", "acSet", "acModify", "acEvalModify", "acUpdate", "acEvalUpdate",
+  "acGetAndUpdate", "acEvalGetAndUpdate", "acUpdateAndGet", "acEvalUpdateAndGet", "acGetAndSet"]
+
+/-- The JSON op name of `AtomicCell` operation `i`. -/
+def acOpName (i : Nat) : String := acOpNames.getD i "acUnknown"
 
 /-- Number of nodes. Nodes are numbered in pre-order from 0; the children of a node with
 number `n` are `n + 1` and `n + 1 + size first`. -/
@@ -269,6 +293,8 @@ def Prog.size : Prog → Nat
   | .parTraverseN _ _ e | .semPermit _ e | .mutexLock _ e
   | .supUse _ _ _ e | .supervise _ e
   | .dUse _ _ e | .dSubmit _ e | .dForget _ e => 1 + e.size
+  -- Phase 7, track A
+  | .acEval _ _ e => 1 + e.size
   | .guarantee e k _ => 1 + e.size + k.size
   | .bracket a u r _ | .bracketCase a u r _ | .bracketFull a u r _ => 1 + a.size + u.size + r.size
   | _ => 1
@@ -288,6 +314,8 @@ def Prog.at? : Prog → Nat → Option Prog
     | .parTraverseN _ _ e | .semPermit _ e | .mutexLock _ e
     | .supUse _ _ _ e | .supervise _ e
     | .dUse _ _ e | .dSubmit _ e | .dForget _ e => e.at? i
+    -- Phase 7, track A
+    | .acEval _ _ e => e.at? i
     | .guarantee e k _ => if i < e.size then e.at? i else k.at? (i - e.size)
     | .bracket a u r _ | .bracketCase a u r _ | .bracketFull a u r _ =>
       if i < a.size then a.at? i
@@ -329,6 +357,9 @@ def Prog.opName : Prog → String
   | .supUse .. => "supUse" | .supervise .. => "supervise"
   | .dUse .. => "dUse" | .dSubmit .. => "dSubmit" | .dForget .. => "dForget"
   | .dCancel .. => "dCancel" | .dPoll .. => "dPoll"
+  -- Phase 7, track A
+  | .acOf .. => "acOf" | .acEmpty => "acEmpty" | .acGet .. => "acGet"
+  | .acVal i .. | .acFn i .. | .acEval i .. => acOpName i
 
 /-- The two sub-programs of a v2 combinator (`race`, `raceOutcome`, `both`, `bothOutcome`). -/
 def Prog.combArgs? : Prog → Option (Prog × Prog)
@@ -347,6 +378,8 @@ def Prog.ops (p : Prog) : List String :=
     | .parTraverseN _ _ e | .semPermit _ e | .mutexLock _ e
     | .supUse _ _ _ e | .supervise _ e
     | .dUse _ _ e | .dSubmit _ e | .dForget _ e => e.ops
+    -- Phase 7, track A
+    | .acEval _ _ e => e.ops
     | .guarantee e k _ => e.ops ++ k.ops
     | .bracket a u r _ | .bracketCase a u r _ | .bracketFull a u r _ => a.ops ++ u.ops ++ r.ops
     | _ => []
@@ -392,6 +425,8 @@ def Prog.resViewFree : Prog → Bool
   | .parTraverseN _ _ e | .semPermit _ e | .mutexLock _ e
   | .supUse _ _ _ e | .supervise _ e
   | .dUse _ _ e | .dSubmit _ e | .dForget _ e => e.resViewFree
+  -- Phase 7, track A
+  | .acEval _ _ e => e.resViewFree
   | .guarantee e k _ => e.resViewFree && k.resViewFree
   | .bracket a u r _ | .bracketCase a u r _ | .bracketFull a u r _ =>
     a.resViewFree && u.resViewFree && r.resViewFree
@@ -445,7 +480,10 @@ def v2Ops : List String := ["race", "raceOutcome", "both", "bothOutcome", "guara
   -- Phase 7, track V
   "supUse", "supervise",
   -- Phase 7, track P7D
-  "dUse", "dSubmit", "dForget", "dCancel", "dPoll"]
+  "dUse", "dSubmit", "dForget", "dCancel", "dPoll",
+  -- Phase 7, track A
+  "acOf", "acEmpty", "acGet", "acSet", "acGetAndSet", "acModify", "acUpdate", "acGetAndUpdate",
+  "acUpdateAndGet", "acEvalModify", "acEvalUpdate", "acEvalGetAndUpdate", "acEvalUpdateAndGet"]
 /-- The queue kinds of `qNew` (format v2, track Q), by index: the public factories, then the
 `Concurrent` factories that `IO` reaches only through `bounded(1)`, `bounded(n >= 65534)`,
 `dropping(1)` (`Queue.scala:93-110`). -/
@@ -517,7 +555,7 @@ partial def decodeVal (j : Json) : D Val := do
   | "succeeded" => only ["v"]; pure (.ocSucceeded (← decodeVal (← field o "v" t)))
   | "errored" => only ["code"]; pure (.ocErrored (userErr (← nat (← field o "code" t) "errored.code")))
   | "canceled" => only []; pure .ocCanceled
-  | "fiber" | "ref" | "deferred" | "queue" | "memo" | "sem" | "mutex" | "latch" | "barrier" | "sup" | "disp" | "fut" => fail s!"value '{t}': handles cannot be literals"
+  | "fiber" | "ref" | "deferred" | "queue" | "memo" | "sem" | "mutex" | "latch" | "barrier" | "sup" | "disp" | "fut" | "cell" => fail s!"value '{t}': handles cannot be literals"
   | _ => fail s!"unknown value tag '{t}'"
 
 /-- The kind of a bound name. -/
@@ -659,6 +697,21 @@ partial def decodeProgIn (j : Json) (scope : Scope) (ver : Nat) (pos : Pos := .i
   else if op == "dForget" then do only ["d", "e"]; pure (.dForget (← a "d") (← p "e"))
   else if op == "dCancel" then do only ["f"]; .dCancel <$> a "f"
   else if op == "dPoll" then do only ["f"]; .dPoll <$> a "f"
+  -- format v2 (Phase 7, track A)
+  else if op == "acOf" then do
+    only ["k", "v"]
+    let k ← n "k"
+    if k > 1 then fail s!"{ctx}.k: expected 0 or 1" else pure (.acOf k (← a "v"))
+  else if op == "acEmpty" then do only []; pure .acEmpty
+  else if op == "acGet" then do only ["c"]; .acGet <$> a "c"
+  else if op == "acSet" || op == "acGetAndSet" then do
+    only ["c", "v"]; pure (.acVal (if op == "acSet" then 1 else 10) (← a "c") (← a "v"))
+  else if op == "acModify" || op == "acUpdate" || op == "acGetAndUpdate" || op == "acUpdateAndGet" then do
+    only ["c", "fn"]; pure (.acFn (acOpNames.idxOf op) (← a "c") (← fn "fn"))
+  else if op == "acEvalModify" || op == "acEvalUpdate" || op == "acEvalGetAndUpdate" ||
+      op == "acEvalUpdateAndGet" then do
+    only ["c", "x", "e"]; let x ← s "x"
+    pure (.acEval (acOpNames.idxOf op) (← a "c") (← p "e" ((x, .v) :: scope)))
   else
     match op with
     | "pure" => only ["v"]; .pure <$> a "v"

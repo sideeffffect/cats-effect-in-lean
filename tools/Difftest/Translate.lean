@@ -10,6 +10,7 @@ import CatsEffectInLean.Model.ResourceUse
 import CatsEffectInLean.Std.Queue
 import CatsEffectInLean.Std.QueueFactory
 import CatsEffectInLean.Model.Mutex
+import CatsEffectInLean.Std.AtomicCell
 import CatsEffectInLean.Std.CountDownLatch
 import CatsEffectInLean.Std.CyclicBarrier
 import CatsEffectInLean.Std.Supervisor
@@ -288,6 +289,13 @@ def semObj (env : List Val) (a : Atom) : Except TrErr Nat := do
 def mutexObj (env : List Val) (a : Atom) : Except TrErr Nat := do
   match ← atomVal env a with
   | .fn k => if (Mutex.mutexRef? k).isSome then pure k else throw .typeError
+  | _ => throw .typeError
+
+/-- `cellOf` (`Interp.scala`, Phase 7 track A): the cell object id of an atom (a reference to
+`AtomicCell.AL.obj`). -/
+def cellObj (env : List Val) (a : Atom) : Except TrErr Nat := do
+  match ← atomVal env a with
+  | .fn k => if (CatsEffectInLean.Std.AtomicCell.cellOf? k).isSome then pure k else throw .typeError
   | _ => throw .typeError
 
 /-- `poll(io)` with the poll value `(m, f)`: `UnmaskRunLoop(io, m, f)` (`IOFiber.scala:564-567`),
@@ -673,6 +681,28 @@ def tr (R : Resource.REnv) : Prog → (node : Nat) → (env : List Val) → (vw 
     match CatsEffectInLean.Std.CyclicBarrier.barrierOf? (← atomVal env b) with
     | some (r, cap, v) => pure (.map (CatsEffectInLean.Std.CyclicBarrier.awaitIO r cap v) (clo node .asUnit []))
     | none => throw .typeError
+  -- format v2 (Phase 7, track A): the mirror `Std/AtomicCell.lean`
+  | .acOf k v, node, env, _ => do
+    -- `AtomicCell[IO].of(v)` / `AtomicCell.concurrent[IO, Val](v)`, then `.map(c => VCell(h.newCell(c)))`
+    pure (.map (CatsEffectInLean.Std.AtomicCell.ofIO k (← atomVal env v)) (clo node .acCellHandle []))
+  | .acEmpty, node, _, _ =>
+    -- `AtomicCell[IO].empty[Val](using valZero, IO.asyncForIO)` (`AtomicCell.scala:148-149`)
+    pure (.map (CatsEffectInLean.Std.AtomicCell.emptyIO 0 (.nat 0)) (clo node .acCellHandle []))
+  | .acGet c, _, env, _ => do
+    pure (CatsEffectInLean.Std.AtomicCell.opIO 0 (← cellObj env c) .unit)
+  | .acVal i c v, node, env, _ => do
+    -- `set(v).as(VUnit)` (`as` = `map(_ => b)`, `IO.scala:182-183`) or `getAndSet(v)`
+    let io := CatsEffectInLean.Std.AtomicCell.opIO i (← cellObj env c) (← atomVal env v)
+    pure (if i == 1 then .map io (clo node .asUnit []) else io)
+  | .acFn i c _, node, env, _ => do
+    -- `cell.<op>(s => call(fn, s))`; `update` then `.as(VUnit)`
+    -- the function needs no environment (`fn` is in the node): a small closure code
+    let io := CatsEffectInLean.Std.AtomicCell.opIO i (← cellObj env c) (.fn (cloId node .acPureFn []))
+    pure (if i == 4 then .map io (clo node .asUnit []) else io)
+  | .acEval i c _, node, env, _ => do
+    -- `cell.<op>(s => run(e, env + (x -> s)))`; `evalUpdate` then `.as(VUnit)`
+    let io := CatsEffectInLean.Std.AtomicCell.opIO i (← cellObj env c) (.fn (cloId node .acEvalFn env))
+    pure (if i == 5 then .map io (clo node .asUnit []) else io)
 
 
 /-- `I_R(r)`: the `Resource` term of a resource node (`Interp.scala` `res`). The `IO` programs

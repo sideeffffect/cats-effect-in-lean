@@ -15,6 +15,9 @@ MAX_NAT = 9 * 10**15
 # Phase 7, track S
 SEM_OPS = ('semNew', 'semAcquireN', 'semReleaseN', 'semTryAcquireN', 'semAvailable', 'semCount',
            'semPermit', 'mutexNew', 'mutexLock')
+# Phase 7, track A
+AC_OPS = ('acOf', 'acEmpty', 'acGet', 'acSet', 'acGetAndSet', 'acModify', 'acUpdate', 'acGetAndUpdate',
+          'acUpdateAndGet', 'acEvalModify', 'acEvalUpdate', 'acEvalGetAndUpdate', 'acEvalUpdateAndGet')
 
 
 class TypeErr(Exception):
@@ -395,6 +398,41 @@ class Checker:
             a = self.fresh()
             u(t, ('fut', a), op)
             return ('either', ('unit',), ('either', self.fresh(), a))
+        # ---- format v2 (Phase 7, track A): AtomicCell. A cell of values of type A has type
+        # ('cell', A); `acEmpty` makes a ('cell', nat) (the harness Monoid: empty = 0).
+        if op in AC_OPS:
+            if op == 'acOf':
+                if p.get('k') not in (0, 1) or isinstance(p.get('k'), bool):
+                    raise TypeErr(f"acOf k {p.get('k')!r}")
+                return ('cell', self.atom(p['v'], env))
+            if op == 'acEmpty':
+                return ('cell', ('nat',))
+            s = f()
+            u(self.atom(p['c'], env), ('cell', s), op)
+            if op == 'acGet':
+                return s
+            if op in ('acSet', 'acGetAndSet'):
+                u(self.atom(p['v'], env), s, op)
+                return ('unit',) if op == 'acSet' else s
+            if op in ('acModify', 'acUpdate', 'acGetAndUpdate', 'acUpdateAndGet'):
+                arg, res = _fn_sig(p['fn'], f)
+                u(arg, s, f"{op} arg")
+                if op == 'acModify':
+                    out = f()
+                    if p['fn'] != 3:  # 3 raises before it returns
+                        u(res, ('pair', s, out), f"{op} result")
+                    return out
+                if p['fn'] != 3:
+                    u(res, s, f"{op} result")
+                return ('unit',) if op == 'acUpdate' else s
+            # eval ops: `e` binds the current value
+            t = self.prog(p['e'], {**env, p['x']: ('val', s)})
+            if op == 'acEvalModify':
+                out = f()
+                u(t, ('pair', s, out), op)
+                return out
+            u(t, s, op)
+            return ('unit',) if op == 'acEvalUpdate' else s
         if op == 'syncStep':
             raise TypeErr("syncStep below the root")
         if op in RES_OPS:

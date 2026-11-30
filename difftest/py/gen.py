@@ -125,6 +125,9 @@ WEIGHTS = {
     # format v2 (Phase 7, track P7D): a `Dispatcher` scenario, appended by `gen_case` with its own
     # RNG (`p_disp`), like `parTraverseN`. The weight scales the probability (`--boost`).
     'tpl_disp': 1.0,
+    # format v2 (Phase 7, track A): an `AtomicCell` scenario, appended by `gen_case` with its own
+    # RNG (`p_ac`), like `parTraverseN`. The weight scales the probability (`--boost`).
+    'tpl_ac': 1.0,
 }
 
 # Other knobs (probabilities and ranges).
@@ -153,6 +156,7 @@ CONFIG = {
     'p_latch': 0.08,           # Phase 7, track L: append a latch/barrier part (own RNG, see gen_case)
     'p_sup': 0.08,             # Phase 7, track V: append a Supervisor part (own RNG, see gen_case)
     'p_disp': 0.08,            # Phase 7, track P7D: append a Dispatcher part (own RNG, see gen_case)
+    'p_ac': 0.08,              # Phase 7, track A: append an AtomicCell part (own RNG, see gen_case)
     'p_par_traverse': 0.08,    # batch 6.3: append a `parTraverseN` part (own RNG, see gen_case)         # replay case gets a `runtime` field (auto-yield every few iterations)
 }
 
@@ -966,6 +970,100 @@ class Gen:
         x = self.fresh('o')
         return {'op': 'bind', 'x': x, 'e': {'op': 'dPoll', 'f': {'t': 'var', 'x': f}},
                 'k': {'op': 'delay', 'fn': 1, 'arg': {'t': 'var', 'x': x}}}
+
+    # ---- Phase 7, track A: `AtomicCell`
+    AC_PURE = {'acModify': [(3, 5), (2, 4), (1, 3)], 'acUpdate': [(3, 2), (1, 0), (1, 3)],
+               'acGetAndUpdate': [(3, 2), (1, 0), (1, 3)], 'acUpdateAndGet': [(3, 2), (1, 0), (1, 3)]}
+    AC_EVAL = ('acEvalModify', 'acEvalUpdate', 'acEvalGetAndUpdate', 'acEvalUpdateAndGet')
+
+    def ac_effect(self, op, x, cv, depth):
+        """The effect of an `eval*` op: user code on the bound value `x` (markers `11_0xx_xxx`, cedes,
+        a sleep, a raise, a self-cancel, rarely `never`, a `get` or (rarely) an op on the same cell:
+        a deadlock, the lock is not reentrant), sometimes an `onCancel` finalizer or masked; then the
+        new value (and for `evalModify` the pair `(new, out)`)."""
+        xv = {'t': 'var', 'x': x}
+        mark = lambda k: {'op': 'delay', 'fn': 1, 'arg': {'t': 'nat', 'v': 11_000_000 + 1000 * depth + k}}
+        core = [mark(1)]
+        for _ in range(self.pick([(3, 0), (3, 1), (2, 2), (1, 3)])):
+            core.append(self.pick([(4, {'op': 'cede'}), (1, {'op': 'sleep', 'ms': self.pick([(1, 1), (1, 5)])}),
+                                   (2, {'op': 'acGet', 'c': cv})]))
+        r = self.r.random()
+        if r < 0.12:
+            core.append({'op': 'raise', 'code': self.code()})
+        elif r < 0.18:
+            core.append({'op': 'canceled'})
+        elif r < 0.20:
+            core.append({'op': 'never'})
+        elif r < 0.23 and depth == 0:
+            core.append({'op': 'attempt', 'e': self.ac_op(cv, depth + 1)})  # same cell: deadlock
+        if op == 'acEvalModify':
+            last = {'op': 'delay', 'fn': self.pick([(3, 5), (1, 4)]), 'arg': xv}
+        else:
+            last = self.pick([(3, {'op': 'delay', 'fn': 2, 'arg': xv}), (1, {'op': 'pure', 'v': xv})])
+        body = {'op': 'seq', 'ps': core + [last]}
+        r = self.r.random()
+        if r < 0.25:
+            body = self.tag({'op': 'onCancel', 'e': body, 'fin': mark(9)})
+        elif r < 0.32:
+            body = {'op': 'uncancelable', 'poll': self.fresh('p'), 'body': body}
+        return body
+
+    def ac_op(self, cv, depth=0):
+        """One random cell op (cell of nats); its result goes to the trace (`map fn1`)."""
+        op = self.pick([(2, 'acGet'), (1.3, 'acSet'), (1.4, 'acGetAndSet'), (1.5, 'acModify'), (1.5, 'acUpdate'),
+                        (1.4, 'acGetAndUpdate'), (1.4, 'acUpdateAndGet'), (2, 'acEvalModify'), (2, 'acEvalUpdate'),
+                        (1.5, 'acEvalGetAndUpdate'), (1.5, 'acEvalUpdateAndGet')])
+        if op == 'acGet':
+            p = {'op': op, 'c': cv}
+        elif op in ('acSet', 'acGetAndSet'):
+            p = {'op': op, 'c': cv, 'v': {'t': 'nat', 'v': self.r.randint(0, 9)}}
+        elif op in self.AC_PURE:
+            p = {'op': op, 'c': cv, 'fn': self.pick(self.AC_PURE[op])}
+        else:
+            x = self.fresh('a')
+            p = {'op': op, 'c': cv, 'x': x, 'e': self.ac_effect(op, x, cv, depth)}
+        # `map fn1` (a `call` trace event), not `bind`: a bound result would grow the environment
+        # that the `eval*` closures capture (closure codes, cost of the Lean side)
+        return {'op': 'map', 'e': p, 'fn': 1}
+
+    def ac_ops(self, cv, n):
+        ps = []
+        for _ in range(n):
+            o = self.ac_op(cv)
+            ps.append({'op': 'attempt', 'e': o} if self.r.random() < 0.5 else o)
+            if self.r.random() < 0.3:
+                ps.append({'op': 'cede'})
+        return ps
+
+    def tpl_ac(self, env, size, ctx):
+        """An `AtomicCell` scenario of type unit: a cell (`acOf` with either implementation, or
+        `acEmpty`), 1-3 started fibers that run 1-4 cell ops each, the parent runs ops, cedes,
+        cancels or joins the fibers, then reads the cell (`map fn1`)."""
+        c = self.fresh('c')
+        cv = {'t': 'var', 'x': c}
+        if self.r.random() < 0.35:
+            make = {'op': 'acEmpty'}
+        else:
+            make = {'op': 'acOf', 'k': self.pick([(1, 0), (1, 1)]), 'v': {'t': 'nat', 'v': self.r.randint(0, 5)}}
+        k = self.pick([(1, 0), (3, 1), (3, 2), (2, 3)])
+        fs = [self.fresh('f') for _ in range(k)]
+        tail = []
+        for f in fs:
+            fv = {'t': 'var', 'x': f}
+            tail += self.ac_ops(cv, self.pick([(2, 0), (2, 1), (1, 2)]))
+            r = self.r.random()
+            if r < 0.3:
+                tail += [{'op': 'cede'} for _ in range(self.pick([(2, 0), (2, 1), (1, 3)]))]
+                tail.append({'op': 'cancel', 'f': fv})
+            elif r < 0.8:
+                tail.append({'op': 'attempt', 'e': {'op': 'join', 'f': fv}})
+        tail += self.ac_ops(cv, self.pick([(1, 0), (2, 1)]))
+        tail.append({'op': 'map', 'e': {'op': 'acGet', 'c': cv}, 'fn': 1})
+        body = {'op': 'seq', 'ps': tail}
+        for f in reversed(fs):
+            child = {'op': 'seq', 'ps': self.ac_ops(cv, self.pick([(1, 2), (2, 3), (2, 4), (1, 5)])) + [{'op': 'pure', 'v': {'t': 'unit'}}]}
+            body = {'op': 'bind', 'x': f, 'e': {'op': 'start', 'e': child}, 'k': body}
+        return {'op': 'bind', 'x': c, 'e': make, 'k': body}
 
     def tpl_disp(self, env, size, ctx):
         """A `Dispatcher` scenario of type unit: `dUse` (parallel or sequential, await random), a
@@ -2015,6 +2113,16 @@ def gen_case(seed, i, max_size=40, weights=None, config=None):
         g3 = Gen(dr, weights, config)
         g3.names = 90000
         extra = g3.tpl_disp({}, dr.randint(3, 12), {})
+        prog = {'op': 'seq', 'ps': [prog, extra]}
+        check_prog(prog)
+    # Phase 7, track A: append an `AtomicCell` scenario. Own RNG, so the rest of the case does not
+    # change; the probability scales with the template weight.
+    ar = random.Random(f"difftest-atomiccell:{seed}:{i}")
+    if prog.get('op') != 'syncStep' and ar.random() < g.c['p_ac'] * w['tpl_ac'] and \
+            case.get('maxSteps', 10000) > 5:
+        g3 = Gen(ar, weights, config)
+        g3.names = 110000
+        extra = g3.tpl_ac({}, ar.randint(3, 12), {})
         prog = {'op': 'seq', 'ps': [prog, extra]}
         check_prog(prog)
     case['prog'] = prog
