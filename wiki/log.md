@@ -686,3 +686,7 @@
 - Added: review/2026-12-14-review-batch-22.md, raw/project-decisions/2026-12-14-review-batch-22-notes.md
 - Updated: methodology/phase8-search.md (CE-0141 candidate text current; bracketsmoke drawn inputs 484/528; LCG limits; pureUse guard is an out-of-domain input), methodology/phase8-proofs.md (review verdict), methodology/agent-workflow.md (review log), index.md
 - 13/13 FAITHFUL (1 proven, 1 refuted, 11 open). Batch 21 C2-C5 closed. Batch 8.2 gate PASS on C1 (CI on b0f9695). Phase 8 gate PASS on C1-C3 (bracketsmoke input fix and rerun; schedule generator fix in 7 tools and reruns).
+
+## [2026-12-14] ingest | Phase 8 batch 8.3 start
+- Added: raw/project-decisions/2026-12-14-phase8-batch3-start.md (decisions 76–77)
+- Updated: methodology/project-plan.md (batch 8.2 gate PASS on C1; Phase 8 gate PASS on C1–C3; batch 8.3 = tracks R and P2)
