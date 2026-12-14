@@ -83,3 +83,4 @@ Total 94 = 4 + 8 + 14 + 9 + 11 + 7 + 6 + 4 + 12 + 5 + 2 + 2 + 2 + 8.
 - [Phase 7 batch 7.4 gate report](phase7-batch4-gate-report.md)
 - [Review batch 21](../../review/2026-12-14-review-batch-21.md): batch 8.1 gate, 10/10 FAITHFUL, PASS on C1 (CI)
 - [Registry and audit](registry-and-audit.md)
+- [Phase 8 proofs (track P)](phase8-proofs.md): batch 8.2 ranking of the open entries; `tryHandoff` proven

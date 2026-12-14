@@ -662,3 +662,8 @@
 - Added: review/2026-12-14-review-batch-21.md, raw/project-decisions/2026-12-14-review-batch-21-notes.md
 - Updated: methodology/phase8-search.md (factual corrections: per-seed bounds of qsmoke/dqsmoke, sensitivity of latchsmoke/memosmoke, bracketsmoke distinct inputs, qsmoke pre-merge run has no effect, #3151 closed), methodology/agent-workflow.md (review log; bug kinds `doc` vs `doc-mismatch`), index.md
 - 10/10 FAITHFUL (0 proven, 7 refuted, 3 open). Batch 20 C2-C6 closed. Gate batch 8.1: PASS on C1 (CI green on `e37a72d`). C2-C5 (CE-0141 record and fixed twin, search sensitivity runs, `*.noPoll` middle class) before the Phase 8 gate.
+
+## [2026-12-14] ingest | Phase 8 batch 8.2 track P: ranking and proof of tryHandoff
+- Added: raw/project-decisions/2026-12-14-phase8-track-p-ranking.md, raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md, methodology/phase8-proofs.md
+- Updated: lean/kernel-evaluation.md (free variables stop GMP; symbolic closure ids; abstract env; Elab.async false), cats-effect/queue-families-model.md (syncHandoff proven), methodology/phase8-search.md (See Also), index.md
+- `std.Queue.Synchronous.tryHandoff` proven (`syncHandoff_proven`); real library meets it on a FIFO executor (v3.7.1, series/3.x). Ranks 2-9 open; Mutex seqSpec note names the missing invariant.

@@ -73,7 +73,7 @@ Fixes of review batch 12 (2026-11-15):
 
 Review batch 13 (all 13 queue entries FAITHFUL; 2026-11-15 follow-ups):
 
-- G1: statement 8 is `syncHandoff` (entry `std.Queue.Synchronous.tryHandoff`): both `tryTake` with a waiting offerer and `tryOffer` with a waiting taker (FIFO schedule). `wSyncTryOfferFalse` (always `false`) breaks it (kernel-checked).
+- G1: statement 8 is `syncHandoff` (entry `std.Queue.Synchronous.tryHandoff`): both `tryTake` with a waiting offerer and `tryOffer` with a waiting taker (FIFO schedule). `wSyncTryOfferFalse` (always `false`) breaks it (kernel-checked). **Proven** in Phase 8 (track P, 2026-12-14): `syncHandoff_proven`, for every element and fuel; the real library meets it on a FIFO executor (v3.7.1 and series/3.x). See [Phase 8 proofs](../methodology/phase8-proofs.md).
 - L1: the operation battery also runs on `DroppingQueue`, `CircularBufferQueue`, `UnboundedAsyncQueue`, `DroppingAsyncQueue` (`QueueBatteryConcOther`, `QueueBatteryAsyncOther`, every row kernel-checked).
 - L2: factory rows (`QueueBatteryFactory`): seven factory kinds × raises, hangs break `SeqSpec`. Full table: [raw note](../../raw/cats-effect/2026-11-15-queue-review13-battery.md).
 
@@ -114,3 +114,4 @@ Ops `qNew {kind, cap}`, `qOffer`, `qTryOffer`, `qTake`, `qTryTake`, `qSize` ([fo
 - [Differential testing](../methodology/differential-testing.md)
 - [Agent workflow and review protocol](../methodology/agent-workflow.md)
 - [Bug history](bug-history.md)
+- [Phase 8 proofs (track P)](../methodology/phase8-proofs.md)

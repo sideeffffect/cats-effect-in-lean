@@ -1,7 +1,7 @@
 # Kernel evaluation of the model
 
 > Sources: own spike `spikes/kernel_eval/` (toy fiber interpreter), Lean v4.35.0, 2026-11-10; Lean reference manual (decide, cbv, decide_cbv); Lean source `Lean/Meta/Tactic/Cbv/Main.lean`, `Lean/Meta/Sym/Simp/SimpM.lean` at v4.35.0
-> Raw: [Kernel-eval spike notes](../../raw/lean-tooling/2026-11-10-kernel-eval-spike-notes.md); [decide / cbv / vcgen](../../raw/lean-tooling/lean-reference-tactics-decide-cbv-vcgen.md); [Local experiments](../../raw/lean-tooling/2026-11-10-local-experiments-lean-v4-35-0.md); [Track P7D mirror notes](../../raw/cats-effect/2026-11-25-track-p7d-mirror-notes.md)
+> Raw: [Kernel-eval spike notes](../../raw/lean-tooling/2026-11-10-kernel-eval-spike-notes.md); [decide / cbv / vcgen](../../raw/lean-tooling/lean-reference-tactics-decide-cbv-vcgen.md); [Local experiments](../../raw/lean-tooling/2026-11-10-local-experiments-lean-v4-35-0.md); [Track P7D mirror notes](../../raw/cats-effect/2026-11-25-track-p7d-mirror-notes.md); [Track P proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md)
 
 ## Overview
 
@@ -60,6 +60,16 @@ one module per chunk proves `runSchedStateP … d cs S_i = S_{i+1}` from a liter
 allocation); from a literal state 200 steps cost 2.9 GB. Generator: `tools/DispRuns/gen.py`. Also:
 `decide +kernel` on a statement with a `let` timed out in the elaborator; repeat the term instead.
 
+## Free variables and closure ids (track P, Phase 8)
+
+Found while proving `syncHandoff` for every element `x` (2026-12-14, [Phase 8 proofs](../methodology/phase8-proofs.md)):
+
+- **No GMP with free variables.** The kernel does not use GMP Nat arithmetic on a term with a free variable. `syncObjId (List.length ((fun _ => []) x)) = 2357796308303413385` ran to 14 GB; the same with `syncObjId 0` checked in 1.5 s. Print closure ids as `2 * valToNat (V) + 1` (V the captured value), so the kernel compares ids by structure.
+- **Keep the user env abstract.** Replace `henv` by a local `E` with call hypotheses, evaluate up to each `E.callV id`, rewrite the call with the codec roundtrip lemma, and apply the proof to `henv` at the end. `isDefEq` with `henv` unfolded explodes.
+- **Guided search, not full normalization.** Kernel whnf plus a search guided by the expected state works. Full normalization re-evaluates shared subterms; Meta `whnf` is too slow.
+- **`set_option Elab.async false`** for a file with many heavy theorems: 65 parallel elaborations used 14 GB, sequential 1.8 GB.
+- A generic one-step lemma with a free continuation made the kernel branch on a symbolic result (14 GB). Prove fixed states instead.
+
 ## Open points
 
 - `decide_cbv` memory grows with state size (7 GB at 48,000 three-fiber states). Large real states may need a compact state encoding or symmetry reduction.
@@ -73,6 +83,8 @@ allocation); from a literal state 200 steps cost 2.9 GB. Generator: `tools/DispR
 - [Outcome sets, `Eqv` and the IO laws](../semantics/outcome-equivalence.md)
 
 - [Lean v4.35.0 toolchain](toolchain-v4-35.md)
+
+- [Phase 8 proofs (track P)](../methodology/phase8-proofs.md) (fixed run with a free value, `step_norm`)
 - [Proof hygiene and agent tooling](proof-hygiene-and-agent-tooling.md)
 - [Modeling approaches for CE3 in Lean](../semantics/modeling-approaches.md)
 - [Project plan](../methodology/project-plan.md)

@@ -31,6 +31,7 @@ import CatsEffectInLean.Proofs.Phase7.DequeueTakeN
 import CatsEffectInLean.Props.Phase7.MapRef
 import CatsEffectInLean.Proofs.Phase7.MapRefAccess
 import CatsEffectInLean.Proofs.Phase8.PollInFinalizer
+import CatsEffectInLean.Proofs.Phase8.SyncHandoff
 import CatsEffectInLean.Props.Phase8.RacePairReport
 import CatsEffectInLean.Props.Phase8.PollInFinalizer
 
@@ -832,7 +833,11 @@ def registry : List Entry := [
     note := "Sequential specification (review batch 14, B1): one fiber runs a script of lock.use(_ => ()) \
       and lock.use(_ => lock.use(_ => ())); every lock.use on a free lock succeeds, and the nested one \
       deadlocks as Mutex.scala:41-42 documents (blocked). All scripts and schedules; no user code. \
-      Satisfiable (mutexSeqSpec_satisfiable). Open." },
+      Satisfiable (mutexSeqSpec_satisfiable). Open. Phase 8 track P (rank 2): no proof yet; a proof needs \
+      (i) a single-fiber schedule lemma (with one live user fiber, a preemption only re-queues it, so every \
+      schedule gives the FIFO run) and (ii) a per-op invariant of the Mutex state over a WaitingCell table \
+      of any length (after each completed lock.use the lock is free and the table holds no waiter); the \
+      fixed-run method of syncHandoff_proven does not cover scripts of any length." },
   { id := "std.CountDownLatch.awaitNotEarly"
     rows := ["std.CountDownLatch.apply", "std.CountDownLatch.State.initial", "std.CountDownLatch.release", "std.CountDownLatch.await", "std.CountDownLatch.ConcurrentCountDownLatch.release", "std.CountDownLatch.ConcurrentCountDownLatch.await"]
     prop := ``Props.Phase7.CountDownLatch.cdlAwaitNotEarly
@@ -922,7 +927,8 @@ def registry : List Entry := [
   { id := "std.Queue.Synchronous.tryHandoff"
     rows := ["std.Queue.synchronous", "std.Queue.Synchronous.tryTake", "std.Queue.Synchronous.tryOffer", "std.Queue.Synchronous.offer", "std.Queue.Synchronous.take"]
     prop := ``Props.Phase7.Queue.syncHandoff
-    status := .«open»
+    status := .proven
+    thm := ``Proofs.Phase8.SyncHandoff.syncHandoff_proven
     note := "Decision 63 gap (Synchronous#tryTake drops) and review batch 13 G1 (Synchronous#tryOffer always \
       false), closed: Scaladoc QueueSource tryTake (dequeue if one is available without fiber blocking), \
       QueueSink tryOffer (enqueue without semantically blocking) and synchronous (an element passes when a \
@@ -933,7 +939,11 @@ def registry : List Entry := [
       = true and the taker took x), both joins Succeeded, root Succeeded. Satisfiable \
       (QueueWitness.syncHandoff_satisfiable). Wrong functions: tryTake drops (sync_tryTake_drops), tryOffer \
       always false (sync_tryOffer_false_breaks), tryOffer drops (sync_tryOffer_drops_handoff), kernel-checked. \
-      Open." },
+      Proven (Phase 8 track P): for every x and fuel; the run is a chain of 65 (A) and 75 (B) scheduler \
+      states with x free (Proofs/Phase8/SyncHandoffA, SyncHandoffB, made by scripts/sync_handoff), each \
+      step closed by the step_norm tactic (SyncHandoffTactic) and checked by the kernel. Real library \
+      (spikes/sync-handoff/HandoffCheck.scala, FIFO executor = schedule []): 225 elements plus null, A and B \
+      meet the statement on v3.7.1 and series/3.x 3.7.1-89-de84c01." },
   { id := "std.CountDownLatch.awaitCompletes"
     rows := ["std.CountDownLatch.apply", "std.CountDownLatch.State.initial", "std.CountDownLatch.release", "std.CountDownLatch.await", "std.CountDownLatch.ConcurrentCountDownLatch.release", "std.CountDownLatch.ConcurrentCountDownLatch.await"]
     prop := ``Props.Phase7.CountDownLatch.cdlAwaitCompletes
