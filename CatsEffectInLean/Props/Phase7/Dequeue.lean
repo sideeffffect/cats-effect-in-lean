@@ -141,6 +141,7 @@ def opProg (o : Nat) (d : DOp) : IO :=
     | .take false => QueueFactory.takeIO o
     | .tryTake false => QueueFactory.tryTakeIO o
     | .size => QueueFactory.sizeIO o
+    | .tryTakeN false n => QueueFactory.tryTakeNIO o n
     | _ => noMethod
   else noMethod
 
@@ -593,13 +594,19 @@ def FifoV (le : Val → Val → Bool) (v : Nat) (fam : Tgt → Prop) : Prop :=
 def twinPairs (cap : Nat) : List (Tgt × Tgt) :=
   [(.dq cap, .q (.boundedConc cap)), (.dqU, .q .unboundedConc)]
 
-def SameResults (a b : Tgt) (s : List Op) : Prop :=
-  ∀ o, runs PQueue.natLe a 0 [s] [] (.join [0]) o →
-    ∃ o', runs PQueue.natLe b 0 [s] [] (.join [0]) o' ∧ o'.summary = o.summary ∧ o'.out = o.out
+/-- Every halt of `a` is a halt of `b` with the same summary and trace. The variant `v` applies to
+the dequeue side only (`newIO` ignores it for a track Q queue). -/
+def SameResultsV (v : Nat) (a b : Tgt) (s : List Op) : Prop :=
+  ∀ o, runs PQueue.natLe a v [s] [] (.join [0]) o →
+    ∃ o', runs PQueue.natLe b v [s] [] (.join [0]) o' ∧ o'.summary = o.summary ∧ o'.out = o.out
 
-def dqQueueTwin : Prop :=
+/-- Statement 8 with variant `v` of the dequeue (review batch 20, C3: a one-sided wrong function
+has a kernel refutation, `Proofs/Phase7/DequeueTwin.lean`). -/
+def DqQueueTwinV (v : Nat) : Prop :=
   ∀ cap, 1 ≤ cap → ∀ p ∈ twinPairs cap, ∀ s, (∀ op ∈ s, QueueOp op) →
-    SameResults p.1 p.2 s ∧ SameResults p.2 p.1 s
+    SameResultsV v p.1 p.2 s ∧ SameResultsV v p.2 p.1 s
+
+def dqQueueTwin : Prop := DqQueueTwinV 0
 
 /-! ## Statement 9: the sequential specification of `PQueue` -/
 
@@ -706,5 +713,25 @@ def NoLossOpsV (le : Val → Val → Bool) (v : Nat) (fam : Tgt → Prop) (ops :
 
 def dqNoLossNoTakeN : Prop := NoLossOpsV PQueue.natLe 0 DqKind NotTakeN
 def pqNoLossNoTakeN : Prop := ∀ le, NoLossOpsV le 0 PqKind NotTakeN
+
+/-! ## Statement 14: `noLoss` of the track Q queues with `tryTakeN` (review batch 20, C6)
+
+Track Q's statements `std.Queue.{Concurrent,Async}.noLoss` (`Props/Phase7/Queue.lean`) have no
+`tryTakeN` op. This harness has one: for a track Q queue, `tryTakeN(maxN)` is
+`QueueFactory.tryTakeNIO`: the default `QueueSource.tryTakeN(maxN, tryTake)` (`QS:53-54`,
+`QS:61-77`, a loop of `tryTake` with no mask) for `AbstractQueue`, `Synchronous` and
+`UnboundedAsyncQueue` (`Q:871`, no override; the queue of `Queue.unbounded[IO]`), and the override
+of `BaseBoundedAsyncQueue` (`Q:700-737`, one `F.delay`) for `BoundedAsyncQueue`. The kinds are
+those of track Q's `ConcKeep` and `AsyncKeep` (the queues that never drop). -/
+
+/-- The track Q queues of `ConcKeep` and `AsyncKeep` (`Props/Phase7/Queue.lean`). -/
+def QTakeNKind (t : Tgt) : Prop :=
+  (∃ cap, 1 ≤ cap ∧ t = .q (.boundedConc cap)) ∨ t = .q .unboundedConc ∨ t = .q .synchronous ∨
+    (∃ cap, 1 < cap ∧ cap < QueueFactory.asyncLimit ∧ t = .q (.bounded cap)) ∨ t = .q .unbounded
+
+/-- The `Queue` methods and `tryTakeN` (`tryTakeFrontN` is the dequeue name of the same op). -/
+def QTakeNOp (op : Op) : Prop := QueueOp op ∨ ∃ n, op = .op (.tryTakeN false n)
+
+def qNoLossTakeN : Prop := NoLossOpsV PQueue.natLe 0 QTakeNKind QTakeNOp
 
 end CatsEffectInLean.Props.Phase7.Dequeue

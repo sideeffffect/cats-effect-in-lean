@@ -118,6 +118,9 @@ lean_lib HeavyProofs where
     `CatsEffectInLean.Proofs.Phase7.DequeueBatteryB,
     `CatsEffectInLean.Proofs.Phase7.DequeueBatteryC,
     `CatsEffectInLean.Proofs.Phase7.DequeueWitness,
+    -- review batch 20, C3: one-sided wrong function of dqQueueTwin (closed-state certificate,
+    -- 1,085 states; 76 s, 3.6 GB)
+    `CatsEffectInLean.Proofs.Phase7.DequeueTwin,
     -- Phase 7, batch 7.4, track M: MapRef decision 63 battery and witnesses (kernel runs; decision 69)
     `CatsEffectInLean.Proofs.Phase7.MapRefBatteryA,
     `CatsEffectInLean.Proofs.Phase7.MapRefBatteryB,

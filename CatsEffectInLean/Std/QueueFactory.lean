@@ -24,6 +24,12 @@ is an `Async[IO]`, so `F match { case f0: Async[F] => ... }` (`Q:79-85`, `Q:161-
   capacity `Int.MaxValue`), `droppingForConcurrent` (`Q:93-110`) are the `Concurrent` twins; the
   difftest runner (package `cats.effect`) reaches them, and `bounded(1)`, `bounded(n >= 65534)`
   and `dropping(1)` reach the same classes through the public API.
+* `tryTakeN(maxN)` (review batch 20, C6): `AbstractQueue` (`BoundedQueue`, `DroppingQueue`,
+  `CircularBufferQueue`), `Synchronous` and `UnboundedAsyncQueue` (`Q:871`) do not override it, so
+  it is the default `QueueSource.tryTakeN(maxN, tryTake)` (`QS:53-54`, `QS:61-77`): a loop of
+  `tryTake` steps with no mask. `BaseBoundedAsyncQueue#tryTakeN` (`Q:700-737`, one `F.delay`;
+  `BoundedAsyncQueue`, `DroppingAsyncQueue`) is an override: `QueueAsync.bTryTakeNIO`.
+  Closure namespace 56 (`QF`).
 -/
 
 namespace CatsEffectInLean.Std.QueueFactory
@@ -125,11 +131,72 @@ def sizeIO (o : Nat) : IO :=
   | some .async => QueueAsync.sizeIO o
   | none => notQueue
 
-/-- Run a queue closure (either family), if `id` is one. -/
+/-! ## `tryTakeN` (the `QueueSource` default) -/
+
+/-- The closure namespace of this file. -/
+def ns : Nat := 56
+
+/-- The lambdas of `QueueSource.tryTakeN`. -/
+inductive QF where
+  /-- `{ case Some(a) => loop(i + 1, limit, a :: acc); case None => F.pure(acc.reverse) }`
+  (`QS:69-72`); `o` is the queue object. -/
+  | takeNK (o i limit : Nat) (acc : Val)
+  deriving DecidableEq, Repr
+
+def QF.toVal : QF → Val
+  | .takeNK o i limit acc => cloVal ns 0 [.fn o, .nat i, .nat limit, acc]
+
+def QF.ofFields : Nat → List Val → Option QF
+  | 0, [.fn o, .nat i, .nat limit, acc] => some (.takeNK o i limit acc)
+  | _, _ => none
+
+def QF.id (l : QF) : Nat := 2 * valToNat l.toVal + 1
+def QF.fn (l : QF) : Fn := .user l.id
+
+def QF.ofId? (id : Nat) : Option QF :=
+  if isLibId id then
+    match (cloOfId id).bind ofCloVal with
+    | some (k, tag, fs) => if k == ns then QF.ofFields tag fs else none
+    | none => none
+  else none
+
+/-- `loop(i, limit, acc)` of `QueueSource.tryTakeN(maxN, tryTake)` (`QS:65-72`). -/
+def takeNLoopIO (o i limit : Nat) (acc : List Val) : IO :=
+  if i ≥ limit then .pure (listV acc.reverse)
+  else .flatMap (tryTakeIO o) (QF.takeNK o i limit (listV acc)).fn
+
+/-- `q.tryTakeN(maxN)`: `n = 0` is `None` (`loop(0, Int.MaxValue, Nil)`, `QS:74-76`), else
+`Some(n)`. The default of `QS:53-54` for `AbstractQueue`, `Synchronous` and `UnboundedAsyncQueue`
+(`assertMaxNPositive`, `QS:62`, cannot fail for `n ≥ 1`); the override of `BaseBoundedAsyncQueue`
+(`Q:700-737`) for the bounded `Async` objects. -/
+def tryTakeNIO (o n : Nat) : IO :=
+  let loop := takeNLoopIO o 0 (if n == 0 then intMax else n) []
+  match famOf o with
+  | some .abs => loop
+  | some .sync => loop
+  | some .async =>
+    match QueueAsync.Obj.ofId? o with
+    | some (.unb _) => loop
+    | _ => QueueAsync.bTryTakeNIO o (if n == 0 then intMax else n)
+  | none => notQueue
+
+/-- Run a `QF` closure. -/
+def QF.call (l : QF) (arg : Val) : UserResult :=
+  match l with
+  | .takeNK o i limit acc =>
+    match arg, unlistV acc with
+    | .some a, some acc => { out := .prog (takeNLoopIO o (i + 1) limit (a :: acc)) }
+    | .none, some acc => { out := .prog (.pure (listV acc.reverse)) }
+    | _, _ => { out := .throw { code := 999999, kind := .fatal } }
+
+/-- Run a queue closure (either family, or `QF`), if `id` is one. -/
 def call? (id : Nat) (arg : Val) (v : View) : Option UserResult :=
   match QueueConcurrent.call? id arg v with
   | some r => some r
-  | none => QueueAsync.call? id arg v
+  | none =>
+    match QueueAsync.call? id arg v with
+    | some r => some r
+    | none => (QF.ofId? id).map fun l => l.call arg
 
 /-- The environment of a program that uses these queues, with user code `u` for the other ids. -/
 def env (u : UserEnv) : UserEnv where
