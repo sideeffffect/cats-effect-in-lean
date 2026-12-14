@@ -88,13 +88,13 @@ variable {M : Type} (cfg : Config) (mm : MaskModel M) (env : UserEnv)
 /-- The fixed micro-step. -/
 def tickPFixed (s : Sched M) (c : PChoice) : Sched M := clearDecided (s.tickP cfg mm env c)
 
-/-- `runSchedStateP` with the fixed micro-step. -/
-def runSchedStatePFixed : (fuel : Nat) → List PChoice → Sched M → Sched M
-  | 0, _, s => s
-  | fuel + 1, cs, s =>
-    match s.halt with
-    | some _ => s
-    | none => runSchedStatePFixed fuel cs.tail (tickPFixed cfg mm env s (cs.headD (.pick 0)))
+/-- `runSchedStateP` with the fixed micro-step. A fold, not a recursive `def`: a `TwinChecks`
+module must not contain one (Lean adds a `partial` `_unsafe_rec`; `tools/ModuleAxioms.lean`). -/
+def runSchedStatePFixed (fuel : Nat) (cs : List PChoice) (s : Sched M) : Sched M :=
+  ((List.range fuel).foldl (fun (st : List PChoice × Sched M) _ =>
+    match st.2.halt with
+    | some _ => st
+    | none => (st.1.tail, tickPFixed cfg mm env st.2 (st.1.headD (.pick 0)))) (cs, s)).2
 
 /-- `runObsP` with the fixed micro-step. -/
 def runObsPFixed (fuel : Nat) (cs : List PChoice) (io : IO) : Option Obs :=

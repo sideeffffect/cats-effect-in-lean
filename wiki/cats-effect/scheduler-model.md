@@ -1,7 +1,7 @@
 # Scheduler model (multi-fiber, replay)
 
 > Sources: typelevel/cats-effect source at v3.7.1 (`IOFiber.scala`, `IO.scala`, `CallbackStack.scala`), read 2026-11-10; own difftest runner (`difftest/.../Runner.scala`, `Interp.scala`); own Phase 2 steps 6 and 8 (part) code in `CatsEffectInLean/Model/Step.lean`, `Sched.lean`, `SchedExamples.lean`; own replay runs on CE 3.7.1; `IODeferred.scala` and jvm-native `CallbackStack.scala` at v3.7.1; first `cediff` runs (2026-11-10); `RacePair`/`Sleep` mirror and runs (2026-11-10)
-> Raw: [Scheduler model notes](../../raw/cats-effect/2026-11-10-scheduler-model-notes.md); [First difftest agreement notes](../../raw/project-decisions/2026-11-10-first-difftest-agreement-notes.md); [RacePair and Sleep notes](../../raw/cats-effect/2026-11-10-racepair-sleep-notes.md)
+> Raw: [Scheduler model notes](../../raw/cats-effect/2026-11-10-scheduler-model-notes.md); [First difftest agreement notes](../../raw/project-decisions/2026-11-10-first-difftest-agreement-notes.md); [RacePair and Sleep notes](../../raw/cats-effect/2026-11-10-racepair-sleep-notes.md); [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md)
 
 ## Overview
 
@@ -76,8 +76,12 @@ With `RacePair` and `Sleep`, every replay op of format v0 runs: 150,000 generate
 1. A canceled fiber whose `uncancelable` region is the last thing it does completes `Succeeded` (`cancel-child-masked-end`): no cancelation check between `UncancelableK` and `RunTerminusK`. Docs not checked yet.
 2. `join b` after `b` completed is `IO.pure(oc)`, not an `IOCont`: the term depends on build time.
 3. After an external cancel of the root, the canceller is resumed but never runs (the runner stops on the root outcome): `pending = 1`.
-4. A `racePair` loser that fails is never reported to `reportFailure`, but an unjoined `start` fiber that fails is (`race-loser-error-lost` vs `start-error-reported`). The race callback in the constructor slot counts as a listener (`FIB:934-935`, `FIB:1099-1104`). Not triaged yet.
+4. A `racePair` loser that fails is never reported to `reportFailure`, but an unjoined `start` fiber that fails is (`race-loser-error-lost` vs `start-error-reported`). The race callback in the constructor slot counts as a listener (`FIB:934-935`, `FIB:1099-1104`). Triaged in Phase 8: CE-0141 (low, likely intended; [Phase 8 search](../methodology/phase8-search.md)).
 5. `racePair` does not cancel the loser; `IO.sleep(0)` is `IO.cede` (a yield, not a no-op); canceling a race starts two more canceller fibers.
+
+## Fixed twins as scheduler wrappers (Phase 8 batch 8.2)
+
+A fix of the runtime can be a fixed twin without a change of `Step.lean`: wrap the scheduler step. `Proofs/Phase8/RacePairReportFixed.lean` (CE-0141) uses `tickPFixed = clearDecided ∘ tickP`. After every micro-step it removes the race callback (slot 0) of each fiber with no outcome whose race `ContState` already holds a result. This is valid when the removed part is a no-op in the mirror (here: `contCallback` on a result state returns the state unchanged, `FIB:739`) and the wrapper runs at the point where the fix acts (the winner's `done` is its own micro-step, so the loser cannot run between the store and the clearing). Only the trace event `outcomeCb` changes, and `Obs` does not contain it. The wrapper also keeps the twin small: the module builds in 10 s and 0.8 GB.
 
 ## Open points
 
