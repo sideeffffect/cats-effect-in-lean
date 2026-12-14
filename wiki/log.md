@@ -630,6 +630,10 @@
 - 18 of 18 entries FAITHFUL (Dequeue 9, PQueue 6, MapRef 3; 4 refuted: CE-0120, CE-0121 x2, CE-0130); `queueTwin` low strength. Batteries complete (58, 30, 86). C2–C5 of review batch 19 closed. No blockers.
 - Conditions: C1 CI green on `039be08` incl. heavy-proofs; C2 CE-0121 record (maybe_intended, priority, Lean fixed twin); C3 `queueTwin` variant and one-sided refutation; C4 CE-0130 as doc gap of deliberate behaviour; C5 MapRef `Invariant` rows `todo`; C6 `Queue.unbounded` `tryTakeN` in track Q.
 
+## [2026-12-14] update | CI setup: tolerate a failing third-party apt source
+- Raw: raw/project-decisions/2026-12-14-ci-apt-microsoft-403.md
+- `apt-get update` failed 3 times on a 403 from packages.microsoft.com (runs 49198772255, 49255562424). The setup steps now continue after a failed update; the bubblewrap install and the AppArmor setup must still succeed.
+
 ## [2026-12-14] update | Review batch 20: conditions C2-C6 closed (track F)
 - Added: raw/project-decisions/2026-12-14-review-batch-20-conditions-c2-c6-notes.md
 - Updated: cats-effect/dequeue-pqueue-model.md (fixed twin variant 70, `twin_oneSided`, statement 14, CE-0121 priority low), cats-effect/queue-families-model.md (`tryTakeN` mirror, `std.Queue.noLossTakeN` refuted, op `qTryTakeN`), cats-effect/mapref-model.md (C4, C5 done), cats-effect/semantics.md (CE-0130 as a contested point, deliberate), lean/certificate-checker.md (DequeueTwin result), index.md

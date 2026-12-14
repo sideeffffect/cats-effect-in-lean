@@ -26,7 +26,7 @@ jobs:
 
       - name: Allow bwrap user namespaces
         run: |
-          sudo apt-get update -qq
+          sudo apt-get update -qq || echo "::warning::apt-get update failed for some repository (for example a 403 from packages.microsoft.com); the install below must still succeed"
           sudo apt-get install -y -qq bubblewrap
           sudo scripts/setup-bwrap-apparmor.sh
 
