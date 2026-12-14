@@ -32,6 +32,7 @@ import CatsEffectInLean.Props.Phase7.MapRef
 import CatsEffectInLean.Proofs.Phase7.MapRefAccess
 import CatsEffectInLean.Proofs.Phase8.PollInFinalizer
 import CatsEffectInLean.Props.Phase8.RacePairReport
+import CatsEffectInLean.Props.Phase8.PollInFinalizer
 
 /-!
 # Property registry
@@ -325,6 +326,30 @@ def registry : List Entry := [
       handles (WF.avail), so the batch 6 leaf forgery and the batch 8 F1 source forgery are \
       rejected (Proofs/Phase6/PrivacyExamples.lean). Construction: the counters are the first \
       cells of the run, never given to user code; events capture them." },
+  -- Phase 8, track E: CE-0140 ordinary inputs (user code never applies a poll)
+  { id := "core.IO.guarantee.finalizerOnce.noPoll"
+    rows := ["core.IO.guarantee", "core.IO.onCancel", "core.IO.uncancelable",
+      "core.IOFiber.prepareFiberForCancelation"]
+    prop := ``Props.Phase8.PollInFinalizer.guaranteeFinalizerOnceNoPoll
+    status := .«open»
+    note := "Phase 8, track E: core.IO.guarantee.finalizerOnce (refuted by CE-0140 with a poll \
+      applied in a finalizer) for user code that never applies a poll (UserNoPoll: no \
+      UnmaskRunLoop in any program user code returns). Ordinary-input rule (AGENTS.md). The \
+      CE-0140 witness breaks the hypothesis (its finalizer applies the poll). Smoke: \
+      test/Phase6/BracketSmokeParent.lean (12 guarantee inputs, no poll in user code): 0 \
+      violations; the fixed-twin family of Proofs/Phase8/PollInFinalizerFixed.lean. Open: needs \
+      the state invariant of core.IO.bracket.releaseOnce (the finalizer is on the stack iff fa \
+      started and it did not run) plus: with no user UnmaskRunLoop, no poll matches while \
+      finalizing." },
+  { id := "core.IO.bracket.releaseOnce.noPoll"
+    rows := ["core.IO.bracket", "core.IO.bracketCase", "core.IO.bracketFull"]
+    prop := ``Props.Phase8.PollInFinalizer.bracketReleaseOnceNoPoll
+    status := .«open»
+    note := "Phase 8, track E: core.IO.bracket.releaseOnce (refuted by CE-0140) for user code and \
+      an acquire program that never apply a poll (the bracketFull mirror still applies its own \
+      poll to use). Ordinary-input rule (AGENTS.md). Smoke: test/Phase6/BracketSmokeParent.lean \
+      (18 inputs, no poll in user code): 0 violations. Open: same state invariant as \
+      core.IO.guarantee.finalizerOnce.noPoll." },
   -- Phase 6, track M (memoize)
   { id := "core.IO.memoize.noStuckGet"
     rows := ["core.IO.memoize", "kernel.GenConcurrent.memoize"]
