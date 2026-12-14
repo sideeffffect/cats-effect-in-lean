@@ -690,3 +690,8 @@
 ## [2026-12-14] ingest | Phase 8 batch 8.3 start
 - Added: raw/project-decisions/2026-12-14-phase8-batch3-start.md (decisions 76–77)
 - Updated: methodology/project-plan.md (batch 8.2 gate PASS on C1; Phase 8 gate PASS on C1–C3; batch 8.3 = tracks R and P2)
+
+## [2026-12-14] ingest | Phase 8 batch 8.3 track R (search repair)
+- Added: raw/project-decisions/2026-12-14-phase8-track-r-notes.md, raw/project-decisions/2026-12-14-phase8-track-r-logs.md
+- Updated: methodology/phase8-search.md (track R section: high-bit draws, schedule check, reruns, LCG limit marked fixed, gotchas), cats-effect/supervisor-model.md (closedNoRun harness defect under restart)
+- Review batch 22 C2 (bracketsmoke inputs: 847/847 and 924/924 drawn) and C3 (7 tools: 1278-1382 preemption patterns, old 4) done; reruns 0 violations except Supervisor closedNoRun (13, restart, harness defect, no bug record)

@@ -347,7 +347,13 @@ def registry : List Entry := [
       CE-0140 witness breaks the hypothesis (its finalizer applies the poll). Smoke: \
       test/Phase6/BracketSmokeParent.lean (12 guarantee inputs, no poll in user code): 0 \
       violations; the fixed-twin family of Proofs/Phase8/PollInFinalizerFixed.lean; lake exe \
-      bracketsmoke (200,000 random runs, nopoll; 847 distinct inputs): 0 violations. The class \
+      bracketsmoke 200000 0 nopoll (batch 8.1): 200,000 random runs, 0 violations; it drew 484 \
+      of the 847 inputs (review batch 22: for bracket only acquires 1, 3, 5; schedules preempt at \
+      every fourth step). Rerun with the repaired draws (batch 8.3, track R): bracketsmoke \
+      200000 11000000 nopoll: 847 of 847 inputs drawn (each acquire 121 of 121), 0 violations, \
+      wrong functions break 3,221 of the 20,000 checked runs; bracketsmoke 100000 11500000 \
+      bodypoll: 924 of 924 inputs (77 of 77 with a poll in the body), 0 violations, 1,552 \
+      breaks. The class \
       excludes user code that applies any poll, also in a body (review batch 21, C5). Middle \
       class (poll applied in a body, never in a finalizer): lake exe bracketsmoke 100000 3000000 \
       bodypoll (batch 8.2, track G): 100,000 runs, 528 distinct inputs, 0 violations. Wrong \
@@ -364,10 +370,14 @@ def registry : List Entry := [
       an acquire program that never apply a poll (the bracketFull mirror still applies its own \
       poll to use). Ordinary-input rule (AGENTS.md). Smoke: test/Phase6/BracketSmokeParent.lean \
       (18 inputs, no poll in user code): 0 violations; lake exe bracketsmoke (200,000 random \
-      runs, nopoll; 847 distinct inputs): 0 violations. The class excludes user code that \
+      runs, nopoll, batch 8.1): 0 violations, but it drew 484 of the 847 inputs (for bracket only \
+      acquires 1, 3, 5: never pure(5), error(9), sleep(2) >> ...; review batch 22). Rerun with the \
+      repaired draws (batch 8.3, track R): bracketsmoke 200000 11000000 nopoll: 847 of 847 \
+      inputs, each of the 6 acquires in 121 of 121 inputs and about 16,670 runs, 0 violations; \
+      bodypoll 100000 11500000: 924 of 924 inputs, 0 violations. The class excludes user code that \
       applies any poll, also in a body (review batch 21, C5). Middle class (poll applied in a \
       body, never in the release): bracketsmoke bodypoll (100,000 runs, 528 distinct inputs, \
-      both g): 0 violations. Wrong functions of the harness: g = 2 (no release), g = 3 (no \
+      both g; batch 8.2): 0 violations. Wrong functions of the harness: g = 2 (no release), g = 3 (no \
       finalizer). Open: same state invariant as \
       core.IO.guarantee.finalizerOnce.noPoll." },
   -- Phase 6, track M (memoize)
@@ -412,7 +422,11 @@ def registry : List Entry := [
       IO.ref(0).flatMap(r => (r.update(_ + 1) *> fa).timeout(..))), so this is ordinary user \
       code, not a forgery. No claim breaks: the counter of atMostOnce is cell 0, allocated \
       first, never given to user code, so a user cell k is never cell 0; noStuckGet and \
-      getsAgree are about the tested memo cell and the two get fibers." },
+      getsAgree are about the tested memo cell and the two get fibers. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      memosmoke 40000 11000000 150 and 20000 11500000 400: 0 violations, counter at most \
+      1; stuck only for the CE-0030 fa, fixed twin never stuck; the wrong function get := \
+      fa breaks getsAgree in every run." },
   { id := "core.IO.memoize.atMostOnce"
     rows := ["core.IO.memoize", "kernel.GenConcurrent.memoize"]
     prop := ``Props.Phase6.Memoize.memoizeAtMostOnce
@@ -430,7 +444,11 @@ def registry : List Entry := [
       IO.ref(0).flatMap(r => (r.update(_ + 1) *> fa).timeout(..))), so this is ordinary user \
       code, not a forgery. No claim breaks: the counter of atMostOnce is cell 0, allocated \
       first, never given to user code, so a user cell k is never cell 0; noStuckGet and \
-      getsAgree are about the tested memo cell and the two get fibers." },
+      getsAgree are about the tested memo cell and the two get fibers. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      memosmoke 40000 11000000 150 and 20000 11500000 400: 0 violations, counter at most \
+      1; stuck only for the CE-0030 fa, fixed twin never stuck; the wrong function get := \
+      fa breaks getsAgree in every run." },
   -- Phase 6, track Res (Resource use/allocated/both)
   { id := "kernel.Resource.both.releaseOnce"
     rows := ["kernel.Resource.both", "kernel.Resource.use", "kernel.Resource.fold"]
@@ -464,7 +482,10 @@ def registry : List Entry := [
       Satisfiability witnesses with and without the parent (Proofs/Phase6/ResourceWitness.lean, \
       use_sat). Smoke: hypotheses evaluated, 3 releases x 4 bodies x parent/no parent x 900 \
       schedules (test/Phase6/ResourceSmoke.lean). Open: needs the bracket state invariant of \
-      core.IO.bracket.releaseOnce (fold puts make under IO.bracketFull). Search (Phase 8 batch 8.2, track G): lake exe ressmoke 20000 5000000: the witness environment W with an 11-entry constant user table (release rest qa and use f from it, viaParent random; all 242 inputs drawn), one random PChoice schedule per run: 20,000 runs, all done, 0 violations; wrong function use without release breaks 1,677 of the 2,000 checked runs." },
+      core.IO.bracket.releaseOnce (fold puts make under IO.bracketFull). Search (Phase 8 batch 8.2, track G): lake exe ressmoke 20000 5000000: the witness environment W with an 11-entry constant user table (release rest qa and use f from it, viaParent random; all 242 inputs drawn), one random PChoice schedule per run: 20,000 runs, all done, 0 violations; wrong function use without release breaks 1,677 of the 2,000 checked runs. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      ressmoke 20000 11000000: 242 of 242 inputs, 0 violations; wrong functions break \
+      1,211 (use) and 1,044 (flatMap) of 2,000." },
   { id := "kernel.Resource.flatMap.releaseOrder"
     rows := ["kernel.Resource.flatMap", "kernel.Resource.use", "kernel.Resource.fold"]
     prop := ``Props.Phase6.Resource.flatMapReleaseOrder
@@ -474,7 +495,10 @@ def registry : List Entry := [
       (table entries are references, harness entries odd, review batch 9 R1). \
       Wrong-function: FIFO release order breaks it (ResourceWrongFunction.fifo_breaks). Satisfiability witnesses with \
       and without the parent (ResourceWitness.lean, flat_sat). Smoke: hypotheses evaluated, 24 \
-      configurations x 900 schedules. Open: same missing state invariant, for two nested brackets. Search (Phase 8 batch 8.2, track G): lake exe ressmoke 20000 5000000 (same inputs as kernel.Resource.use.releaseOnce): 20,000 runs, all done, 0 violations; wrong function reversed nesting (FIFO order) breaks 1,000 of the 2,000 checked runs." },
+      configurations x 900 schedules. Open: same missing state invariant, for two nested brackets. Search (Phase 8 batch 8.2, track G): lake exe ressmoke 20000 5000000 (same inputs as kernel.Resource.use.releaseOnce): 20,000 runs, all done, 0 violations; wrong function reversed nesting (FIFO order) breaks 1,000 of the 2,000 checked runs. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      ressmoke 20000 11000000: 242 of 242 inputs, 0 violations; wrong functions break \
+      1,211 (use) and 1,044 (flatMap) of 2,000." },
   { id := "kernel.Resource.eval.preservesCancelable"
     rows := ["kernel.Resource.eval", "kernel.Resource.allocatedCase"]
     prop := ``Props.Phase6.Resource.resourceEvalPreservesCancelable
@@ -484,7 +508,11 @@ def registry : List Entry := [
       for 4 programs fa; the over-masking Eval (wrong function) breaks it for IO.canceled \
       (test/Phase6/ResourceSmoke.lean, part 3). Believed true: a masked root never ends \
       Canceled, and alloc keeps every Canceled run of fa. Open: needs that invariant over \
-      Step/SchedP. Search (Phase 8 batch 8.2, track G): lake exe ressmoke (1000 random closed fa trees, depth 3, base 5000000; exact EqvP sets, bound 3000): premise true in 187 samples, the implication holds in all 187, 0 violations; premise false 800, inconclusive 13; wrong function overMasked Eval breaks all 187." },
+      Step/SchedP. Search (Phase 8 batch 8.2, track G): lake exe ressmoke (1000 random closed fa trees, depth 3, base 5000000; exact EqvP sets, bound 3000): premise true in 187 samples, the implication holds in all 187, 0 violations; premise false 800, inconclusive 13; wrong function overMasked Eval breaks all 187. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      ressmoke part 3 (1000 samples, depth 3, base 11000000, no schedule): premise true \
+      in 163, holds in 163, 19 inconclusive; the over-masking wrong function breaks all \
+      163." },
   -- Phase 6, batch 6.3 (parTraverseN; Props/Phase6/ParTraverse.lean)
   { id := "core.IO.parTraverseN.resultOrder"
     rows := ["core.IO.parTraverseN", "kernel.GenConcurrent.parTraverseN", "kernel.MiniSemaphore.apply", "kernel.MiniSemaphore.acquire", "kernel.MiniSemaphore.release"]
@@ -866,7 +894,11 @@ def registry : List Entry := [
       cancels, joins all. All user code (WellFormed cdlLib, variant-0 mirror closures only), all n, \
       all PChoice schedules and fuel (every reachable state). Satisfiable (LatchWitness.CDL.\
       awaitNotEarly_sat). Wrong function: variant 1 opens one release early (awaitNotEarly_wrong, \
-      cdlAwaitNotEarly_v1_false; smoke 160 of 1500 runs). Smoke: 0 violations in 1500 runs. Open." },
+      cdlAwaitNotEarly_v1_false; smoke 160 of 1500 runs). Smoke: 0 violations in 1500 runs. Open. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      latchsmoke 15000 11000000 (repaired input draw too): 0 violations, 0 hypothesis \
+      failures; every wrong function breaks (CDL v1 2205, v2 1943, v3 2271, v8 7983, v5 \
+      15000; CB v1 6808, v4 5691, v2 51, race v3 505, v5 12903, v6 10001)." },
   { id := "std.CountDownLatch.noLostWakeup"
     rows := ["std.CountDownLatch.apply", "std.CountDownLatch.State.initial", "std.CountDownLatch.release", "std.CountDownLatch.await", "std.CountDownLatch.ConcurrentCountDownLatch.release", "std.CountDownLatch.ConcurrentCountDownLatch.await"]
     prop := ``Props.Phase7.CountDownLatch.cdlNoLostWakeup
@@ -874,7 +906,11 @@ def registry : List Entry := [
     note := "Phase 7, track L. A blocked run after n release calls has no awaiter left in await, \
       also with canceled and self-canceled awaiters (Scaladoc :33-36). Same harness and \
       quantifiers. Satisfiable (noLostWakeup_sat: blocked by a releaser that never ends). Wrong \
-      function: variant 2 never completes signal (noLostWakeup_wrong; smoke 238). Smoke: 0. Open." },
+      function: variant 2 never completes signal (noLostWakeup_wrong; smoke 238). Smoke: 0. Open. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      latchsmoke 15000 11000000 (repaired input draw too): 0 violations, 0 hypothesis \
+      failures; every wrong function breaks (CDL v1 2205, v2 1943, v3 2271, v8 7983, v5 \
+      15000; CB v1 6808, v4 5691, v2 51, race v3 505, v5 12903, v6 10001)." },
   { id := "std.CountDownLatch.releaseTotal"
     rows := ["std.CountDownLatch.apply", "std.CountDownLatch.State.initial", "std.CountDownLatch.release", "std.CountDownLatch.await", "std.CountDownLatch.ConcurrentCountDownLatch.release", "std.CountDownLatch.ConcurrentCountDownLatch.await"]
     prop := ``Props.Phase7.CountDownLatch.cdlReleaseTotal
@@ -882,7 +918,11 @@ def registry : List Entry := [
     note := "Phase 7, track L. In a blocked or done run every release returned (completed = \
       started), also releases after the count reached 0 (one-shot: no-ops, Scaladoc :24-26). \
       Satisfiable (releaseTotal_sat: n = 1, two releases). Wrong function: variant 3 raises \
-      after Done (releaseTotal_wrong; smoke 225). Smoke: 0. Open." },
+      after Done (releaseTotal_wrong; smoke 225). Smoke: 0. Open. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      latchsmoke 15000 11000000 (repaired input draw too): 0 violations, 0 hypothesis \
+      failures; every wrong function breaks (CDL v1 2205, v2 1943, v3 2271, v8 7983, v5 \
+      15000; CB v1 6808, v4 5691, v2 51, race v3 505, v5 12903, v6 10001)." },
   { id := "std.CyclicBarrier.noEarlyTrip"
     rows := ["std.CyclicBarrier.apply", "std.CyclicBarrier.await"]
     prop := ``Props.Phase7.CyclicBarrier.cbNoEarlyTrip
@@ -892,7 +932,11 @@ def registry : List Entry := [
       Harness: group A, cancels, group B awaiters, each us.attempt *> uncancelable(poll => mark 1 \
       *> poll(b.await).onCancel(mark 3) *> mark 2). All user code (WellFormed cbLib), all cap, \
       schedules, fuel. Satisfiable (CB.noEarlyTrip_sat). Wrong function: variant 1 trips at cap - 1 \
-      (noEarlyTrip_wrong; smoke 612 of 1500). Smoke: 0. Open." },
+      (noEarlyTrip_wrong; smoke 612 of 1500). Smoke: 0. Open. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      latchsmoke 15000 11000000 (repaired input draw too): 0 violations, 0 hypothesis \
+      failures; every wrong function breaks (CDL v1 2205, v2 1943, v3 2271, v8 7983, v5 \
+      15000; CB v1 6808, v4 5691, v2 51, race v3 505, v5 12903, v6 10001)." },
   { id := "std.CyclicBarrier.exactGenerations"
     rows := ["std.CyclicBarrier.apply", "std.CyclicBarrier.await"]
     prop := ``Props.Phase7.CyclicBarrier.cbExactGenerations
@@ -900,7 +944,11 @@ def registry : List Entry := [
     note := "Phase 7, track L. Without program cancels, a blocked run released only full \
       generations (passed % cap = 0) and fewer than cap fibers wait: no lost wakeup. Satisfiable \
       (exactGenerations_sat). Wrong function: variant 4 never completes unblock \
-      (exactGenerations_wrong; smoke 584). Smoke: 0. Open." },
+      (exactGenerations_wrong; smoke 584). Smoke: 0. Open. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      latchsmoke 15000 11000000 (repaired input draw too): 0 violations, 0 hypothesis \
+      failures; every wrong function breaks (CDL v1 2205, v2 1943, v3 2271, v8 7983, v5 \
+      15000; CB v1 6808, v4 5691, v2 51, race v3 505, v5 12903, v6 10001)." },
   { id := "std.CyclicBarrier.cancelNoHang"
     rows := ["std.CyclicBarrier.apply", "std.CyclicBarrier.await"]
     prop := ``Props.Phase7.CyclicBarrier.cbCancelNoHang
@@ -910,7 +958,11 @@ def registry : List Entry := [
       CyclicBarrier.scala:77-78). Satisfiable (cancelNoHang_sat). Wrong function: variant 3 drops \
       the epoch check; the race (A0 canceled while suspended, A1 trips before A0's cleanup task) \
       makes the next generation need cap + 1 (cancelNoHang_wrong, cbCancelNoHang_v3_false; v3.7.1 \
-      passes the same schedule, cancelNoHang_v0_race; smoke race shape: v3 20 of 800, v3.7.1 0). Smoke: 0. Open." },
+      passes the same schedule, cancelNoHang_v0_race; smoke race shape: v3 20 of 800, v3.7.1 0). Smoke: 0. Open. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      latchsmoke 15000 11000000 (repaired input draw too): 0 violations, 0 hypothesis \
+      failures; every wrong function breaks (CDL v1 2205, v2 1943, v3 2271, v8 7983, v5 \
+      15000; CB v1 6808, v4 5691, v2 51, race v3 505, v5 12903, v6 10001)." },
   { id := "std.CyclicBarrier.cancelRemoved"
     rows := ["std.CyclicBarrier.apply", "std.CyclicBarrier.await"]
     prop := ``Props.Phase7.CyclicBarrier.cbCancelRemoved
@@ -919,7 +971,11 @@ def registry : List Entry := [
       cancel returned), passed <= cap * ((entered - canceledIn) / cap) in every state: a canceled \
       await does not count for a trip. The hypothesis restricts the test program (a cancel that \
       loses the race with a trip is covered by cancelNoHang). Satisfiable (cancelRemoved_sat). \
-      Wrong function: variant 2 does not re-increment (cancelRemoved_wrong; smoke 3 of 1500 random, 20 of 800 removal shape). Smoke: 0. Open." },
+      Wrong function: variant 2 does not re-increment (cancelRemoved_wrong; smoke 3 of 1500 random, 20 of 800 removal shape). Smoke: 0. Open. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      latchsmoke 15000 11000000 (repaired input draw too): 0 violations, 0 hypothesis \
+      failures; every wrong function breaks (CDL v1 2205, v2 1943, v3 2271, v8 7983, v5 \
+      15000; CB v1 6808, v4 5691, v2 51, race v3 505, v5 12903, v6 10001)." },
   { id := "std.Queue.Concurrent.seqSpec"
     rows := ["std.Queue.AbstractQueue.offer", "std.Queue.AbstractQueue.tryOffer", "std.Queue.AbstractQueue.take", "std.Queue.AbstractQueue.tryTake", "std.Queue.AbstractQueue.size", "std.Queue.synchronous", "std.Queue.Synchronous.offer", "std.Queue.Synchronous.tryOffer", "std.Queue.Synchronous.take", "std.Queue.Synchronous.tryTake", "std.Queue.Synchronous.size", "std.Queue.circularBuffer"]
     prop := ``Props.Phase7.Queue.concSeqSpec
@@ -971,7 +1027,11 @@ def registry : List Entry := [
       error. Same harness and quantifiers. Satisfiable (LatchBattery.CDL.awaitCompletes_sat). Wrong \
       functions: await raises (await_raises_breaks), apply raises (apply_raises_breaks). \
       Decision 63 battery (release/await x raises/hangs/drops/doubles): Proofs/Phase7/LatchBattery.lean, \
-      every row breaks one of the four latch statements. Open." },
+      every row breaks one of the four latch statements. Open. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      latchsmoke 15000 11000000 (repaired input draw too): 0 violations, 0 hypothesis \
+      failures; every wrong function breaks (CDL v1 2205, v2 1943, v3 2271, v8 7983, v5 \
+      15000; CB v1 6808, v4 5691, v2 51, race v3 505, v5 12903, v6 10001)." },
   { id := "std.CyclicBarrier.awaitCompletes"
     rows := ["std.CyclicBarrier.apply", "std.CyclicBarrier.await"]
     prop := ``Props.Phase7.CyclicBarrier.cbAwaitCompletes
@@ -982,7 +1042,11 @@ def registry : List Entry := [
       (LatchBattery.CB.awaitCompletes_sat). Wrong functions: await raises, apply raises \
       (await_raises_breaks, apply_raises_breaks). Decision 63 battery (apply, await x \
       raises/hangs/drops/doubles): \
-      Proofs/Phase7/LatchBattery.lean, every row breaks one of the five barrier statements. Open." },
+      Proofs/Phase7/LatchBattery.lean, every row breaks one of the five barrier statements. Open. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      latchsmoke 15000 11000000 (repaired input draw too): 0 violations, 0 hypothesis \
+      failures; every wrong function breaks (CDL v1 2205, v2 1943, v3 2271, v8 7983, v5 \
+      15000; CB v1 6808, v4 5691, v2 51, race v3 505, v5 12903, v6 10001)." },
   { id := "std.CountDownLatch.noDeadlock"
     rows := ["std.CountDownLatch.apply", "std.CountDownLatch.State.initial", "std.CountDownLatch.release", "std.CountDownLatch.await", "std.CountDownLatch.ConcurrentCountDownLatch.release", "std.CountDownLatch.ConcurrentCountDownLatch.await"]
     prop := ``Props.Phase7.CountDownLatch.cdlNoDeadlock
@@ -990,7 +1054,11 @@ def registry : List Entry := [
     note := "Phase 7, track L, review 13 (H4): for n >= 1, awaiters and at least n releasers with user \
       programs IO.pure(()), any program cancels, all schedules and fuel: the run is never blocked. \
       Satisfiable (LatchBattery.CDL.noDeadlock_sat). Wrong functions: apply hangs \
-      (apply_hangs_breaks); smoke: release and await hang. Open." },
+      (apply_hangs_breaks); smoke: release and await hang. Open. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      latchsmoke 15000 11000000 (repaired input draw too): 0 violations, 0 hypothesis \
+      failures; every wrong function breaks (CDL v1 2205, v2 1943, v3 2271, v8 7983, v5 \
+      15000; CB v1 6808, v4 5691, v2 51, race v3 505, v5 12903, v6 10001)." },
   { id := "std.CyclicBarrier.noDeadlock"
     rows := ["std.CyclicBarrier.apply", "std.CyclicBarrier.await"]
     prop := ``Props.Phase7.CyclicBarrier.cbNoDeadlock
@@ -998,42 +1066,80 @@ def registry : List Entry := [
     note := "Phase 7, track L, review 13 (H4): for cap >= 1 and cap * g awaiters with user programs \
       IO.pure(()), no cancels, all schedules and fuel: the run is never blocked. Satisfiable \
       (LatchBattery.CB.noDeadlock_sat). Wrong functions: apply hangs (apply_hangs_breaks); smoke: \
-      await hangs. Open." },
+      await hangs. Open. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      latchsmoke 15000 11000000 (repaired input draw too): 0 violations, 0 hypothesis \
+      failures; every wrong function breaks (CDL v1 2205, v2 1943, v3 2271, v8 7983, v5 \
+      15000; CB v1 6808, v4 5691, v2 51, race v3 505, v5 12903, v6 10001)." },
   { id := "std.Supervisor.noLeak"
     rows := ["std.Supervisor.apply", "std.Supervisor.apply#3", "std.Supervisor.supervise", "std.Supervisor.SupervisorImpl.supervise", "std.Supervisor.State.add", "std.Supervisor.State.remove", "std.Supervisor.State.joinAll", "std.Supervisor.State.cancelAll"]
     prop := ``Props.Phase7.Supervisor.supNoLeak
     status := .«open»
-    note := "Phase 7, track V: when the root (Supervisor.use, then late supervise calls) is done, no supervised child runs its user code (status 1). Any await, checkRestart None or Some(_ => true), both state kinds, any user programs, nesting tree, all schedules, any map order. Satisfiable (SupervisorWitness.noLeak_sat: a child canceled by the close). Wrong functions: finalizer drops (noLeak_v7, kernel); restart ignores canceled/done (smoke, variant 11). Open." },
+    note := "Phase 7, track V: when the root (Supervisor.use, then late supervise calls) is done, no supervised child runs its user code (status 1). Any await, checkRestart None or Some(_ => true), both state kinds, any user programs, nesting tree, all schedules, any map order. Satisfiable (SupervisorWitness.noLeak_sat: a child canceled by the close). Wrong functions: finalizer drops (noLeak_v7, kernel); restart ignores canceled/done (smoke, variant 11). Open. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      supsmoke 6000 11000000 v0 (repaired input draw too): 0 violations of this statement \
+      (4,903 done, 755 blocked); supsmoke 200 11000000: every wrong variant breaks its \
+      statements." },
   { id := "std.Supervisor.closedNoRun"
     rows := ["std.Supervisor.supervise", "std.Supervisor.SupervisorImpl.supervise", "std.Supervisor.State.add", "std.Supervisor.apply", "std.Supervisor.apply#3"]
     prop := ``Props.Phase7.Supervisor.supClosedNoRun
     status := .«open»
-    note := "Phase 7, track V: in every state, a child whose supervise raised IllegalStateException never started its user code; when the root is done Succeeded(()), every child supervised after use returned got IllegalStateException (Scaladoc SV:97-98). Satisfiable (closedNoRun_sat). Wrong function: add ignores the close (closedNoRun_v9, kernel). Open." },
+    note := "Phase 7, track V: in every state, a child whose supervise raised IllegalStateException never started its user code; when the root is done Succeeded(()), every child supervised after use returned got IllegalStateException (Scaladoc SV:97-98). Satisfiable (closedNoRun_sat). Wrong function: add ignores the close (closedNoRun_v9, kernel). Open. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      supsmoke 6000 11000000 v0: 13 violations, all of part 1 and all with checkRestart = \
+      Some(_ => true): a restart reruns the parent child, which calls supervise(child j) \
+      again after the close; that second call raises (rejected j = 1) and starts nothing, \
+      but child j already started from the first call (runs j = 1). The harness \
+      identifies a child by its index, not by the supervise call, so the statement is \
+      false in the restart case for a reason in the harness, not in Cats Effect \
+      (SV:194-221: restart reruns all of fa). Statement defect; restatement with per-call \
+      flags proposed for review \
+      (raw/project-decisions/2026-12-14-phase8-track-r-notes.md). No bug record." },
   { id := "std.Supervisor.runsOnce"
     rows := ["std.Supervisor.supervise", "std.Supervisor.SupervisorImpl.supervise"]
     prop := ``Props.Phase7.Supervisor.supRunsOnce
     status := .«open»
-    note := "Phase 7, track V: without checkRestart, in every state each child started its user code at most once and its finalizer ran at most once. Satisfiable (runsOnce_sat: one start, one finalizer run). Wrong function: supervise doubles (runsOnce_v4, kernel). Open." },
+    note := "Phase 7, track V: without checkRestart, in every state each child started its user code at most once and its finalizer ran at most once. Satisfiable (runsOnce_sat: one start, one finalizer run). Wrong function: supervise doubles (runsOnce_v4, kernel). Open. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      supsmoke 6000 11000000 v0 (repaired input draw too): 0 violations of this statement \
+      (4,903 done, 755 blocked); supsmoke 200 11000000: every wrong variant breaks its \
+      statements." },
   { id := "std.Supervisor.awaitJoins"
     rows := ["std.Supervisor.apply", "std.Supervisor.apply#3", "std.Supervisor.supervise", "std.Supervisor.SupervisorImpl.supervise", "std.Supervisor.State.add", "std.Supervisor.State.remove", "std.Supervisor.State.joinAll", "std.Supervisor.State.cancelAll"]
     prop := ``Props.Phase7.Supervisor.supAwaitJoins
     status := .«open»
-    note := "Phase 7, track V, decision 63 companion success claim: await = true, no restart, flat, user programs IO.pure(()): a done root is Succeeded(()) and every child has status 2 (joined, not canceled). Satisfiable (awaitJoins_sat). Wrong functions: supervise raises (v1), supervise drops (v3), factory raises (v5), await = true cancels (v12), all kernel. Open." },
+    note := "Phase 7, track V, decision 63 companion success claim: await = true, no restart, flat, user programs IO.pure(()): a done root is Succeeded(()) and every child has status 2 (joined, not canceled). Satisfiable (awaitJoins_sat). Wrong functions: supervise raises (v1), supervise drops (v3), factory raises (v5), await = true cancels (v12), all kernel. Open. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      supsmoke 6000 11000000 v0 (repaired input draw too): 0 violations of this statement \
+      (4,903 done, 755 blocked); supsmoke 200 11000000: every wrong variant breaks its \
+      statements." },
   { id := "std.Supervisor.noDeadlock"
     rows := ["std.Supervisor.apply", "std.Supervisor.apply#3", "std.Supervisor.supervise", "std.Supervisor.SupervisorImpl.supervise", "std.Supervisor.State.add", "std.Supervisor.State.remove", "std.Supervisor.State.joinAll", "std.Supervisor.State.cancelAll"]
     prop := ``Props.Phase7.Supervisor.supNoDeadlock
     status := .«open»
-    note := "Phase 7, track V: user programs IO.pure(()), no restart, any await, state kind and nesting (a child supervises a grandchild, racing the finalizer): the run is never blocked. Satisfiable (noDeadlock_sat: the grandchild supervise races the await = true close and raises). Wrong functions: supervise hangs (v2), factory hangs (v6), kernel. Open." },
+    note := "Phase 7, track V: user programs IO.pure(()), no restart, any await, state kind and nesting (a child supervises a grandchild, racing the finalizer): the run is never blocked. Satisfiable (noDeadlock_sat: the grandchild supervise races the await = true close and raises). Wrong functions: supervise hangs (v2), factory hangs (v6), kernel. Open. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      supsmoke 6000 11000000 v0 (repaired input draw too): 0 violations of this statement \
+      (4,903 done, 755 blocked); supsmoke 200 11000000: every wrong variant breaks its \
+      statements." },
   { id := "std.Supervisor.removed"
     rows := ["std.Supervisor.supervise", "std.Supervisor.SupervisorImpl.supervise", "std.Supervisor.State.add", "std.Supervisor.State.remove"]
     prop := ``Props.Phase7.Supervisor.supRemoved
     status := .«open»
-    note := "Phase 7, track V: without restart, in a blocked state the supervisor map holds no terminated fiber (a finished child is removed, SV:316-319: no unbounded growth). Satisfiable (removed_sat: a finished child removed, a live one kept). Wrong function: remove never removes (removed_v10, kernel). Open." },
+    note := "Phase 7, track V: without restart, in a blocked state the supervisor map holds no terminated fiber (a finished child is removed, SV:316-319: no unbounded growth). Satisfiable (removed_sat: a finished child removed, a live one kept). Wrong function: remove never removes (removed_v10, kernel). Open. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      supsmoke 6000 11000000 v0 (repaired input draw too): 0 violations of this statement \
+      (4,903 done, 755 blocked); supsmoke 200 11000000: every wrong variant breaks its \
+      statements." },
   { id := "std.Supervisor.cancels"
     rows := ["std.Supervisor.apply", "std.Supervisor.apply#3", "std.Supervisor.State.cancelAll", "std.Supervisor.supervise"]
     prop := ``Props.Phase7.Supervisor.supCancels
     status := .«open»
-    note := "Phase 7, track V: await = false, children that sleep (d >= 1), body IO.pure(()) or IO.cede, no restart: when the root is done no child finished its sleep (the close canceled it, Scaladoc SV:121-127). Satisfiable (cancels_sat). Wrong function: await = false joins (cancels_v8, kernel). Open." },
+    note := "Phase 7, track V: await = false, children that sleep (d >= 1), body IO.pure(()) or IO.cede, no restart: when the root is done no child finished its sleep (the close canceled it, Scaladoc SV:121-127). Satisfiable (cancels_sat). Wrong function: await = false joins (cancels_v8, kernel). Open. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      supsmoke 6000 11000000 v0 (repaired input draw too): 0 violations of this statement \
+      (4,903 done, 755 blocked); supsmoke 200 11000000: every wrong variant breaks its \
+      statements." },
   { id := "std.Dispatcher.runsOnce"
     rows := ["std.Dispatcher.apply", "std.Dispatcher.parallel", "std.Dispatcher.sequential", "std.Dispatcher.parallel#2", "std.Dispatcher.sequential#2", "std.Dispatcher.unsafeToFutureCancelable", "std.Dispatcher.unsafeToFuture", "std.Dispatcher.unsafeRunCancelable", "std.Dispatcher.unsafeRunAndForget", "std.Dispatcher.Worker.run", "std.Dispatcher.Worker.apply", "std.Dispatcher.Executor.apply", "std.Dispatcher.Executor.inplace", "std.Dispatcher.Executor.parallel", "std.Dispatcher.UnsafeAsyncQueue.unsafeOffer", "std.Dispatcher.UnsafeAsyncQueue.take"]
     prop := ``Props.Phase7.Dispatcher.dispRunsOnce
@@ -1169,7 +1275,10 @@ def registry : List Entry := [
     rows := ["kernel.SyncRef.get", "kernel.SyncRef.access", "kernel.SyncRef.tryModify", "kernel.SyncRef.update", "kernel.SyncRef.modify", "kernel.Ref.getAndUpdate", "kernel.Ref.getAndSet", "kernel.Ref.updateAndGet", "kernel.Ref.lens", "kernel.Ref.LensRef.get", "kernel.Ref.LensRef.set", "kernel.Ref.LensRef.getAndSet", "kernel.Ref.LensRef.update", "kernel.Ref.LensRef.modify", "kernel.Ref.LensRef.tryUpdate", "kernel.Ref.LensRef.tryModify", "kernel.Ref.LensRef.tryModifyState", "kernel.Ref.LensRef.modifyState", "kernel.Ref.LensRef.access", "std.MapRefCompanionPlatform.inScalaConcurrentTrieMap", "std.MapRefCompanionPlatform.ofScalaConcurrentTrieMap", "std.MapRef.apply", "std.MapRef.apply#2", "std.MapRef.ofShardedImmutableMap", "std.MapRef.inShardedImmutableMap", "std.MapRef.fromNonEmptySeqRefs", "std.MapRef.ofSingleImmutableMap", "std.MapRef.inSingleImmutableMap", "std.MapRef.fromSingleImmutableMapRef", "std.MapRef.ConcurrentHashMapImpl.HandleRef.access", "std.MapRef.ConcurrentHashMapImpl.HandleRef.get", "std.MapRef.ConcurrentHashMapImpl.HandleRef.getAndSet", "std.MapRef.ConcurrentHashMapImpl.HandleRef.modify", "std.MapRef.ConcurrentHashMapImpl.HandleRef.modifyState", "std.MapRef.ConcurrentHashMapImpl.HandleRef.set", "std.MapRef.ConcurrentHashMapImpl.HandleRef.tryModify", "std.MapRef.ConcurrentHashMapImpl.HandleRef.tryModifyState", "std.MapRef.ConcurrentHashMapImpl.HandleRef.tryUpdate", "std.MapRef.ConcurrentHashMapImpl.HandleRef.update", "std.MapRef.ConcurrentHashMapImpl.apply", "std.MapRef.fromConcurrentHashMap", "std.MapRef.inConcurrentHashMap", "std.MapRef.ofConcurrentHashMap", "std.MapRef.fromScalaConcurrentMap", "std.MapRef.ScalaConcurrentMapImpl.HandleRef.access", "std.MapRef.ScalaConcurrentMapImpl.HandleRef.get", "std.MapRef.ScalaConcurrentMapImpl.HandleRef.getAndSet", "std.MapRef.ScalaConcurrentMapImpl.HandleRef.modify", "std.MapRef.ScalaConcurrentMapImpl.HandleRef.modifyState", "std.MapRef.ScalaConcurrentMapImpl.HandleRef.set", "std.MapRef.ScalaConcurrentMapImpl.HandleRef.tryModify", "std.MapRef.ScalaConcurrentMapImpl.HandleRef.tryModifyState", "std.MapRef.ScalaConcurrentMapImpl.HandleRef.tryUpdate", "std.MapRef.ScalaConcurrentMapImpl.HandleRef.update", "std.MapRef.ScalaConcurrentMapImpl.apply", "std.MapRef.defaultedRef", "std.MapRef.defaultedMapRef", "std.MapRef.LiftedRefDefaultStorage.get", "std.MapRef.LiftedRefDefaultStorage.set", "std.MapRef.LiftedRefDefaultStorage.access", "std.MapRef.LiftedRefDefaultStorage.tryUpdate", "std.MapRef.LiftedRefDefaultStorage.tryModify", "std.MapRef.LiftedRefDefaultStorage.update", "std.MapRef.LiftedRefDefaultStorage.modify", "std.MapRef.LiftedRefDefaultStorage.tryModifyState", "std.MapRef.LiftedRefDefaultStorage.modifyState", "std.MapRef.mapRefOptionSyntax", "std.MapRef.MapRefOptionOps.unsetKey", "std.MapRef.MapRefOptionOps.setKeyValue", "std.MapRef.MapRefOptionOps.getAndSetKeyValue", "std.MapRef.MapRefOptionOps.updateKeyValueIfSet", "std.MapRef.MapRefOptionOps.modifyKeyValueIfSet", "std.MapRef.MapRefOptionOps.withDefaultValue"]
     prop := ``Props.Phase7.MapRef.mrSeqSpec
     status := .«open»
-    note := "Phase 7, batch 7.4, track M. One fiber runs a script of all 17 MapRef operations (Ref methods, MapRefOptionOps, plain and withDefaultValue) on one MapRef from any of the 9 factories (any shard count >= 1, any initial map, any keys) and records each answer (attempt); user functions are a behaviour table (add n, unset, (add n, old), raise); access is followed by its setter, or by a set of the same key to another value and then the setter. Claim: every run that stops ends Succeeded(()) with exactly the trace of seqSpec (Ref.scala:35-150 method docs, access :67-77, MapRef.scala:27 total map, :522-551 option ops and defaults). The factories are twins: one specification for all. Hypothesis: no access whose inner set is on another key (that case is std.MapRef.access.keyIndependent). All scripts in the domain, fuel and PChoice schedules. Satisfiable (MapRefWitness.seq_sat_0..8: a 33-operation script, 40 answers, every factory). Decision 63 battery: all 81 meaningful variants plus variant 151 and three one-sided variants break it (MapRefBattery{A,B}; table in MapRefWitness). Difftest (seeds 131-133, opcount --boost tpl_mr=12.5): 144,000 of 144,000 cases agree, 0 mismatches; every op has at least 54,346 agreeing cases (mrModify; each op above 17,900 per seed); fixed cases 109 of 109. Open. Search (Phase 8 batch 8.2, track G): lake exe mrsmoke 30000 7000000 3000: random factory (f <= 8), shard count 1..3, initial map, scripts of 1..12 random operations (all 17, keys 0..3, plain or withDefaultValue, access with no inner set or a same-key set), one random PChoice schedule each: 25,986 inputs in the domain (4,014 outside: seqSpec none), 0 violations, all runs stopped; wrong function vcode i w (raises/hangs/drops/doubles) of a random operation of the script breaks 4,234 of 5,242 checked runs." },
+    note := "Phase 7, batch 7.4, track M. One fiber runs a script of all 17 MapRef operations (Ref methods, MapRefOptionOps, plain and withDefaultValue) on one MapRef from any of the 9 factories (any shard count >= 1, any initial map, any keys) and records each answer (attempt); user functions are a behaviour table (add n, unset, (add n, old), raise); access is followed by its setter, or by a set of the same key to another value and then the setter. Claim: every run that stops ends Succeeded(()) with exactly the trace of seqSpec (Ref.scala:35-150 method docs, access :67-77, MapRef.scala:27 total map, :522-551 option ops and defaults). The factories are twins: one specification for all. Hypothesis: no access whose inner set is on another key (that case is std.MapRef.access.keyIndependent). All scripts in the domain, fuel and PChoice schedules. Satisfiable (MapRefWitness.seq_sat_0..8: a 33-operation script, 40 answers, every factory). Decision 63 battery: all 81 meaningful variants plus variant 151 and three one-sided variants break it (MapRefBattery{A,B}; table in MapRefWitness). Difftest (seeds 131-133, opcount --boost tpl_mr=12.5): 144,000 of 144,000 cases agree, 0 mismatches; every op has at least 54,346 agreeing cases (mrModify; each op above 17,900 per seed); fixed cases 109 of 109. Open. Search (Phase 8 batch 8.2, track G): lake exe mrsmoke 30000 7000000 3000: random factory (f <= 8), shard count 1..3, initial map, scripts of 1..12 random operations (all 17, keys 0..3, plain or withDefaultValue, access with no inner set or a same-key set), one random PChoice schedule each: 25,986 inputs in the domain (4,014 outside: seqSpec none), 0 violations, all runs stopped; wrong function vcode i w (raises/hangs/drops/doubles) of a random operation of the script breaks 4,234 of 5,242 checked runs. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      mrsmoke 30000 11000000: 25,902 in the domain, 0 violations; wrong variants break \
+      4,204 of 5,169." },
   { id := "std.MapRef.access.keyIndependent"
     rows := ["kernel.SyncRef.access", "kernel.Ref.LensRef.access", "std.MapRef.apply", "std.MapRef.ofShardedImmutableMap", "std.MapRef.inShardedImmutableMap", "std.MapRef.fromNonEmptySeqRefs", "std.MapRef.ofSingleImmutableMap", "std.MapRef.inSingleImmutableMap", "std.MapRef.fromSingleImmutableMapRef", "std.MapRef.ConcurrentHashMapImpl.HandleRef.access", "std.MapRef.ScalaConcurrentMapImpl.HandleRef.access", "std.MapRef.LiftedRefDefaultStorage.access"]
     prop := ``Props.Phase7.MapRef.mrAccessKeyIndep
@@ -1181,7 +1290,10 @@ def registry : List Entry := [
     rows := ["kernel.SyncRef.get", "kernel.SyncRef.tryModify", "kernel.SyncRef.update", "kernel.SyncRef.modify", "kernel.Ref.getAndUpdate", "kernel.Ref.updateAndGet", "kernel.Ref.LensRef.get", "kernel.Ref.LensRef.update", "kernel.Ref.LensRef.modify", "kernel.Ref.LensRef.tryUpdate", "kernel.Ref.LensRef.tryModify", "kernel.Ref.LensRef.tryModifyState", "kernel.Ref.LensRef.modifyState", "std.MapRefCompanionPlatform.inScalaConcurrentTrieMap", "std.MapRefCompanionPlatform.ofScalaConcurrentTrieMap", "std.MapRef.apply", "std.MapRef.apply#2", "std.MapRef.ofShardedImmutableMap", "std.MapRef.inShardedImmutableMap", "std.MapRef.fromNonEmptySeqRefs", "std.MapRef.ofSingleImmutableMap", "std.MapRef.inSingleImmutableMap", "std.MapRef.fromSingleImmutableMapRef", "std.MapRef.ConcurrentHashMapImpl.HandleRef.get", "std.MapRef.ConcurrentHashMapImpl.HandleRef.modify", "std.MapRef.ConcurrentHashMapImpl.HandleRef.modifyState", "std.MapRef.ConcurrentHashMapImpl.HandleRef.tryModify", "std.MapRef.ConcurrentHashMapImpl.HandleRef.tryModifyState", "std.MapRef.ConcurrentHashMapImpl.HandleRef.tryUpdate", "std.MapRef.ConcurrentHashMapImpl.HandleRef.update", "std.MapRef.ConcurrentHashMapImpl.apply", "std.MapRef.fromConcurrentHashMap", "std.MapRef.inConcurrentHashMap", "std.MapRef.ofConcurrentHashMap", "std.MapRef.fromScalaConcurrentMap", "std.MapRef.ScalaConcurrentMapImpl.HandleRef.get", "std.MapRef.ScalaConcurrentMapImpl.HandleRef.modify", "std.MapRef.ScalaConcurrentMapImpl.HandleRef.modifyState", "std.MapRef.ScalaConcurrentMapImpl.HandleRef.tryModify", "std.MapRef.ScalaConcurrentMapImpl.HandleRef.tryModifyState", "std.MapRef.ScalaConcurrentMapImpl.HandleRef.tryUpdate", "std.MapRef.ScalaConcurrentMapImpl.HandleRef.update", "std.MapRef.ScalaConcurrentMapImpl.apply", "std.MapRef.mapRefOptionSyntax", "std.MapRef.MapRefOptionOps.setKeyValue"]
     prop := ``Props.Phase7.MapRef.mrNoLostUpdate
     status := .«open»
-    note := "Phase 7, batch 7.4, track M. Any factory (shard count >= 1), key k set to a0; fibers run one increment each (update, modify, tryUpdate, tryModify, getAndUpdate, updateAndGet, modifyState, tryModifyState; the function adds 1 or raises); the parent cancels, joins, cedes; every fiber ends (AllEnded); the root reads key k. Claim on every run that stops (fuel, PChoice schedules with preemption): Succeeded(Some(fin)) with a0 + okJoined <= fin <= a0 + okOps (no lost update: Ref.scala:92-96 update 'If another modification occurs between the time the current value is read and subsequently updated, the modification is retried using the new value'; no double update; a raised function writes nothing; try* may fail under contention, so they count only in the upper bound). Satisfiable (MapRefWitness.nlu_sat_chm, nlu_sat_single: five fibers, a preempting schedule). Wrong function: variant 150 (read and write in two steps) loses an update (MapRefWitness.nlu_split_chm, nlu_split_single). Open. Search (Phase 8 batch 8.2, track G): lake exe mrsmoke 30000 7000000 3000: random factory, shard count 1..3, key 0..3, a0 <= 3, 1..5 increment uses (8 valid operations, raising or not), each fiber joined or canceled (AllEnded by construction) with random cedes and order, one random PChoice schedule each: 30,000 runs, all stopped, 0 violations; wrong function variant 150 breaks 51 of 30,000 runs." }
+    note := "Phase 7, batch 7.4, track M. Any factory (shard count >= 1), key k set to a0; fibers run one increment each (update, modify, tryUpdate, tryModify, getAndUpdate, updateAndGet, modifyState, tryModifyState; the function adds 1 or raises); the parent cancels, joins, cedes; every fiber ends (AllEnded); the root reads key k. Claim on every run that stops (fuel, PChoice schedules with preemption): Succeeded(Some(fin)) with a0 + okJoined <= fin <= a0 + okOps (no lost update: Ref.scala:92-96 update 'If another modification occurs between the time the current value is read and subsequently updated, the modification is retried using the new value'; no double update; a raised function writes nothing; try* may fail under contention, so they count only in the upper bound). Satisfiable (MapRefWitness.nlu_sat_chm, nlu_sat_single: five fibers, a preempting schedule). Wrong function: variant 150 (read and write in two steps) loses an update (MapRefWitness.nlu_split_chm, nlu_split_single). Open. Search (Phase 8 batch 8.2, track G): lake exe mrsmoke 30000 7000000 3000: random factory, shard count 1..3, key 0..3, a0 <= 3, 1..5 increment uses (8 valid operations, raising or not), each fiber joined or canceled (AllEnded by construction) with random cedes and order, one random PChoice schedule each: 30,000 runs, all stopped, 0 violations; wrong function variant 150 breaks 51 of 30,000 runs. \
+      Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
+      mrsmoke 30000 11000000: 0 violations; wrong variant 150 breaks 625 of 30,000 (51 of \
+      30,000 with the old schedules)." }
 ]
 
 end CatsEffectInLean

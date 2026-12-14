@@ -1,7 +1,7 @@
-# Phase 8 search: batch 8.1 track E (open entries, three candidates) and batch 8.2 track G (follow-ups, gap search) (2026-12-14)
+# Phase 8 search: batch 8.1 track E (open entries, three candidates), batch 8.2 track G (follow-ups, gap search) and batch 8.3 track R (search repair) (2026-12-14)
 
 > Sources: Cats Effect v3.7.1 source (`IOFiber.scala`, `IOSuite.scala`, `MonadCancel.scala`), the Lean model, the search tools in `tools/`, reproducers `reproducers/CE-0140`, `reproducers/CE-0141`, read-only `gh search` on typelevel/cats-effect
-> Raw: [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md)
+> Raw: [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [Phase 8 track R logs](../../raw/project-decisions/2026-12-14-phase8-track-r-logs.md)
 
 ## Overview
 
@@ -95,11 +95,33 @@ No hit: no new refutation, no new bug record (CE-0142..CE-0149 unused).
 Limits:
 
 - `twinsmoke` and `ressmoke` part 3 compare exact outcome sets up to 3000 states; a sample over the bound is "inconclusive" (not counted as equal).
-- `ressmoke` parts 1/2 and `bracketsmoke` have small input spaces (242 and 924 inputs); most variety is in the schedules. `bracketsmoke bodypoll` drew 528 of the 924 (44 of the 77 inputs with a `poll` in the body); see the LCG limits below.
-- **LCG limits (review batch 22).** The generator `next x = (x * 1103515245 + 12345) % 2^31` has low bits with period `2^k`. (1) `sched` in `bracketsmoke`, `latchsmoke`, `memosmoke`, `supsmoke`, `hssmoke`, `ressmoke`, `mrsmoke` preempts when `x % 4 == 0`: this is exactly every fourth choice, so there are only 4 preemption patterns (the phase), not "probability 1/4". Schedules with no preemption or with an isolated preemption are never drawn. (2) `bracketsmoke` `inp` draws `g = r % 2`, then the acquire `next(r) % 6`: for `bracket` (`g = 0`) the acquire index is always odd, so `pure(5)`, `error(9)` and `sleep(2) >> …` are never drawn (batches 8.1 and 8.2). The wrong functions are still detected, so the searches are not vacuous, but they are smaller than stated. Fix: take values from bits 3 and up (`(x / 8) % m`, as `Gen.rand` in `twinsmoke`/`lawsmoke`/`mrsmoke` does). Review batch 22, C2 and C3.
+- `ressmoke` parts 1/2 and `bracketsmoke` have small input spaces (242 and 924 inputs); most variety is in the schedules. `bracketsmoke bodypoll` drew 528 of the 924 (44 of the 77 inputs with a `poll` in the body); see the LCG limits below. After the track R fix: 924 of 924.
+- **LCG limits (review batch 22).** The generator `next x = (x * 1103515245 + 12345) % 2^31` has low bits with period `2^k`. (1) `sched` in `bracketsmoke`, `latchsmoke`, `memosmoke`, `supsmoke`, `hssmoke`, `ressmoke`, `mrsmoke` preempts when `x % 4 == 0`: this is exactly every fourth choice, so there are only 4 preemption patterns (the phase), not "probability 1/4". Schedules with no preemption or with an isolated preemption are never drawn. (2) `bracketsmoke` `inp` draws `g = r % 2`, then the acquire `next(r) % 6`: for `bracket` (`g = 0`) the acquire index is always odd, so `pure(5)`, `error(9)` and `sleep(2) >> …` are never drawn (batches 8.1 and 8.2). The wrong functions are still detected, so the searches are not vacuous, but they are smaller than stated. Fix: take values from bits 3 and up (`(x / 8) % m`, as `Gen.rand` in `twinsmoke`/`lawsmoke`/`mrsmoke` does). Review batch 22, C2 and C3. **Fixed in batch 8.3, track R (section above).**
 - The `twinsmoke` pureUse "wrong function" (a `use` that throws, the CE-0005 input) is an input outside `PureFn` on the unchanged mirror, not a broken `bracketFull`; it shows that the comparison sees a difference (7 of 80).
 - `fatalsmoke` checks codes one at a time; it is not a proof for all codes. The proof needs a lemma that runs do not depend on the error code (registry note).
 - `mrsmoke` variant 150 ("read and write in two steps") breaks `noLostUpdate` only in a few runs: a lost update needs two updates of the same key in a narrow window.
+
+## Batch 8.3, track R: repaired random draws (review batch 22, C2 and C3)
+
+Fixes (decision 76):
+
+- `sched` of the 7 tools: `preempt` when `(x / 65536) % 4 == 0` (bits 16–17), `pick ((x / 262144) % k)` (bits 18 and up). Each tool prints `schedCheck 5000` first and exits 3 if the draw is weak (fewer than 500 patterns, or no seed without preemption). Result: 1278–1382 distinct preemption patterns in the first 12 choices over 5000 seeds (old: 4); 145–184 seeds with no preemption in them (old: 0; about 158 expected for 1/4). A Python replay of the old draw gives 4 and 0.
+- `bracketsmoke` `inp`: all values from `r / 65536`. The tool prints the inputs drawn per acquire and exits 3 if an acquire is never drawn.
+- Same defect class, also fixed: the input draws of `latchsmoke` and `supsmoke` (consecutive low-bit draws were coupled, for example the two list lengths of `latchsmoke`).
+- New modes: `supsmoke n b find` (violating seeds with input and failing part), `hssmoke n b var v…` (named battery variants only).
+
+| Tool | Rerun (new seeds) | Result |
+|---|---|---|
+| `bracketsmoke` | `200000 11000000 nopoll`; wider `1000000 12000000 nopoll` | 847 of 847 inputs; each acquire 121 of 121 inputs, about 16,670 (83,300) runs; 0 violations; wrong functions 3,221 of 20,000 (15,979 of 100,000) |
+| `bracketsmoke` | `100000 11500000 bodypoll` | 924 of 924 inputs (77 of 77 with a body `poll`); 0 violations; 1,552 breaks |
+| `latchsmoke` | `15000 11000000` (wrong functions on); wider `30000 12000000 v0` | 0 violations, 0 hypothesis failures; every wrong function breaks |
+| `memosmoke` | `40000 11000000 150`, `20000 11500000 400` | 0 violations, counter ≤ 1; `get := fa` breaks every run |
+| `supsmoke` | `6000 11000000 v0`; variants `200 11000000` | **statement 2 (`closedNoRun`): 13 violations, a harness defect (below)**; statements 1, 3–7: 0; 755 blocked (old 335); every variant breaks |
+| `hssmoke` | `400 11000000 v0`; variants `20 11000000`, `200 0 var 11 19` | 0 violations of the open entries (CE-0100 in 34 runs); fixed twin 0; variants 11 and 19 (no lock in `get`/`getOpt`) do not break `leaseSafe` in 200 runs (0 and 0; the old schedules: 0 and 1, so the smoke was never sensitive to them); the kernel battery breaks them |
+| `ressmoke` | `20000 11000000 1000 3` | 242 of 242 inputs; 0 violations; wrong functions 1,211 and 1,044 of 2,000; part 3: 163 of 163 hold |
+| `mrsmoke` | `30000 11000000`; wider `60000 12000000` | 0 violations; variant 150 breaks 625 of 30,000 (old 51), 1,352 of 60,000 |
+
+**`std.Supervisor.closedNoRun` (statement defect, no bug).** All 13 violations have `checkRestart = Some(_ => true)`, and the parent of the violating child restarted. A restart runs all of `fa` again (`SV:194-221`). The harness `fa` of a parent contains `supervise(child j)`, so the cells `runs j` and `rejected j` count different calls: the call that raised after the close started nothing; the first call had started child `j`. Cats Effect keeps the promise. The entry stays `open`; restatement with per-call identity is proposed for review. Details: [Supervisor model](../cats-effect/supervisor-model.md). No new bug record (CE-0142..CE-0149 unused).
 
 ## Gotchas
 
@@ -109,6 +131,8 @@ Limits:
 - `match` on many `Nat` literals with a recursive call can hit `maxRecDepth` in a compiled tool; an `if` chain avoids it.
 - `pkill -f <pattern>` can match the calling shell; kill only known PIDs.
 - A recursive `def` in a `TwinChecks` or `HeavyProofs` module fails `tools/ModuleAxioms.lean` (a `partial` `_unsafe_rec`); write it as a `List.foldl` over `List.range fuel` (track G, `runSchedStatePFixed`).
+- Take random values from the high bits of an LCG mod `2^k` (`x / 65536`): bit `i` has period `2^(i+1)`, so `x % 4` repeats every 4 draws and two low-bit draws in a row are coupled. Print a coverage check (patterns, inputs per class) in the tool itself (track R).
+- `hssmoke` is slow: 400 runs `v0` take about 30 min; the variant battery takes about 30 min for 20 runs.
 - An exact-set tool (`twinsmoke`) is slow: about 7 min per 100 law samples at depth 3 (bound 3000).
 
 ## See Also

@@ -1,3 +1,4 @@
+import Std.Data.HashSet
 import CatsEffectInLean.Props.Phase7.Supervisor
 
 /-!
@@ -49,8 +50,22 @@ def sched (seed len : Nat) : List PChoice := Id.run do
   let mut cs : Array PChoice := #[]
   for _ in [0:len] do
     x := next x
-    if x % 4 == 0 then cs := cs.push .preempt else cs := cs.push (.pick ((x / 4) % 4))
+    if (x / 65536) % 4 == 0 then cs := cs.push .preempt else cs := cs.push (.pick ((x / 262144) % 4))
   return cs.toList
+
+/-- Review batch 22, C3: the preemption draw reads bits 16 and 17 of the LCG state, the pick
+reads bits 18 and up. (The old draw `x % 4 == 0` read bits 0 and 1, which have period 4: a
+preemption at exactly every fourth choice, only 4 patterns.) `schedCheck n`: the number of
+distinct preemption patterns of the first 12 choices over the seeds `0 .. n-1` (4096 possible),
+and the number of those seeds with no preemption in the 12 choices. -/
+def schedCheck (n : Nat) : Nat × Nat := Id.run do
+  let mut seen : Std.HashSet Nat := {}
+  let mut noPre := 0
+  for s in [0:n] do
+    let m := (sched s 12).foldl (fun acc c => 2 * acc + (match c with | .preempt => 1 | _ => 0)) 0
+    seen := seen.insert m
+    if m == 0 then noPre := noPre + 1
+  return (seen.size, noPre)
 
 structure Inp where
   aw : Bool
@@ -61,26 +76,29 @@ structure Inp where
   b : IO
   rev : Bool
 
+/-- Review batch 22 (track R): every input value reads bits 16 and up of the LCG state
+(`x / 65536`). The old draw read the low bits (`x % m`), whose period is `2^k`: two draws in a row
+were coupled (for example the two list lengths `x % 4`). -/
 def inp (seed : Nat) (pureOnly flat : Bool) (rOk : Bool) : Inp := Id.run do
   let mut x := next (seed * 7919 + 13)
-  let aw := x % 2 == 0
+  let aw := (x / 65536) % 2 == 0
   x := next x
-  let r := rOk && x % 4 == 0
+  let r := rOk && (x / 65536) % 4 == 0
   x := next x
-  let cv := x % 2
+  let cv := (x / 65536) % 2
   x := next x
-  let k := 1 + x % 3
+  let k := 1 + (x / 65536) % 3
   let mut ws : List IO := []
   let mut ps : List Nat := []
   for j in [0:k] do
     x := next x
-    ws := ws ++ [if pureOnly then .pure .unit else progs.getD (x % progs.size) (.pure .unit)]
+    ws := ws ++ [if pureOnly then .pure .unit else progs.getD ((x / 65536) % progs.size) (.pure .unit)]
     x := next x
-    ps := ps ++ [if flat then 0 else if x % 7 == 0 then late else if j == 0 then 0 else x % (j + 1)]
+    ps := ps ++ [if flat then 0 else if (x / 65536) % 7 == 0 then late else if j == 0 then 0 else (x / 65536) % (j + 1)]
   x := next x
-  let b := if pureOnly then .pure .unit else progs.getD (x % progs.size) (.pure .unit)
+  let b := if pureOnly then .pure .unit else progs.getD ((x / 65536) % progs.size) (.pure .unit)
   x := next x
-  return { aw, r, cv, ws, ps, b, rev := x % 2 == 0 }
+  return { aw, r, cv, ws, ps, b, rev := (x / 65536) % 2 == 0 }
 
 def hoOf (rev : Bool) : List Val → List Val := if rev then List.reverse else id
 
@@ -158,13 +176,38 @@ def stats (n v : Nat) (b : Nat := 0) : Array Nat := Id.run do
     if bad7 x7.ws.length last7 then c := c.modify 9 (· + 1)
   return c
 
+/-- Track R (Phase 8 batch 8.3): the seeds where v3.7.1 violates statement 1 or 2, with the
+input and the failing part (`2a`: a rejected child started its user code, in some state; `2b`: a
+late child not rejected at a `Succeeded(())` end). -/
+def find12 (n b : Nat) : List String := Id.run do
+  let mut out : List String := []
+  for i in [b:b+n] do
+    let x := inp i false false true
+    let ss := runOf x i 0
+    let last := ss.getLastD (Sched.init counterMaskModel (.pure .unit))
+    let k := x.ws.length
+    let a := ss.findIdx? (bad2 k)
+    let p1 := bad1 k last
+    let p2b := bad2b x.ps last
+    if p1 || a.isSome || p2b then
+      out := out ++ [s!"seed {i}: s1 {p1}, 2a at state {a}, 2b {p2b}; halt {repr last.halt}; aw {x.aw} r {x.r} cv {x.cv} rev {x.rev} ps {x.ps} ws {repr x.ws} b {repr x.b}; status/runs/fins/rejected {(List.range k).map fun j => (status last j, runs last j, fins last j, rejected last j)}"]
+  return out
+
 end SupSmoke
 
 open SupSmoke in
 def main (args : List String) : IO UInt32 := do
+  let (pats, noPre) := schedCheck 5000
+  IO.println s!"sched check (review batch 22, C3): {pats} distinct preemption patterns in the first 12 choices over 5000 seeds (old draw: 4); {noPre} seeds with no preemption in them"
+  if pats < 500 || noPre == 0 then
+    IO.println "FOUND: weak schedule draw"
+    return 3
   let n := (args.head?.bind String.toNat?).getD 600
   let b := (args[1]? >>= String.toNat?).getD 0
   let mut fail := false
+  if args[2]? == some "find" then
+    for l in find12 n b do IO.println l
+    return 0
   let s0 := stats n 0 b
   IO.println s!"v3.7.1: violations 1..6 = {s0.extract 0 6}, 7 = {s0[9]!}, hypothesis failures {s0[6]!}, done {s0[7]!}, blocked {s0[8]!} (of {n})"
   if (s0.extract 0 7).any (· != 0) || s0[9]! != 0 then fail := true

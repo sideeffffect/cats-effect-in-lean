@@ -1,3 +1,4 @@
+import Std.Data.HashSet
 import CatsEffectInLean.Props.Phase7.CountDownLatch
 import CatsEffectInLean.Props.Phase7.CyclicBarrier
 
@@ -50,8 +51,22 @@ def sched (seed len : Nat) : List PChoice := Id.run do
   let mut cs : Array PChoice := #[]
   for _ in [0:len] do
     x := next x
-    if x % 4 == 0 then cs := cs.push .preempt else cs := cs.push (.pick ((x / 4) % 4))
+    if (x / 65536) % 4 == 0 then cs := cs.push .preempt else cs := cs.push (.pick ((x / 262144) % 4))
   return cs.toList
+
+/-- Review batch 22, C3: the preemption draw reads bits 16 and 17 of the LCG state, the pick
+reads bits 18 and up. (The old draw `x % 4 == 0` read bits 0 and 1, which have period 4: a
+preemption at exactly every fourth choice, only 4 patterns.) `schedCheck n`: the number of
+distinct preemption patterns of the first 12 choices over the seeds `0 .. n-1` (4096 possible),
+and the number of those seeds with no preemption in the 12 choices. -/
+def schedCheck (n : Nat) : Nat × Nat := Id.run do
+  let mut seen : Std.HashSet Nat := {}
+  let mut noPre := 0
+  for s in [0:n] do
+    let m := (sched s 12).foldl (fun acc c => 2 * acc + (match c with | .preempt => 1 | _ => 0)) 0
+    seen := seen.insert m
+    if m == 0 then noPre := noPre + 1
+  return (seen.size, noPre)
 
 /-- Random inputs: a count in 1..3, two lists of 0..3 programs, a list of cancel indices. -/
 structure Inp where
@@ -60,26 +75,29 @@ structure Inp where
   ys : List IO
   cancels : List Nat
 
+/-- Review batch 22 (track R): every input value reads bits 16 and up of the LCG state
+(`x / 65536`). The old draw read the low bits (`x % m`), whose period is `2^k`: two draws in a row
+were coupled (for example the two list lengths `x % 4`). -/
 def inp (seed : Nat) (withNv : Bool) : Inp := Id.run do
   let mut x := next (seed * 7919 + 13)
   let pool := if withNv then progsNv else progs
-  let k := 1 + x % 3
+  let k := 1 + (x / 65536) % 3
   x := next x
-  let lx := x % 4
+  let lx := (x / 65536) % 4
   x := next x
-  let ly := x % 4
+  let ly := (x / 65536) % 4
   let mut xs : List IO := []
   for _ in [0:lx] do
     x := next x
-    xs := xs ++ [pool.getD (x % pool.size) (.pure .unit)]
+    xs := xs ++ [pool.getD ((x / 65536) % pool.size) (.pure .unit)]
   let mut ys : List IO := []
   for _ in [0:ly] do
     x := next x
-    ys := ys ++ [pool.getD (x % pool.size) (.pure .unit)]
+    ys := ys ++ [pool.getD ((x / 65536) % pool.size) (.pure .unit)]
   let mut cs : List Nat := []
   for i in [0:lx] do
     x := next x
-    if x % 3 == 0 then cs := cs ++ [i]
+    if (x / 65536) % 3 == 0 then cs := cs ++ [i]
   return { k, xs, ys, cancels := cs }
 
 def fuel : Nat := 2500
@@ -281,6 +299,11 @@ end LatchSmoke
 
 open LatchSmoke in
 def main (args : List String) : IO UInt32 := do
+  let (pats, noPre) := schedCheck 5000
+  IO.println s!"sched check (review batch 22, C3): {pats} distinct preemption patterns in the first 12 choices over 5000 seeds (old draw: 4); {noPre} seeds with no preemption in them"
+  if pats < 500 || noPre == 0 then
+    IO.println "FOUND: weak schedule draw"
+    return 3
   let nR := (args.getD 0 "100").toNat!
   let b := (args.getD 1 "0").toNat!
   let only0 := args.contains "v0"

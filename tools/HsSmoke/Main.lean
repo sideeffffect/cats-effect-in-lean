@@ -1,3 +1,4 @@
+import Std.Data.HashSet
 import CatsEffectInLean.Props.Phase7.Hotswap
 
 /-!
@@ -39,8 +40,22 @@ def sched (seed len : Nat) : List PChoice := Id.run do
   let mut cs : Array PChoice := #[]
   for _ in [0:len] do
     x := next x
-    if x % 4 == 0 then cs := cs.push .preempt else cs := cs.push (.pick ((x / 4) % 4))
+    if (x / 65536) % 4 == 0 then cs := cs.push .preempt else cs := cs.push (.pick ((x / 262144) % 4))
   return cs.toList
+
+/-- Review batch 22, C3: the preemption draw reads bits 16 and 17 of the LCG state, the pick
+reads bits 18 and up. (The old draw `x % 4 == 0` read bits 0 and 1, which have period 4: a
+preemption at exactly every fourth choice, only 4 patterns.) `schedCheck n`: the number of
+distinct preemption patterns of the first 12 choices over the seeds `0 .. n-1` (4096 possible),
+and the number of those seeds with no preemption in the 12 choices. -/
+def schedCheck (n : Nat) : Nat × Nat := Id.run do
+  let mut seen : Std.HashSet Nat := {}
+  let mut noPre := 0
+  for s in [0:n] do
+    let m := (sched s 12).foldl (fun acc c => 2 * acc + (match c with | .preempt => 1 | _ => 0)) 0
+    seen := seen.insert m
+    if m == 0 then noPre := noPre + 1
+  return (seen.size, noPre)
 
 structure Inp where
   kind : Nat
@@ -134,9 +149,21 @@ end HsSmoke
 
 open HsSmoke in
 def main (args : List String) : IO UInt32 := do
+  let (pats, noPre) := schedCheck 5000
+  IO.println s!"sched check (review batch 22, C3): {pats} distinct preemption patterns in the first 12 choices over 5000 seeds (old draw: 4); {noPre} seeds with no preemption in them"
+  if pats < 500 || noPre == 0 then
+    IO.println "FOUND: weak schedule draw"
+    return 3
   let n := (args.head?.bind String.toNat?).getD 200
   let b := (args[1]? >>= String.toNat?).getD 0
   let mut fail := false
+  -- track R (batch 8.3): `hssmoke n b var v1 v2 ...`: only the named battery variants, seeds b..
+  if args[2]? == some "var" then
+    for v in (args.drop 3).filterMap String.toNat? do
+      let s := stats n v b
+      IO.println s!"variant {v} (runs {n}, base {b}): violations 1..6 = {s.extract 0 6}"
+      (← IO.getStdout).flush
+    return 0
   let s0 := stats n 0 b
   IO.println s!"v3.7.1: violations 1..6 = {s0.extract 0 6} (statement 4 = CE-0100), hypothesis failures {s0[6]!} (of {n} per family)"
   (← IO.getStdout).flush

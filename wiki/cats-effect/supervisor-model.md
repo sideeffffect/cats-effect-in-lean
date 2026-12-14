@@ -1,7 +1,7 @@
 # Supervisor model
 
 > Sources: Cats Effect v3.7.1 (`std/.../Supervisor.scala`, `kernel/.../Resource.scala:156-208`, `:849-920`, `kernel/.../Sync.scala:38-39`, `std/.../Dispatcher.scala:254`); cats-core 2.13.0 (`list.scala`, `Chain.scala:1190-1234`, `Parallel.scala:296-299`, `Foldable.scala:603-604`, `Traverse.scala:299-309`); own Lean, difftest and smoke runs, 2026-11-25
-> Raw: [Track V notes](../../raw/cats-effect/2026-11-25-track-v-supervisor-notes.md)
+> Raw: [Track V notes](../../raw/cats-effect/2026-11-25-track-v-supervisor-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md)
 
 ## Overview
 
@@ -73,6 +73,16 @@ v3.7.1: 0 violations of all 7 statements, 0 hypothesis failures (100 runs per st
 
 The fibers that `supervise` returns are `IOFiber`s (public path); the restart wrapper is private (`Dispatcher` only).
 
+## Statement 2 under restart: a harness defect (Phase 8 batch 8.3, track R)
+
+With the repaired schedules (review batch 22, C3), `supsmoke 6000 11000000 v0` gives 13 violations of `std.Supervisor.closedNoRun` (part 1). All 13 have `checkRestart = Some(_ => true)`, and the violating child `j` is supervised by a child that restarted (`runs ≥ 2`).
+
+- A restart runs all of `fa` again (`SV:194-221`). In the harness, the `fa` of a parent child contains `supervise(child j)`. So under restart, child `j` is supervised once per run of its parent.
+- Trace (seed 11000055): child 2 starts from the first call (before the close is complete); the parent restarts; its second call `supervise(child 2)` raises after the close. `rejected 2 = 1` and `runs 2 = 1` count different calls. The call that raised started nothing.
+- Result: the statement is false in the model for a reason in the harness (a child is identified by its index, not by the call). Cats Effect keeps the promise. No bug record. The entry stays `open`; a restatement with per-call identity needs review. Statement 3 (`runsOnce`) already excludes restart for the same reason.
+- The restart path is private (`Dispatcher` only), so a defect there would also need a public path through `Dispatcher`.
+- Lesson: in a harness with restart, a cell per child index counts several calls. Give each call its own cell, or exclude restart.
+
 ## See Also
 
 - [CountDownLatch and CyclicBarrier model](latch-barrier-model.md)
@@ -81,4 +91,5 @@ The fibers that `supervise` returns are `IOFiber`s (public path); the restart wr
 - [race, both and fiber leaks](race-both-model.md)
 - [Differential testing](../methodology/differential-testing.md)
 - [Agent workflow and review protocol](../methodology/agent-workflow.md)
+- [Phase 8 search](../methodology/phase8-search.md) (track R reruns with the repaired schedules)
 - [Phase 7 batch 7.2 gate report](../methodology/phase7-batch2-gate-report.md) (review batch 16: gate FAIL, B1)

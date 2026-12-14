@@ -1,3 +1,4 @@
+import Std.Data.HashSet
 import CatsEffectInLean.Proofs.Phase7.MapRefDefs
 
 /-!
@@ -43,8 +44,22 @@ def sched (seed len : Nat) : List PChoice := Id.run do
   let mut cs : Array PChoice := #[]
   for _ in [0:len] do
     x := next x
-    if x % 4 == 0 then cs := cs.push .preempt else cs := cs.push (.pick ((x / 4) % 3))
+    if (x / 65536) % 4 == 0 then cs := cs.push .preempt else cs := cs.push (.pick ((x / 262144) % 3))
   return cs.toList
+
+/-- Review batch 22, C3: the preemption draw reads bits 16 and 17 of the LCG state, the pick
+reads bits 18 and up. (The old draw `x % 4 == 0` read bits 0 and 1, which have period 4: a
+preemption at exactly every fourth choice, only 4 patterns.) `schedCheck n`: the number of
+distinct preemption patterns of the first 12 choices over the seeds `0 .. n-1` (4096 possible),
+and the number of those seeds with no preemption in the 12 choices. -/
+def schedCheck (n : Nat) : Nat × Nat := Id.run do
+  let mut seen : Std.HashSet Nat := {}
+  let mut noPre := 0
+  for s in [0:n] do
+    let m := (sched s 12).foldl (fun acc c => 2 * acc + (match c with | .preempt => 1 | _ => 0)) 0
+    seen := seen.insert m
+    if m == 0 then noPre := noPre + 1
+  return (seen.size, noPre)
 
 /-- A value as the `Ref` sees it: `Option[V]` (`d = unit`) or `V` (`d = some dv`). -/
 def rval (g : R) (d : Val) : Val × R :=
@@ -173,6 +188,11 @@ end MrSmoke
 
 open MrSmoke in
 def main (args : List String) : IO UInt32 := do
+  let (pats, noPre) := schedCheck 5000
+  IO.println s!"sched check (review batch 22, C3): {pats} distinct preemption patterns in the first 12 choices over 5000 seeds (old draw: 4); {noPre} seeds with no preemption in them"
+  if pats < 500 || noPre == 0 then
+    IO.println "FOUND: weak schedule draw"
+    return 3
   let n := (args.getD 0 "100").toNat!
   let b := (args.getD 1 "0").toNat!
   let fuel := (args.getD 2 "3000").toNat!
