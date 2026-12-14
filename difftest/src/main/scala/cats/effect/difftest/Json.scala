@@ -55,7 +55,7 @@ object Json:
       case "succeeded" => only("v"); Val.VSucceeded(decodeVal(field(o, "v", t)))
       case "errored" => only("code"); Val.VErrored(Err.User(nat(field(o, "code", t), "errored.code")))
       case "canceled" => only(); Val.VCanceled
-      case "fiber" | "ref" | "deferred" | "queue" | "memo" | "sem" | "mutex" | "latch" | "barrier" | "sup" | "disp" | "fut" | "hs" | "cell" => fail(s"value '$t': handles cannot be literals")
+      case "fiber" | "ref" | "deferred" | "queue" | "memo" | "sem" | "mutex" | "latch" | "barrier" | "sup" | "disp" | "fut" | "hs" | "cell" | "dq" | "pq" => fail(s"value '$t': handles cannot be literals")
       case _ => fail(s"unknown value tag '$t'")
 
   def encodeErr(e: Err): ujson.Obj = e match
@@ -86,6 +86,8 @@ object Json:
     case Val.VFut(i) => ujson.Obj("t" -> "fut", "id" -> i)
     case Val.VCell(i) => ujson.Obj("t" -> "cell", "id" -> i)
     case Val.VHs(i) => ujson.Obj("t" -> "hs", "id" -> i)
+    case Val.VDq(i) => ujson.Obj("t" -> "dq", "id" -> i)
+    case Val.VPq(i) => ujson.Obj("t" -> "pq", "id" -> i)
 
   // --------------------------------------------------------------- programs
 
@@ -127,7 +129,18 @@ object Json:
     "acOf", "acEmpty", "acGet", "acSet", "acGetAndSet", "acModify", "acUpdate", "acGetAndUpdate",
     "acUpdateAndGet", "acEvalModify", "acEvalUpdate", "acEvalGetAndUpdate", "acEvalUpdateAndGet",
     // Phase 7, track H
-    "hsUse", "hsSwap", "hsGet", "hsClear")
+    "hsUse", "hsSwap", "hsGet", "hsClear",
+    // Phase 7, track D
+    "dqNew", "pqNew") ++ DqOps ++ PqOps
+
+  /** The `Dequeue` operations (format v2, track D), by index (`DOp.idx` of `Std/Dequeue.lean`);
+    * `tools/Difftest/Prog.lean` `dqOpNames`. */
+  lazy val DqOps: List[String] = List("dqOfferBack", "dqOfferFront", "dqTryOfferBack", "dqTryOfferFront",
+    "dqTakeBack", "dqTakeFront", "dqTryTakeBack", "dqTryTakeFront", "dqReverse", "dqSize",
+    "dqTryOfferBackN", "dqTryOfferFrontN", "dqTryTakeBackN", "dqTryTakeFrontN")
+
+  /** The `PQueue` operations (format v2, track D), by index (`POp.idx` of `Std/PQueue.lean`). */
+  lazy val PqOps: List[String] = List("pqOffer", "pqTryOffer", "pqTake", "pqTryTake", "pqSize", "pqTryOfferN", "pqTryTakeN")
 
   /** The queue kinds of `qNew` (format v2, track Q); `Prog.qKinds` in `tools/Difftest/Prog.lean`. */
   val QKinds: List[String] = List("bounded", "dropping", "circularBuffer", "synchronous", "unbounded",
@@ -373,6 +386,27 @@ object Json:
       case "hsSwap" => only("h", "res"); Prog.HsSwap(a("h"), res(field(o, "res", ctx), scope, v1))
       case "hsGet" => only("h", "y", "e"); val y = s("y"); Prog.HsGet(a("h"), y, p("e", scope + (y -> Kind.V)))
       case "hsClear" => only("h"); Prog.HsClear(a("h"))
+      // ---- format v2 (Phase 7, track D): the argument key is `v` (an element or a list) or `n`
+      // (`tryTake*N`: a natural number, `0` = `None`)
+      case "dqNew" | "pqNew" =>
+        only("cap", "unb")
+        val cap = nat(field(o, "cap", ctx), s"$ctx.cap")
+        if cap > Int.MaxValue then fail(s"$ctx.cap: too large")
+        val unb = nat(field(o, "unb", ctx), s"$ctx.unb")
+        if unb > 1 then fail(s"$ctx.unb: expected 0 or 1")
+        if op == "dqNew" then Prog.DqNew(cap.toInt, unb == 1) else Prog.PqNew(cap.toInt, unb == 1)
+      case d if DqOps.contains(d) || PqOps.contains(d) =>
+        val unit = Atom.Lit(Val.VUnit)
+        val v =
+          if Set("dqReverse", "dqSize", "dqTakeBack", "dqTakeFront", "dqTryTakeBack", "dqTryTakeFront",
+              "pqTake", "pqTryTake", "pqSize").contains(d) then { only("q"); unit }
+          else if d.endsWith("TakeBackN") || d.endsWith("TakeFrontN") || d == "pqTryTakeN" then
+            only("q", "n")
+            val n = nat(field(o, "n", ctx), s"$ctx.n")
+            if n > Int.MaxValue then fail(s"$ctx.n: too large")
+            Atom.Lit(Val.VNat(n))
+          else { only("q", "v"); a("v") }
+        if DqOps.contains(d) then Prog.DqOp(DqOps.indexOf(d), a("q"), v) else Prog.PqOp(PqOps.indexOf(d), a("q"), v)
       case "syncStep" => fail(s"$ctx: only at the root of a program")
       case r if ResOps.contains(r) => fail(s"$ctx: a resource op outside a resource position")
       case _ => fail(s"unknown op '$op'")

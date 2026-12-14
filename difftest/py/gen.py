@@ -131,6 +131,9 @@ WEIGHTS = {
     # format v2 (Phase 7, track H): a `NonEmptyHotswap`/`Hotswap` scenario, appended by `gen_case`
     # with its own RNG (`p_hs`), like `parTraverseN`. The weight scales the probability (`--boost`).
     'tpl_hs': 1.0,
+    # format v2 (Phase 7, track D): a `Dequeue` / `PQueue` scenario, appended by `gen_case` with its
+    # own RNG (`p_dq`, `p_pq`), like `parTraverseN`. The weight scales the probability (`--boost`).
+    'tpl_dq': 1.0, 'tpl_pq': 1.0,
 }
 
 # Other knobs (probabilities and ranges).
@@ -161,6 +164,8 @@ CONFIG = {
     'p_disp': 0.08,            # Phase 7, track P7D: append a Dispatcher part (own RNG, see gen_case)
     'p_ac': 0.02,              # Phase 7, track A: append an AtomicCell part (own RNG, see gen_case; small: selftest.py shrinks the largest case, 60 s bound)
     'p_hs': 0.08,              # Phase 7, track H: append a Hotswap part (own RNG, see gen_case)
+    'p_dq': 0.03,              # Phase 7, track D: append a Dequeue part (own RNG, see gen_case)
+    'p_pq': 0.03,              # Phase 7, track D: append a PQueue part (own RNG, see gen_case)
     'p_par_traverse': 0.08,    # batch 6.3: append a `parTraverseN` part (own RNG, see gen_case)         # replay case gets a `runtime` field (auto-yield every few iterations)
 }
 
@@ -1198,6 +1203,76 @@ class Gen:
             child = {'op': 'seq', 'ps': self.ac_ops(cv, self.pick([(1, 2), (2, 3), (2, 4), (1, 5)])) + [{'op': 'pure', 'v': {'t': 'unit'}}]}
             body = {'op': 'bind', 'x': f, 'e': {'op': 'start', 'e': child}, 'k': body}
         return {'op': 'bind', 'x': c, 'e': make, 'k': body}
+
+    # ---- Phase 7, track D: `Dequeue`, `PQueue`
+    DQ_BLOCK = [(2.5, 'dqOfferBack'), (2.5, 'dqOfferFront'), (2.5, 'dqTakeFront'), (2.5, 'dqTakeBack')]
+    DQ_TRY = [(1.5, 'dqTryOfferBack'), (1.5, 'dqTryOfferFront'), (1.5, 'dqTryTakeFront'), (1.5, 'dqTryTakeBack'),
+              (1, 'dqReverse'), (1, 'dqSize'), (1.3, 'dqTryOfferBackN'), (1.5, 'dqTryOfferFrontN'),
+              (1.2, 'dqTryTakeBackN'), (1.2, 'dqTryTakeFrontN')]
+    PQ_BLOCK = [(3, 'pqOffer'), (3, 'pqTake')]
+    PQ_TRY = [(2, 'pqTryOffer'), (2, 'pqTryTake'), (1, 'pqSize'), (1.5, 'pqTryOfferN'), (1.5, 'pqTryTakeN')]
+
+    def dp_list(self):
+        v = {'t': 'unit'}
+        for _ in range(self.pick([(1, 0), (2, 1), (3, 2), (2, 3), (1, 4)])):
+            v = {'t': 'pair', 'a': {'t': 'nat', 'v': self.r.randint(0, 9)}, 'b': v}
+        return v
+
+    def dp_op(self, qv, pq, block):
+        """One random dequeue (`pq`: priority queue) op; its result goes to the trace (`map fn1`).
+        `block`: blocking ops (`offer`, `take`) allowed."""
+        table = (self.PQ_TRY + (self.PQ_BLOCK if block else [])) if pq else \
+            (self.DQ_TRY + (self.DQ_BLOCK if block else []))
+        op = self.pick(table)
+        p = {'op': op, 'q': qv}
+        if op.endswith('TakeBackN') or op.endswith('TakeFrontN') or op == 'pqTryTakeN':
+            p['n'] = self.pick([(2, 0), (2, 1), (2, 2), (1, 3)])
+        elif op.endswith('N'):
+            p['v'] = self.dp_list()
+        elif 'Offer' in op:
+            p['v'] = {'t': 'nat', 'v': self.r.randint(0, 9)}
+        return {'op': 'map', 'e': p, 'fn': 1}
+
+    def dp_ops(self, qv, pq, n, block):
+        ps = []
+        for _ in range(n):
+            o = self.dp_op(qv, pq, block)
+            ps.append({'op': 'attempt', 'e': o} if self.r.random() < 0.15 else o)
+            if self.r.random() < 0.3:
+                ps.append({'op': 'cede'})
+        return ps
+
+    def tpl_dp(self, pq):
+        """A `Dequeue` (`pq`: `PQueue`) scenario of type unit: a queue (`bounded(0..3)` or
+        `unbounded`), 1-3 started fibers with 1-5 ops each (blocking ops too), the parent runs
+        non-blocking ops and cedes, then joins each fiber without blocking ops and cancels the
+        others (after 0-3 cedes), then drains the queue into the trace (`tryTake*N(None)`). The
+        parent never blocks, so the scenario adds no `blocked` outcome (self-test bound)."""
+        q = self.fresh('q')
+        qv = {'t': 'var', 'x': q}
+        unb = 1 if self.r.random() < 0.25 else 0
+        make = {'op': 'pqNew' if pq else 'dqNew', 'cap': 0 if unb else self.pick([(1, 0), (3, 1), (3, 2), (3, 3)]), 'unb': unb}
+        k = self.pick([(1, 1), (3, 2), (2, 3)])
+        fs = [self.fresh('f') for _ in range(k)]
+        blocks = [self.r.random() < 0.75 for _ in fs]
+        tail = self.dp_ops(qv, pq, self.pick([(2, 0), (2, 1), (1, 2)]), False)
+        for f, b in zip(fs, blocks):
+            fv = {'t': 'var', 'x': f}
+            tail += self.dp_ops(qv, pq, self.pick([(2, 0), (2, 1), (1, 2)]), False)
+            tail += [{'op': 'cede'} for _ in range(self.pick([(2, 0), (2, 1), (1, 3)]))]
+            if b:
+                tail.append({'op': 'cancel', 'f': fv})
+            else:
+                tail.append({'op': 'attempt', 'e': {'op': 'join', 'f': fv}})
+        drain = {'op': 'pqTryTakeN', 'q': qv, 'n': 0} if pq else \
+            {'op': self.pick([(3, 'dqTryTakeFrontN'), (1, 'dqTryTakeBackN')]), 'q': qv, 'n': 0}
+        tail.append({'op': 'map', 'e': drain, 'fn': 1})
+        body = {'op': 'seq', 'ps': tail}
+        for f, b in reversed(list(zip(fs, blocks))):
+            child = {'op': 'seq', 'ps': self.dp_ops(qv, pq, self.pick([(1, 1), (2, 2), (2, 3), (2, 4), (1, 5)]), b) +
+                     [{'op': 'pure', 'v': {'t': 'unit'}}]}
+            body = {'op': 'bind', 'x': f, 'e': {'op': 'start', 'e': child}, 'k': body}
+        return {'op': 'bind', 'x': q, 'e': make, 'k': body}
 
     def tpl_disp(self, env, size, ctx):
         """A `Dispatcher` scenario of type unit: `dUse` (parallel or sequential, await random), a
@@ -2272,6 +2347,17 @@ def gen_case(seed, i, max_size=40, weights=None, config=None):
         extra = g3.tpl_hs({}, hr.randint(3, 12), {})
         prog = {'op': 'seq', 'ps': [prog, extra]}
         check_prog(prog)
+    # Phase 7, track D: append a `Dequeue` and/or a `PQueue` scenario. Own RNG, so the rest of the
+    # case does not change; the probability scales with the template weight.
+    for key, pq, salt, base in (('dq', False, 'dequeue', 120000), ('pq', True, 'pqueue', 130000)):
+        dr = random.Random(f"difftest-{salt}:{seed}:{i}")
+        if prog.get('op') != 'syncStep' and dr.random() < g.c['p_' + key] * w['tpl_' + key] and \
+                case.get('maxSteps', 10000) > 5:
+            g3 = Gen(dr, weights, config)
+            g3.names = base
+            extra = g3.tpl_dp(pq)
+            prog = {'op': 'seq', 'ps': [prog, extra]}
+            check_prog(prog)
     case['prog'] = prog
     return case
 

@@ -288,7 +288,33 @@ inductive Prog where
   | hsGet (h : Atom) (e : Prog)
   /-- `hsOf(⟦h⟧).clear.as(VUnit)`. -/
   | hsClear (h : Atom)
+  -- format v2 (Phase 7, track D): `std.Dequeue`, `std.PQueue` (mirrors `Std/Dequeue.lean`,
+  -- `Std/PQueue.lean`)
+  /-- `unb`: `Dequeue.unbounded[IO, Val]`, else `Dequeue.bounded[IO, Val](cap)`; then `VDq`. -/
+  | dqNew (cap : Nat) (unb : Bool)
+  /-- Dequeue operation `i` (`dqOpNames`, `DOp.idx`) on `dqOf(⟦q⟧)` with argument `⟦v⟧` (an element,
+  a list, or the `n` of `tryTake*N`, `0` = `None`; `unit` if none). -/
+  | dqOp (i : Nat) (q v : Atom)
+  /-- `unb`: `PQueue.unbounded[IO, Val]`, else `PQueue.bounded[IO, Val](cap)`; then `VPq`. -/
+  | pqNew (cap : Nat) (unb : Bool)
+  /-- Priority queue operation `i` (`pqOpNames`, `POp.idx`) on `pqOf(⟦q⟧)` with argument `⟦v⟧`. -/
+  | pqOp (i : Nat) (q v : Atom)
   deriving DecidableEq, Repr
+
+/-- The JSON op names of the `Dequeue` operations (track D), by `DOp.idx`. -/
+def dqOpNames : List String := ["dqOfferBack", "dqOfferFront", "dqTryOfferBack", "dqTryOfferFront",
+  "dqTakeBack", "dqTakeFront", "dqTryTakeBack", "dqTryTakeFront", "dqReverse", "dqSize",
+  "dqTryOfferBackN", "dqTryOfferFrontN", "dqTryTakeBackN", "dqTryTakeFrontN"]
+
+/-- The JSON op names of the `PQueue` operations (track D), by `POp.idx`. -/
+def pqOpNames : List String := ["pqOffer", "pqTryOffer", "pqTake", "pqTryTake", "pqSize", "pqTryOfferN", "pqTryTakeN"]
+
+/-- The track D operations without an argument. -/
+def dpNoArg : List String := ["dqReverse", "dqSize", "dqTakeBack", "dqTakeFront", "dqTryTakeBack", "dqTryTakeFront",
+  "pqTake", "pqTryTake", "pqSize"]
+
+/-- The track D operations with a count `n` (`0` = `None`). -/
+def dpCount : List String := ["dqTryTakeBackN", "dqTryTakeFrontN", "pqTryTakeN"]
 
 /-- The JSON op names of the `AtomicCell` operations (track A), by operation index. -/
 def acOpNames : List String := ["acGet", "acSet", "acModify", "acEvalModify", "acUpdate", "acEvalUpdate",
@@ -377,6 +403,9 @@ def Prog.opName : Prog → String
   | .acOf .. => "acOf" | .acEmpty => "acEmpty" | .acGet .. => "acGet"
   | .acVal i .. | .acFn i .. | .acEval i .. => acOpName i
   | .hsUse .. => "hsUse" | .hsSwap .. => "hsSwap" | .hsGet .. => "hsGet" | .hsClear .. => "hsClear"
+  -- Phase 7, track D
+  | .dqNew .. => "dqNew" | .pqNew .. => "pqNew"
+  | .dqOp i .. => dqOpNames.getD i "dqUnknown" | .pqOp i .. => pqOpNames.getD i "pqUnknown"
 
 /-- The two sub-programs of a v2 combinator (`race`, `raceOutcome`, `both`, `bothOutcome`). -/
 def Prog.combArgs? : Prog → Option (Prog × Prog)
@@ -504,7 +533,9 @@ def v2Ops : List String := ["race", "raceOutcome", "both", "bothOutcome", "guara
   "acOf", "acEmpty", "acGet", "acSet", "acGetAndSet", "acModify", "acUpdate", "acGetAndUpdate",
   "acUpdateAndGet", "acEvalModify", "acEvalUpdate", "acEvalGetAndUpdate", "acEvalUpdateAndGet",
   -- Phase 7, track H
-  "hsUse", "hsSwap", "hsGet", "hsClear"]
+  "hsUse", "hsSwap", "hsGet", "hsClear",
+  -- Phase 7, track D
+  "dqNew", "pqNew"] ++ dqOpNames ++ pqOpNames
 /-- The queue kinds of `qNew` (format v2, track Q), by index: the public factories, then the
 `Concurrent` factories that `IO` reaches only through `bounded(1)`, `bounded(n >= 65534)`,
 `dropping(1)` (`Queue.scala:93-110`). -/
@@ -576,7 +607,7 @@ partial def decodeVal (j : Json) : D Val := do
   | "succeeded" => only ["v"]; pure (.ocSucceeded (← decodeVal (← field o "v" t)))
   | "errored" => only ["code"]; pure (.ocErrored (userErr (← nat (← field o "code" t) "errored.code")))
   | "canceled" => only []; pure .ocCanceled
-  | "fiber" | "ref" | "deferred" | "queue" | "memo" | "sem" | "mutex" | "latch" | "barrier" | "sup" | "disp" | "fut" | "hs" | "cell" => fail s!"value '{t}': handles cannot be literals"
+  | "fiber" | "ref" | "deferred" | "queue" | "memo" | "sem" | "mutex" | "latch" | "barrier" | "sup" | "disp" | "fut" | "hs" | "cell" | "dq" | "pq" => fail s!"value '{t}': handles cannot be literals"
   | _ => fail s!"unknown value tag '{t}'"
 
 /-- The kind of a bound name. -/
@@ -670,6 +701,24 @@ partial def decodeProgIn (j : Json) (scope : Scope) (ver : Nat) (pos : Pos := .i
   else if op == "qTake" then do only ["q"]; .qTake <$> a "q"
   else if op == "qTryTake" then do only ["q"]; .qTryTake <$> a "q"
   else if op == "qSize" then do only ["q"]; .qSize <$> a "q"
+  -- format v2 (Phase 7, track D)
+  else if op == "dqNew" || op == "pqNew" then do
+    only ["cap", "unb"]
+    let cap ← n "cap"
+    let unb ← n "unb"
+    if cap > maxLimit then fail s!"{ctx}.cap: too large"
+    else if unb > 1 then fail s!"{ctx}.unb: expected 0 or 1"
+    else pure (if op == "dqNew" then .dqNew cap (unb == 1) else .pqNew cap (unb == 1))
+  else if dqOpNames.contains op || pqOpNames.contains op then do
+    let v ← if dpNoArg.contains op then do only ["q"]; pure (Atom.lit .unit)
+      else if dpCount.contains op then do
+        only ["q", "n"]
+        let k ← n "n"
+        if k > maxLimit then fail s!"{ctx}.n: too large" else pure (Atom.lit (.nat k))
+      else do only ["q", "v"]; a "v"
+    match dqOpNames.idxOf? op with
+    | some i => pure (.dqOp i (← a "q") v)
+    | none => pure (.pqOp (pqOpNames.idxOf op) (← a "q") v)
   else if op == "parTraverseN" then do
     only ["n", "xs", "x", "f"]; let x ← s "x"
     let k ← n "n"

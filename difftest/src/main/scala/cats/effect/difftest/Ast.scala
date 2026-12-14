@@ -34,6 +34,8 @@ enum Val:
   case VFut(id: Int) // v2 (Phase 7, track P7D): a `Future` (and the cancel action, if any) of a submission
   case VCell(id: Int) // v2 (Phase 7, track A): an `AtomicCell[IO, Val]`
   case VHs(id: Int) // v2 (Phase 7, track H): a `NonEmptyHotswap` or `Hotswap`
+  case VDq(id: Int) // v2 (Phase 7, track D): a `Dequeue[IO, Val]`
+  case VPq(id: Int) // v2 (Phase 7, track D): a `PQueue[IO, Val]`
 
 /** An argument position: a literal value or a bound variable. */
 enum Atom:
@@ -196,6 +198,16 @@ enum Prog:
   case HsGet(h: Atom, y: String, e: Prog)
   /** `hsOf(h).clear.as(VUnit)` (kinds 1, 2). */
   case HsClear(h: Atom)
+  // ---- format v2 (Phase 7, track D): `std.Dequeue`, `std.PQueue`
+  /** `unb`: `Dequeue.unbounded[IO, Val]`, else `Dequeue.bounded[IO, Val](cap)`; then `VDq`. */
+  case DqNew(cap: Int, unb: Boolean)
+  /** Dequeue operation `i` (`Json.DqOps(i)`) on `dqOf(q)` with argument `v` (an element, a list, or
+    * the `n` of `tryTake*N` (`0` = `None`); `VUnit` if none). See `Interp.dqOp`. */
+  case DqOp(i: Int, q: Atom, v: Atom)
+  /** `unb`: `PQueue.unbounded[IO, Val]`, else `PQueue.bounded[IO, Val](cap)` (`Order` of `VNat`); then `VPq`. */
+  case PqNew(cap: Int, unb: Boolean)
+  /** Priority queue operation `i` (`Json.PqOps(i)`) on `pqOf(q)` with argument `v`. See `Interp.pqOp`. */
+  case PqOp(i: Int, q: Atom, v: Atom)
 
 /** A `Resource[IO, Val]` (format v1). It occurs only under `AllocatedCase`. */
 enum Res:

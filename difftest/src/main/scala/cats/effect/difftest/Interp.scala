@@ -4,6 +4,7 @@ import cats.effect.{Deferred, Fiber, IO, Outcome, Poll, Ref, Resource}
 import cats.effect.std.{AtomicCell, CountDownLatch, CyclicBarrier, Dispatcher, DispatcherShim, Mutex, Queue, Semaphore, Supervisor, SupervisorShim}
 import cats.effect.std.{CountDownLatch, CyclicBarrier, Dispatcher, DispatcherShim, Mutex, NonEmptyHotswap, Queue, Semaphore, Supervisor, SupervisorShim}
 import cats.effect.std.HotswapShim
+import cats.effect.std.{Dequeue, PQueue}
 
 import scala.concurrent.Future
 import scala.util.{Failure, Success}
@@ -83,6 +84,11 @@ final class Harness:
   /** Phase 7, track H: the hotswaps, with their kind (`0` `NonEmptyHotswap[Val]`, `1` `NonEmptyHotswap[Option[Val]]`, `2` `Hotswap[Val]`). */
   val hss = ArrayBuffer.empty[(Int, AnyRef)]
   def newHs(kind: Int, hs: AnyRef): Int = synchronized { hss += ((kind, hs)); hss.size - 1 }
+  /** Phase 7, track D: the dequeues and priority queues. */
+  val dqs = ArrayBuffer.empty[Dequeue[IO, Val]]
+  def newDq(q: Dequeue[IO, Val]): Int = synchronized { dqs += q; dqs.size - 1 }
+  val pqs = ArrayBuffer.empty[PQueue[IO, Val]]
+  def newPq(q: PQueue[IO, Val]): Int = synchronized { pqs += q; pqs.size - 1 }
   def newAsync(): Int = synchronized { asyncs += 1; asyncs - 1 }
 
 /** The error code of `java.util.concurrent.TimeoutException` (format v1). The value language has
@@ -198,6 +204,62 @@ final class Interp(h: Harness):
   private def asPair(op: String, v: Val): (Val, Val) = v match
     case VPair(a, b) => (a, b)
     case other => throw TypeError(s"$op: the function must return a pair, got $other")
+
+  private def dqOf(v: Val): Dequeue[IO, Val] = v match
+    case VDq(i) => h.dqs(i)
+    case _ => throw TypeError(s"not a dequeue handle: $v")
+
+  private def pqOf(v: Val): PQueue[IO, Val] = v match
+    case VPq(i) => h.pqs(i)
+    case _ => throw TypeError(s"not a priority queue handle: $v")
+
+  /** Track D: `Order[Val]` of the priority queues: numbers by value; other values are a `TypeError`
+    * (the Lean side: `PQueue.natLe` is `false`; generated programs offer numbers only). */
+  private val valOrder: cats.Order[Val] = cats.Order.from {
+    case (VNat(a), VNat(b)) => java.lang.Long.compare(a, b)
+    case (a, b) => throw TypeError(s"pq order: not numbers: $a, $b")
+  }
+
+  /** Track D: a Scala list of a list value (right-nested pairs that end in `VUnit`). */
+  private def listOf(v: Val): List[Val] = v match
+    case VUnit => Nil
+    case VPair(a, b) => a :: listOf(b)
+    case _ => throw TypeError(s"not a list: $v")
+
+  /** Track D: the list value of a Scala list. */
+  private def listVal(l: List[Val]): Val = l.foldRight(VUnit: Val)((a, b) => VPair(a, b))
+
+  private def maxN(v: Val): Option[Int] = v match
+    case VNat(0) => None
+    case VNat(n) => Some(n.toInt)
+    case _ => throw TypeError(s"not a number: $v")
+
+  /** Track D: `Dequeue` operation `i` (`Json.DqOps`, `DOp.idx` of `Std/Dequeue.lean`). */
+  private def dqOp(i: Int, q: Dequeue[IO, Val], v: Val): IO[Val] = i match
+    case 0 => q.offerBack(v).as(VUnit)
+    case 1 => q.offerFront(v).as(VUnit)
+    case 2 => q.tryOfferBack(v).map(b => VBool(b))
+    case 3 => q.tryOfferFront(v).map(b => VBool(b))
+    case 4 => q.takeBack
+    case 5 => q.takeFront
+    case 6 => q.tryTakeBack.map(optVal)
+    case 7 => q.tryTakeFront.map(optVal)
+    case 8 => q.reverse.as(VUnit)
+    case 9 => q.size.map(n => VNat(n.toLong))
+    case 10 => q.tryOfferBackN(listOf(v)).map(listVal)
+    case 11 => q.tryOfferFrontN(listOf(v)).map(listVal)
+    case 12 => q.tryTakeBackN(maxN(v)).map(listVal)
+    case _ => q.tryTakeFrontN(maxN(v)).map(listVal)
+
+  /** Track D: `PQueue` operation `i` (`Json.PqOps`, `POp.idx` of `Std/PQueue.lean`). */
+  private def pqOp(i: Int, q: PQueue[IO, Val], v: Val): IO[Val] = i match
+    case 0 => q.offer(v).as(VUnit)
+    case 1 => q.tryOffer(v).map(b => VBool(b))
+    case 2 => q.take
+    case 3 => q.tryTake.map(optVal)
+    case 4 => q.size.map(n => VNat(n.toLong))
+    case 5 => q.tryOfferN(listOf(v)).map(listVal)
+    case _ => q.tryTakeN(maxN(v)).map(listVal)
 
   private def hsOf(v: Val): (Int, AnyRef) = v match
     case VHs(i) => h.hss(i)
@@ -485,6 +547,15 @@ final class Interp(h: Harness):
         case (1, hs) => hs.asInstanceOf[NonEmptyHotswap[IO, Option[Val]]].clear.as(VUnit)
         case (2, hs) => HotswapShim.clear(hs).as(VUnit)
         case _ => throw TypeError("hsClear: not an Option hotswap")
+    // ---- format v2 (Phase 7, track D): std.Dequeue (Dequeue.scala:71-85, 287-502), std.PQueue
+    // (PQueue.scala:57-68, 217-270)
+    case Prog.DqNew(cap, unb) =>
+      (if unb then Dequeue.unbounded[IO, Val] else Dequeue.bounded[IO, Val](cap)).map(q => VDq(h.newDq(q)))
+    case Prog.DqOp(i, q, v) => dqOp(i, dqOf(atom(q, env)), atom(v, env))
+    case Prog.PqNew(cap, unb) =>
+      (if unb then PQueue.unbounded[IO, Val](using IO.asyncForIO, valOrder)
+       else PQueue.bounded[IO, Val](cap)(using IO.asyncForIO, valOrder)).map(q => VPq(h.newPq(q)))
+    case Prog.PqOp(i, q, v) => pqOp(i, pqOf(atom(q, env)), atom(v, env))
 
   /** The factory of a `qNew` kind (format v2, track Q). The `*Conc` kinds are the private
     * `Concurrent` factories (`Queue.scala:93-110`), reachable here because this file is in

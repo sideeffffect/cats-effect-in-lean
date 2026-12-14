@@ -16,6 +16,7 @@ import CatsEffectInLean.Std.CyclicBarrier
 import CatsEffectInLean.Std.Supervisor
 import CatsEffectInLean.Std.Dispatcher
 import CatsEffectInLean.Std.Hotswap
+import CatsEffectInLean.Std.PQueue
 
 /-!
 # Translation: difftest program → `Model.IO` + user environment
@@ -273,6 +274,65 @@ def queueObj (env : List Val) (a : Atom) : Except TrErr Nat := do
   | .fn o => if (CatsEffectInLean.Std.QueueFactory.famOf o).isSome then pure o else throw .typeError
   | _ => throw .typeError
 
+/-- `dqOf` (`Interp.scala`, track D): the dequeue object id of an atom (`Val.fn o`, `Std/Dequeue.lean`). -/
+def dqObj (env : List Val) (a : Atom) : Except TrErr Nat := do
+  match ← atomVal env a with
+  | .fn o => if (CatsEffectInLean.Std.Dequeue.objOf? o).isSome then pure o else throw .typeError
+  | _ => throw .typeError
+
+/-- `pqOf` (`Interp.scala`, track D): the priority queue object id of an atom. -/
+def pqObj (env : List Val) (a : Atom) : Except TrErr Nat := do
+  match ← atomVal env a with
+  | .fn o => if (CatsEffectInLean.Std.PQueue.objOf? o).isSome then pure o else throw .typeError
+  | _ => throw .typeError
+
+/-- `listOf` (`Interp.scala`, track D). -/
+def listOfV (x : Val) : Except TrErr (List Val) :=
+  match CatsEffectInLean.Model.Codec.unlistV x with
+  | some l => pure l
+  | none => throw .typeError
+
+/-- `maxN` (`Interp.scala`, track D): `0` is `None`. -/
+def maxNV (x : Val) : Except TrErr Nat :=
+  match x with
+  | .nat n => pure n
+  | _ => throw .typeError
+
+/-- The dequeue operation of index `i` (`Interp.dqOp`) with argument `x`. -/
+def dqOpOf (i : Nat) (x : Val) : Except TrErr CatsEffectInLean.Std.Dequeue.DOp :=
+  match i with
+  | 0 => pure (.offer false x) | 1 => pure (.offer true x)
+  | 2 => pure (.tryOffer false x) | 3 => pure (.tryOffer true x)
+  | 4 => pure (.take true) | 5 => pure (.take false)
+  | 6 => pure (.tryTake true) | 7 => pure (.tryTake false)
+  | 8 => pure .reverse | 9 => pure .size
+  | 10 => .tryOfferN false <$> listOfV x | 11 => .tryOfferN true <$> listOfV x
+  | 12 => .tryTakeN true <$> maxNV x | _ => .tryTakeN false <$> maxNV x
+
+/-- The priority queue operation of index `i` (`Interp.pqOp`) with argument `x`. -/
+def pqOpOf (i : Nat) (x : Val) : Except TrErr CatsEffectInLean.Std.PQueue.POp :=
+  match i with
+  | 0 => pure (.offer x) | 1 => pure (.tryOffer x) | 2 => pure .take | 3 => pure .tryTake
+  | 4 => pure .size | 5 => .tryOfferN <$> listOfV x | _ => .tryTakeN <$> maxNV x
+
+/-- The result map of `Interp.dqOp` operation `i` (`none`: no map, `take*`). -/
+def dqConv : Nat → Option Lam
+  | 0 | 1 | 8 => some .asUnit
+  | 2 | 3 => some .qBool
+  | 4 | 5 => none
+  | 6 | 7 => some .optEither
+  | 9 => some .qNat
+  | _ => some .ptList
+
+/-- The result map of `Interp.pqOp` operation `i`. -/
+def pqConv : Nat → Option Lam
+  | 0 => some .asUnit
+  | 1 => some .qBool
+  | 2 => none
+  | 3 => some .optEither
+  | 4 => some .qNat
+  | _ => some .ptList
+
 /-- The factory of `qNew` kind index `i` (`Prog.qKinds`). -/
 def qKindOf (i cap : Nat) : CatsEffectInLean.Std.QueueFactory.QKind :=
   match i with
@@ -527,6 +587,23 @@ def tr (R : Resource.REnv) : Prog → (node : Nat) → (env : List Val) → (vw 
     pure (.map (CatsEffectInLean.Std.QueueFactory.tryTakeIO (← queueObj env q)) (clo node .optEither []))
   | .qSize q, node, env, _ => do
     pure (.map (CatsEffectInLean.Std.QueueFactory.sizeIO (← queueObj env q)) (clo node .qNat []))
+  -- format v2 (Phase 7, track D): `Std/Dequeue.lean`, `Std/PQueue.lean`
+  | .dqNew cap unb, node, _, _ =>
+    pure (.map (if unb then CatsEffectInLean.Std.Dequeue.newUnboundedIO else CatsEffectInLean.Std.Dequeue.newIO cap)
+      (clo node .dqHandle []))
+  | .dqOp i q v, node, env, _ => do
+    let o ← dqObj env q
+    let d ← dqOpOf i (← atomVal env v)
+    let io := CatsEffectInLean.Std.Dequeue.opIO o d
+    pure (match dqConv i with | some l => .map io (clo node l []) | none => io)
+  | .pqNew cap unb, node, _, _ =>
+    pure (.map (if unb then CatsEffectInLean.Std.PQueue.newUnboundedIO else CatsEffectInLean.Std.PQueue.newIO cap)
+      (clo node .dqHandle []))
+  | .pqOp i q v, node, env, _ => do
+    let o ← pqObj env q
+    let d ← pqOpOf i (← atomVal env v)
+    let io := CatsEffectInLean.Std.PQueue.opIO o d
+    pure (match pqConv i with | some l => .map io (clo node l []) | none => io)
   -- `I_R(r).allocated.flatMap { case (x, rel) => I(k).flatMap(b => rel.as(b)) }`
   -- (`Resource.scala:550-552`); `I_R(r)` is the code `ruRes` (`UEnv.resOf`)
   | .rAllocated r _, node, env, _ => do

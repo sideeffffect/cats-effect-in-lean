@@ -452,6 +452,9 @@ def runClo (U : ResourceUse.UEnv) (c : Clo) (n : Prog) (arg : Val) (vw : View) :
   | .ptF, .parTraverseN _ _ f => ofTr (tr R f (node + 1) (arg :: env) vw)
   -- `.map(bs => list)`: the model already holds the list encoding
   | .ptList, _ => ret arg
+  -- format v2 (Phase 7, track D): the handle number is not observable (generated programs never
+  -- print a dequeue or a priority queue)
+  | .dqHandle, _ => ret arg []
   -- format v2 (Phase 7, track S)
   -- `s => VSem(h.newSem(s))`: the semaphore is a reference to `Semaphore.SL.obj q`
   | .semHandle, _ =>
@@ -768,7 +771,14 @@ def dispatch (ho : List Val → List Val → List Val) (p : Prog) (id : Nat) (ar
     | some (.acell _) => dispatchAC p 4 id arg vw
     | some (.hs _) => dispatchHs p 4 id arg vw
     | none =>
-      -- format v2 (track Q): the queue mirrors (namespaces 50, 52)
+      -- format v2 (track D): the `Dequeue` and `PQueue` mirrors (namespaces 120, 122; `Order` of
+      -- numbers), then (track Q) the queue mirrors (namespaces 50, 52)
+      match CatsEffectInLean.Std.Dequeue.call? id arg vw with
+      | some r => r
+      | none =>
+      match CatsEffectInLean.Std.PQueue.call? CatsEffectInLean.Std.PQueue.natLe id arg vw with
+      | some r => r
+      | none =>
       match CatsEffectInLean.Std.QueueFactory.call? id arg vw with
       | some r => r
       | none => DResult.harness.toUser

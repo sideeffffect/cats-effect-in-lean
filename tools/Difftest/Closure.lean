@@ -297,6 +297,9 @@ inductive Lam where
   | hsRes
   /-- `hsGet`: `y => I(e)` (`Option` kinds: `optVal` first). `vals = env`. -/
   | hsGetK
+  -- format v2 (Phase 7, track D): `std.Dequeue`, `std.PQueue`
+  /-- `dqNew`/`pqNew`: `q => VDq(h.newDq(q))` / `VPq` (the model value is the object reference). -/
+  | dqHandle
   deriving DecidableEq, Repr
 
 /-- All lambdas, in a fixed order. The index is the code of the lambda. -/
@@ -321,7 +324,8 @@ def Lam.all : List Lam :=
    .supUseK, .supSrc, .supFiberHandle, .alwaysTrue,
    .dUseK, .dSrc, .dFutHandle, .dPollThunk, .dPollVal,
    .acCellHandle, .acPureFn, .acEvalFn, .acPairCheck,
-   .hsUseK, .hsRes, .hsGetK]
+   .hsUseK, .hsRes, .hsGetK,
+   .dqHandle]
 
 def Lam.toNat (l : Lam) : Nat := Lam.all.idxOf l
 def Lam.ofNat? (n : Nat) : Option Lam := Lam.all[n]?

@@ -20,6 +20,14 @@ AC_OPS = ('acOf', 'acEmpty', 'acGet', 'acSet', 'acGetAndSet', 'acModify', 'acUpd
           'acUpdateAndGet', 'acEvalModify', 'acEvalUpdate', 'acEvalGetAndUpdate', 'acEvalUpdateAndGet')
 
 
+# Phase 7, track D
+DQ_OPS = ('dqOfferBack', 'dqOfferFront', 'dqTryOfferBack', 'dqTryOfferFront', 'dqTakeBack', 'dqTakeFront',
+          'dqTryTakeBack', 'dqTryTakeFront', 'dqReverse', 'dqSize', 'dqTryOfferBackN', 'dqTryOfferFrontN',
+          'dqTryTakeBackN', 'dqTryTakeFrontN')
+PQ_OPS = ('pqOffer', 'pqTryOffer', 'pqTake', 'pqTryTake', 'pqSize', 'pqTryOfferN', 'pqTryTakeN')
+DP_COUNT = ('dqTryTakeBackN', 'dqTryTakeFrontN', 'pqTryTakeN')
+
+
 class TypeErr(Exception):
     pass
 
@@ -456,6 +464,43 @@ class Checker:
             if t[0] == 'hs0':
                 raise TypeErr("hsClear on a NonEmptyHotswap that is not of an Option")
             return ('unit',)
+        # ---- format v2 (Phase 7, track D): `Dequeue` ('dq', A), `PQueue` ('pq', nat: the `Order` of
+        # the runner compares numbers only). A list argument is a literal chain of pairs that ends
+        # in unit, or a list result ('list', A); a list result is ('list', A).
+        if op in ('dqNew', 'pqNew'):
+            cap, unb = p.get('cap'), p.get('unb')
+            if not isinstance(cap, int) or isinstance(cap, bool) or not 0 <= cap <= 2**31 - 1 or unb not in (0, 1):
+                raise TypeErr(f"{op} {cap!r} {unb!r}")
+            return ('dq', f()) if op == 'dqNew' else ('pq', ('nat',))
+        if op in DQ_OPS or op in PQ_OPS:
+            a = f()
+            u(self.atom(p['q'], env), ('dq' if op in DQ_OPS else 'pq', a), op)
+            if op in DP_COUNT:
+                n = p.get('n')
+                if not isinstance(n, int) or isinstance(n, bool) or not 0 <= n <= 2**31 - 1:
+                    raise TypeErr(f"{op} n {n!r}")
+                return ('list', a)
+            if op.endswith('N'):
+                t = self.resolve(self.atom(p['v'], env))
+                if t[0] == 'list':
+                    u(t[1], a, op)
+                else:
+                    while t[0] == 'pair':
+                        u(t[1], a, op)
+                        t = self.resolve(t[2])
+                    if t != ('unit',):
+                        raise TypeErr(f"{op}: not a list: {self.zonk(t)}")
+                return ('list', a)
+            if 'Offer' in op:
+                u(self.atom(p['v'], env), a, op)
+                return ('bool',) if 'TryOffer' in op else ('unit',)
+            if op in ('dqReverse',):
+                return ('unit',)
+            if op in ('dqSize', 'pqSize'):
+                return ('nat',)
+            if 'TryTake' in op:
+                return ('either', ('unit',), a)
+            return a
         if op == 'syncStep':
             raise TypeErr("syncStep below the root")
         if op in RES_OPS:
