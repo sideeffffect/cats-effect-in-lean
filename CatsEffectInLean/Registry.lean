@@ -32,6 +32,7 @@ import CatsEffectInLean.Props.Phase7.MapRef
 import CatsEffectInLean.Proofs.Phase7.MapRefAccess
 import CatsEffectInLean.Proofs.Phase8.PollInFinalizer
 import CatsEffectInLean.Proofs.Phase8.SyncHandoff
+import CatsEffectInLean.Proofs.Phase8.MutexSeqSpec
 import CatsEffectInLean.Props.Phase8.RacePairReport
 import CatsEffectInLean.Props.Phase8.PollInFinalizer
 
@@ -846,15 +847,19 @@ def registry : List Entry := [
   { id := "std.Mutex.lock.seqSpec"
     rows := ["std.Mutex.apply", "std.Mutex.lock", "std.Mutex.ConcurrentImpl.lock", "std.LockQueue.lock"]
     prop := ``Props.Phase7.Semaphore.mutexSeqSpec
-    status := .«open»
+    status := .proven
+    thm := ``Proofs.Phase8.MutexSeq.mutexSeqSpec_proven
     note := "Sequential specification (review batch 14, B1): one fiber runs a script of lock.use(_ => ()) \
       and lock.use(_ => lock.use(_ => ())); every lock.use on a free lock succeeds, and the nested one \
       deadlocks as Mutex.scala:41-42 documents (blocked). All scripts and schedules; no user code. \
-      Satisfiable (mutexSeqSpec_satisfiable). Open. Phase 8 track P (rank 2): no proof yet; a proof needs \
-      (i) a single-fiber schedule lemma (with one live user fiber, a preemption only re-queues it, so every \
-      schedule gives the FIFO run) and (ii) a per-op invariant of the Mutex state over a WaitingCell table \
-      of any length (after each completed lock.use the lock is free and the table holds no waiter); the \
-      fixed-run method of syncHandoff_proven does not cover scripts of any length." },
+      Satisfiable (mutexSeqSpec_satisfiable). Proven (Phase 8 batch 8.3, track P2) for all scripts and \
+      all PChoice schedules: (i) the single-fiber schedule lemma SingleFiber.outcomes_of_good (with one \
+      fiber a preemption only re-queues it; an invariant over the scheduler states), (ii) four segments \
+      over families with the rest of the script, the Deferred table and the trace free (initSeg, lockSeg: \
+      20 steps, one new WaitingCell, lock free again; nestedSeg: blocked; emptySeg: Succeeded(())), each \
+      closed by the symbolic run tactic sym_run (Proofs/Phase8/SymRun) and checked by the kernel. Real \
+      library (spikes/mutex-seq): 511 scripts of length <= 8, FIFO, TestControl 4 seeds and the default \
+      runtime, all meet the statement on v3.7.1 and series/3.x 3.7.1-89-de84c01." },
   { id := "std.CountDownLatch.awaitNotEarly"
     rows := ["std.CountDownLatch.apply", "std.CountDownLatch.State.initial", "std.CountDownLatch.release", "std.CountDownLatch.await", "std.CountDownLatch.ConcurrentCountDownLatch.release", "std.CountDownLatch.ConcurrentCountDownLatch.await"]
     prop := ``Props.Phase7.CountDownLatch.cdlAwaitNotEarly
