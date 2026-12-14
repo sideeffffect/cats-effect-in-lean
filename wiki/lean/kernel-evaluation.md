@@ -83,6 +83,8 @@ Found while proving `mutexSeqSpec` for every script (2026-12-14, [Phase 8 proofs
 - **Synchronous kernel check.** `addDecl` in `MetaM` is asynchronous; `Kernel.Environment.addDecl (← getEnv).toKernelEnv (← getOptions) decl` checks at once (debugging only).
 - **`set_option Elab.async false`** again: four heavy segments in one module used more than 10 GB in parallel and 2.0 GB one by one.
 - **Memory caps must kill the whole process tree.** Killing `lake` leaves the `lean` child running.
+- **Hypotheses decide branches.** The model `if n ≤ permits` reaches the kernel as `Bool.rec … (decide (m + 1 ≤ p))`. With `h : m + 1 ≤ p` (or `¬ …`) in the goal, rewrite the instance to `isTrue h` (`isFalse h`). Name such a hypothesis `_h`: only the tactic uses it, and the unused-variable linter warns (`--wfail`).
+- **A match on a constructor with a free variable** (`(SOp.rel (m + 1)).tag`) does not reach a literal by the closed-term rule. Use Meta `whnfD` for it, never the kernel whnf: the kernel whnf of `ds.length + 575633280925833` counts in unary (9.4 GB). Skip Nat arithmetic heads and terms with `valToNat` or a power (Meta whnf logs "exponent … exceeds the threshold", a warning).
 
 ## Open points
 

@@ -696,3 +696,9 @@
 - Updated: methodology/phase8-proofs.md (track P2 method: single-fiber schedule lemma, segments, sym_run; real-library check of mutexSeqSpec; ranking row 2 proven; limits)
 - Updated: lean/kernel-evaluation.md (new section: symbolic runs over families)
 - Updated: index.md
+
+## [2026-12-14] ingest | Phase 8 batch 8.3 track P2: std.Semaphore.seqSpec proven
+- Added: raw/project-decisions/2026-12-14-phase8-track-p2-semaphore-proof-notes.md
+- Updated: methodology/phase8-proofs.md (Semaphore segments, ranking row 3 proven, real-library check of semSeqSpec, costs)
+- Updated: lean/kernel-evaluation.md (hypotheses decide branches; Meta whnf for a match with a free variable)
+- Updated: index.md

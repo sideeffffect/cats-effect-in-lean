@@ -176,6 +176,15 @@ structure Rw where
   r : Expr
   h : Expr
 
+/-- `isTrue h` or `isFalse h` for `Decidable P`, from a hypothesis `h : P` or `h : ¬P` of the goal. -/
+def hypInst? (c : Ctx) (P : Expr) : MetaM (Option Expr) := do
+  for (hty, h) in c.hyps do
+    let neg := hty.isAppOfArity ``Not 1
+    let Q := if neg then hty.appArg! else hty
+    if ← withNewMCtxDepth (isDefEq Q P) then
+      return some (if neg then mkApp2 (mkConst ``Decidable.isFalse) P h else mkApp2 (mkConst ``Decidable.isTrue) P h)
+  return none
+
 /-- Find one thing that blocks the kernel evaluation of `e1` (a kernel whnf) and a rewrite for it.
 The caller rewrites `t` in `eNew` with one motive (a rewrite inside a blocker can change the type
 of the blocker, for example of a `brecOn` tuple, so it is not done blocker by blocker). -/
@@ -255,6 +264,11 @@ partial def unblock (c : Ctx) (e1 : Expr) (depth : Nat := 0) : MetaM (Option Rw)
           let it := mkApp2 (mkConst ``Decidable.isTrue) P hP
           let pb ← mkAppM ``Subsingleton.elim #[inst, it]
           return some ⟨e1, inst, it, pb⟩
+      -- `decide P` with a hypothesis `h : P` or `h : ¬P`
+      if let some it ← hypInst? c P then
+        let inst := b.getArg! 1
+        let pb ← mkAppM ``Subsingleton.elim #[inst, it]
+        return some ⟨e1, inst, it, pb⟩
     -- a stuck `Decidable (a = b)` instance with `a`, `b` equal up to unfolding: `isTrue rfl`
     if !b.hasLooseBVars then
       let bty ← whnfR (← inferType b)
@@ -267,14 +281,9 @@ partial def unblock (c : Ctx) (e1 : Expr) (depth : Nat := 0) : MetaM (Option Rw)
             let pb ← mkAppM ``Subsingleton.elim #[b, it]
             return some ⟨e1, b, it, pb⟩
         -- a stuck `Decidable P` instance that a hypothesis decides
-        let P := bty.getArg! 0
-        for (hty, h) in c.hyps do
-          let neg := hty.isAppOfArity ``Not 1
-          let Q := if neg then hty.appArg! else hty
-          if ← withNewMCtxDepth (isDefEq Q P) then
-            let it := if neg then mkApp2 (mkConst ``Decidable.isFalse) P h else mkApp2 (mkConst ``Decidable.isTrue) P h
-            let pb ← mkAppM ``Subsingleton.elim #[b, it]
-            return some ⟨e1, b, it, pb⟩
+        if let some it ← hypInst? c (bty.getArg! 0) then
+          let pb ← mkAppM ``Subsingleton.elim #[b, it]
+          return some ⟨e1, b, it, pb⟩
     let b1 ← kwhnf b
     if ← isCtorApp b1 then continue
     if let some rw ← unblock c b1 (depth + 1) then
@@ -372,15 +381,27 @@ partial def ctorNorm (c : Ctx) (e1 : Expr) : SymM (Expr × Option Expr) := do
 
 partial def natNorm (c : Ctx) (e : Expr) : SymM (Expr × Option Expr) := do
   let (r, p) ← natNorm' c e
-  -- closed after the normalization (a free variable can sit in a projection that the kernel
-  -- removes): a literal
-  if !r.hasFVar && r.nat?.isNone then
-    match (← kwhnf r) with
+  -- a literal, if the whnf gives one: a closed term (kernel whnf; a free variable can sit in a
+  -- projection that the kernel removes), or a match on a constructor (Meta whnf, for example
+  -- `(SOp.rel (m + 1)).tag`). Not the kernel whnf of arithmetic with a free variable: it counts in
+  -- unary (`ds.length + 575633280925833`).
+  let arith := [``HAdd.hAdd, ``HSub.hSub, ``HMul.hMul, ``HDiv.hDiv, ``HMod.hMod, ``Nat.add, ``Nat.sub,
+    ``Nat.mul, ``Nat.div, ``Nat.mod, ``Nat.succ, ``Nat.pred]
+  let w? : Option Expr ←
+    if r.nat?.isSome then pure none
+    else if !r.hasFVar then some <$> kwhnf r
+    else if arith.any (r.getAppFn.isConstOf ·) then pure none
+    -- the codec (`valToNat`, powers): large numbers, not a match on a constructor
+    else if (r.find? fun x => x.isConstOf ``valToNat || x.isConstOf ``HPow.hPow || x.isConstOf ``Nat.pow).isSome then
+      pure none
+    else some <$> whnfD r
+  if let some w := w? then
+    match w with
     | .lit (.natVal n) =>
       let lit := mkNatLit n
       -- two steps: `e = r` (a proof, or structural: `r` is `e` with closed parts) and `r = lit`
-      -- (closed: the kernel computes it). The kernel does not compute Nat arithmetic on a term
-      -- with a free variable, so a direct `e ≡ lit` can make it count in unary.
+      -- (the kernel computes it). The kernel does not compute Nat arithmetic on a term with a free
+      -- variable, so a direct `e ≡ lit` can make it count in unary.
       let h1 ← match p with
         | some p => pure p
         | none => mkExpectedTypeHint (← mkEqRefl e) (← mkEq e r)
@@ -517,7 +538,10 @@ elab "sym_run" n:num : tactic => do
       if !(← isProp t) then continue
       hs := hs.push (t, d.toExpr)
     pure hs
-  let pf ← goal.withContext <| withLocalDeclD `G GT fun G => do
+  -- Meta reductions of codec terms meet powers such as `2 ^ 476`; evaluate them (GMP) instead of
+  -- the warning "exponent … exceeds the threshold"
+  let pf ← withOptions (fun o => exponentiation.threshold.set o 4096) <|
+    goal.withContext <| withLocalDeclD `G GT fun G => do
     let MLt := mkConst ``Mutex.ML
     let BLt := mkConst ``Bracket.BLam
     let natT := mkConst ``Nat
