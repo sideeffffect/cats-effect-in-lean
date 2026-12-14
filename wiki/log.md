@@ -690,3 +690,7 @@
 ## [2026-12-14] ingest | Phase 8 batch 8.3 start
 - Added: raw/project-decisions/2026-12-14-phase8-batch3-start.md (decisions 76–77)
 - Updated: methodology/project-plan.md (batch 8.2 gate PASS on C1; Phase 8 gate PASS on C1–C3; batch 8.3 = tracks R and P2)
+
+## [2026-12-14] ingest | Phase 8 batch 8.2 gate: C1 closed
+- Added: raw/project-decisions/2026-12-14-phase8-batch2-gate-c1-closed.md
+- Updated: methodology/project-plan.md (batch 8.2 gate PASSED: CI `49361513070` on `63f257e` green)
