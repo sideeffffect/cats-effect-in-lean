@@ -634,6 +634,13 @@
 - Raw: raw/project-decisions/2026-12-14-ci-apt-microsoft-403.md
 - `apt-get update` failed 3 times on a 403 from packages.microsoft.com (runs 49198772255, 49255562424). The setup steps now continue after a failed update; the bubblewrap install and the AppArmor setup must still succeed.
 
+## [2026-12-14] update | Phase 7 batch 7.4 gate and Phase 7 gate passed; Phase 8 started
+- Created: methodology/phase7-batch4-gate-report.md
+- Updated: methodology/project-plan.md, index.md
+- Raw: raw/project-decisions/2026-12-14-phase7-gate-passed.md
+- C1 closed: CI run 49268801975 on `bf2e4a7` success. Batch 7.4: 18/18 FAITHFUL. Phase 7: 78/78 FAITHFUL (0 proven, 8 refuted, 70 open).
+- Decisions 72–73: Phase 8 batch 8.1 = tracks F (review 20 C2–C6) and E (enumerator search; candidates of decisions 11, 19, 25).
+
 ## [2026-12-14] update | Review batch 20: conditions C2-C6 closed (track F)
 - Added: raw/project-decisions/2026-12-14-review-batch-20-conditions-c2-c6-notes.md
 - Updated: cats-effect/dequeue-pqueue-model.md (fixed twin variant 70, `twin_oneSided`, statement 14, CE-0121 priority low), cats-effect/queue-families-model.md (`tryTakeN` mirror, `std.Queue.noLossTakeN` refuted, op `qTryTakeN`), cats-effect/mapref-model.md (C4, C5 done), cats-effect/semantics.md (CE-0130 as a contested point, deliberate), lean/certificate-checker.md (DequeueTwin result), index.md
