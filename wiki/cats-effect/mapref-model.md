@@ -47,12 +47,16 @@ Phase 7, batch 7.4, track M (decision 71). Mirror of `std.MapRef[IO, K, Option[V
 
 ## Difftest counts (2026-12-14)
 
-See `std.MapRef.seqSpec` in the registry note for the final counts. Fixed cases: 109 of 109 agree.
+Seeds 131-133, 48,000 cases each, `opcount.py --boost tpl_mr=12.5` (binary built before the variant 150 change; variant 0 paths are the same, and the 109 fixed cases agree with the new binary too): 144,000 of 144,000 cases agree, 0 mismatches, 0 unsupported. Agreeing cases per op: `mrNew`, `mrGet` 127,086; `mrSet` 54,368; `mrGetAndSet` 54,521; `mrUpdate` 54,381; `mrModify` 54,346; `mrTryUpdate` 58,127; `mrTryModify` 58,079; `mrAccess`, `mrSetter` 63,671; `mrGetAndUpdate` 54,380; `mrUpdateAndGet` 54,540; `mrModifyState` 61,632; `mrTryModifyState` 61,346; `mrUnsetKey` 54,534; `mrSetKeyValue` 54,685; `mrGetAndSetKeyValue` 58,325; `mrUpdateKeyValueIfSet` 61,804; `mrModifyKeyValueIfSet` 61,709 (each op above 17,900 per seed). Time: about 3,300 s per 20,000 cases at load 13. Fixed cases: 109 of 109 agree.
 
 ## Gotchas
 
 - `opcount.py --n` is an end index, not a count: a tail run needs `--start 36000 --n 48000`.
 - A `delay` thunk that returns a program is illTyped in the mirror: split read and write into two steps (`srModIO`, `srUpdIO`, `srWrite`).
+
+- `difftest/py/selftest.py` has a 60 s limit. With the MapRef parts (`p_mr 0.08`) it took 53.7 s, 54.3 s, 60.4 s, 62.9 s and 70.2 s here at load 9-14 (machine shared with track D). The time depends on load; CI shows the real margin.
+
+- The first `MapRefWitness` had a recursive `choices` (LCG schedule). `check_heavy_module.sh` rejected its `choices._unsafe_rec` (partial), as [proof hygiene](../lean/proof-hygiene-and-agent-tooling.md) says. Now a `List.foldl`; an `#eval` showed the same lists for 100 seeds and lengths 0-69.
 
 ## See Also
 

@@ -598,3 +598,7 @@
 - Created: cats-effect/mapref-model.md
 - Updated: methodology/difftest-program-format.md (ops `mr*`, user fns 10-14, See Also), cats-effect/atomiccell-model.md (See Also), index.md
 - Code: Std/MapRef.lean, Props/Phase7/MapRef.lean, Proofs/Phase7/MapRef{Defs,Access,BatteryA,BatteryB,Witness}.lean, Registry (3 entries), RegistryHeavy, lakefile, inventory, bugs/CE-0130.yaml, reproducers/CE-0130/
+
+## [2026-12-14] update | Track M: MapRef difftest counts and self-test time
+- Updated: cats-effect/mapref-model.md (144,000 of 144,000 agree, seeds 131-133, each op at least 54,346; self-test time 53.7-70.2 s under load; `choices` as a fold for the heavy-module check)
+- Code: Registry note of std.MapRef.seqSpec (difftest counts)

@@ -99,11 +99,12 @@ theorem seq_sat_8 : seqGood 0 8 2 [(1, 2)] script 400 = true := by decide +kerne
 /-- A pseudo-random schedule: `pick` and `preempt` choices from a linear congruential generator. -/
 def lcg (s : Nat) : Nat := (s * 1103515245 + 12345) % 2147483648
 
-def choices : Nat → Nat → List PChoice
-  | _, 0 => []
-  | s, len + 1 =>
-    let s' := lcg s
-    choices s' len ++ [if s' % 5 == 0 then PChoice.preempt else PChoice.pick (s' / 7 % 4)]
+/-- `len` choices; the newest seed first. A fold, not a recursive `def`: a heavy module must not
+contain one (Lean adds a `partial` `choices._unsafe_rec`; `tools/ModuleAxioms.lean`). -/
+def choices (s len : Nat) : List PChoice :=
+  ((List.range len).foldl (fun (st : Nat × List PChoice) _ =>
+    let s' := lcg st.1
+    (s', (if s' % 5 == 0 then PChoice.preempt else PChoice.pick (s' / 7 % 4)) :: st.2)) (s, [])).2
 
 /-- The run stops `Succeeded(Some(fin))` and the conclusion holds. -/
 def nluSat (f n k a0 : Nat) (us : List IncUse) (as : List Act) (fuel : Nat) (cs : List PChoice) : Bool :=
