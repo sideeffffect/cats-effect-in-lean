@@ -1,7 +1,7 @@
 # Hotswap model and CE-0100
 
 > Sources: Cats Effect v3.7.1 (`std/.../NonEmptyHotswap.scala:23-182`, `std/.../Hotswap.scala:22-120`, `kernel/.../Resource.scala:156-208`, `:388-416`, `:464-531`, `:550-552`, `:572-591`, `:826-944`, `std/.../Semaphore.scala:76`, `:103`, `kernel/jvm-native/.../SyncRef.scala:30-95`, `kernel/.../Ref.scala:123-124`); own Lean, difftest and scala-cli runs; `gh search` (read only), 2026-11-30
-> Raw: [Track H notes](../../raw/cats-effect/2026-11-30-track-h-hotswap-notes.md); [Review batch 19 notes](../../raw/project-decisions/2026-12-14-review-batch-19-notes.md) (2026-12-14: all entries FAITHFUL, gate PASS on C1; conditions C1-C5 in `review/2026-12-14-review-batch-19.md`)
+> Raw: [Track H notes](../../raw/cats-effect/2026-11-30-track-h-hotswap-notes.md); [C2-C5 notes](../../raw/project-decisions/2026-12-14-review-batch-19-conditions-c2-c5-notes.md); [Review batch 19 notes](../../raw/project-decisions/2026-12-14-review-batch-19-notes.md) (2026-12-14: all entries FAITHFUL, gate PASS on C1; conditions C1-C5 in `review/2026-12-14-review-batch-19.md`)
 
 ## Overview
 
@@ -59,9 +59,9 @@ Battery (decision 63, kernel, `HotswapBattery`): factory, `swap`, `get.use`, `cl
 
 ## CE-0100
 
-Scenario D (found through the difftest self-test, 2026-11-30): a `get` that took its permit before the close sets `Finalized` and reads the state after keeps the permit, so the release of the hotswap itself waits forever and later `get`s queue behind it. Default runtime: 20/20 runs hang (4 fibers calling `get.use_` during the close); a copy with the fix: 0/40. Priority medium.
+Scenario D (found through the difftest self-test, 2026-11-30): a `get` that took its permit before the close sets `Finalized` and reads the state after keeps the permit, so the release of the hotswap itself waits forever and later `get`s queue behind it. Default runtime: 20/20 runs hang (4 fibers calling `get.use_` during the close). Control `reproducers/CE-0100/ControlD.scala` (2026-12-14): original 39/40, a copy whose `get` gives the permit back before it raises 0/40. The golden difftest cases `hsD-*` (`track_h_hotswap.jsonl`) pin the shape: 16 of 19 end `blocked` on both sides. The registered harness cannot express D (it joins every fiber before the close). Priority medium.
 
-`get` = `makeFull { poll => poll(semaphore.acquire) *> state.get.flatMap { ...; case _ => raise } }(_ => release)`: on `Finalized` the acquire raises after it took a permit, and `makeFull` registers no release. A later `swap` allocates `next`, then waits in `acquireN(Long.MaxValue)` forever; `next` stays open. Scaladoc: a `swap` after the lifetime "will raise an error, but will ensure that all resources are finalized"; `Hotswap#clear` after the lifetime "results in an error". Priority low (use after the scope), likely not intended. Lean: `hsNoDeadlock_refuted` (run `ref`, 156 micro-steps, blocked); fixed twin 50 (`semaphore.release *> raise`). Reproducer: v3.7.1, series/3.x, series/3.7.x.
+`get` = `makeFull { poll => poll(semaphore.acquire) *> state.get.flatMap { ...; case _ => raise } }(_ => release)`: on `Finalized` the acquire raises after it took a permit, and `makeFull` registers no release. A later `swap` allocates `next`, then waits in `acquireN(Long.MaxValue)` forever; `next` stays open. Scaladoc: a `swap` after the lifetime "will raise an error, but will ensure that all resources are finalized"; `Hotswap#clear` after the lifetime "results in an error". Priority medium (record `bugs/CE-0100.yaml`): scenarios A-C alone are a use after the scope (low), but scenario D is a common shutdown shape (a `get` concurrent with the close hangs the release). Likely not intended. Lean: `hsNoDeadlock_refuted` (run `ref`, 156 micro-steps, blocked); fixed twin 50 (`semaphore.release *> raise`). Reproducer: v3.7.1, series/3.x, series/3.7.x.
 
 ## See Also
 

@@ -1,7 +1,7 @@
 # Certificate checks of closed state sets (`CertP`)
 
 > Sources: own Phase 6 track P work, 2026-11-10 (`CatsEffectInLean/Proofs/Lemmas/CertP.lean`, `tools/CertGen/`, `CatsEffectInLean/Proofs/Phase6/RaceLaw*.lean`); Lean v4.35.0
-> Raw: [Certificate checker notes](../../raw/lean-tooling/2026-11-10-certificate-checker-track-p-notes.md)
+> Raw: [Certificate checker notes](../../raw/lean-tooling/2026-11-10-certificate-checker-track-p-notes.md); [C2-C5 notes](../../raw/project-decisions/2026-12-14-review-batch-19-conditions-c2-c5-notes.md)
 
 ## Overview
 
@@ -33,6 +33,7 @@
 ## Results
 
 - `laws.GenSpawnLaws.uncancelableRaceNotInherited.IO`: proven (`Proofs/Phase6/RaceLaw.lean`).
+- One-sided wrong function of `std.AtomicCell.implTwin` (2026-12-14): `Proofs/Phase7/AtomicCellTwin.lean`. The negation of an `∃ fuel cs` twin claim needs every run of the other side; a certificate gives it. 559 states, one `decide +kernel` for all edges: 3:27 min, 14.4 GB peak. Generator commands: [C2-C5 notes](../../raw/project-decisions/2026-12-14-review-batch-19-conditions-c2-c5-notes.md).
 
 ## See Also
 

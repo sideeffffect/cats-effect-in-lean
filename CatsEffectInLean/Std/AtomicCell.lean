@@ -71,8 +71,9 @@ Variants (not Cats Effect code; decision 63 battery): `v = 0` is Cats Effect v3.
 (`opIdx`) with variant `v = 4 * i + w + 1` raises (`w = 0`, `wrongErr`), never returns (`w = 1`), drops
 its effect (`w = 2`: the update is not written, `set` does not write, `get` answers `()`) or doubles it
 (`w = 3`: the operation runs twice). Variant `100` runs `set` and the `evalModify` body without the
-lock (the wrong-function test of `acExclusive`). The variant is a field of the cell object, so a
-cell made with variant `v` keeps it.
+lock (the wrong-function test of `acExclusive`). Variant `oneSided + v` (`oneSided = 200`) applies
+`v` to `ConcurrentImpl` only (the wrong-function test of `acTwin`). The variant is a field of the cell
+object, so a cell made with variant `v` keeps it.
 -/
 
 namespace CatsEffectInLean.Std.AtomicCell
@@ -106,6 +107,10 @@ def opEmpty : Nat := 12
 
 /-- The variant code of operation `i`, wrong kind `w` (0 raises, 1 hangs, 2 drops, 3 doubles). -/
 def vcode (i w : Nat) : Nat := 4 * i + w + 1
+
+/-- The base of the one-sided variants: `oneSided + v` applies variant `v` to `ConcurrentImpl` only
+(the wrong-function test of `acTwin`; review batch 19, C2). -/
+def oneSided : Nat := 200
 
 /-- The closures. Fields: `k` the implementation (0 `AsyncImpl`, 1 `ConcurrentImpl`), `c` the cell,
 `m` the mutex object id, `v` the variant, `f`/`g` a function (closure id), `w` 1 = drop the write
@@ -301,7 +306,10 @@ def opBase (i k c m : Nat) (arg : Val) (w : Nat) : IO :=
 /-- The operation `i` of the cell object `cell` (its variant applies; `v = 0`: Cats Effect). -/
 def opIO (i cell : Nat) (arg : Val) : IO :=
   match cellOf? cell with
-  | some (k, c, m, v) =>
+  | some (k, c, m, v0) =>
+    -- one-sided variants (review batch 19, C2): `v0 = oneSided + v` applies `v` to `ConcurrentImpl`
+    -- (`k = 1`) only; `AsyncImpl` runs Cats Effect code
+    let v := if oneSided ≤ v0 then (if k == 1 then v0 - oneSided else 0) else v0
     if v == vcode i 0 then .error wrongErr
     else if v == vcode i 1 then neverIO
     else if v == vcode i 2 then opBase i k c m arg 1

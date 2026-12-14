@@ -58,9 +58,40 @@ for ay in (2, 3, 5):
     case(20 + ay, op("hsUse", kind=0, res=R1, x="h", k=seq(op("hsSwap", h=H, res=R1), GET)), ay)
 w = {**gen.WEIGHTS, 'tpl_hs': 12.5}
 i = 0
-while len(cases) < 51:
+# The first 51 cases are pinned: later generator changes (track A appends an `AtomicCell` part with
+# its own RNG) change the generated cases, so an existing file keeps its first 51 lines.
+OUT = HERE / 'track_h_hotswap.jsonl'
+PINNED = OUT.read_text().splitlines()[:51] if OUT.exists() else None
+while PINNED is None and len(cases) < 51:
     c = gen.gen_case(9100, i, weights=w)
     i += 1
     if '"hsUse"' in json.dumps(c):
         cases.append(c)
-(HERE / 'track_h_hotswap.jsonl').write_text(''.join(json.dumps(c) + '\n' for c in cases))
+# CE-0100 scenario D (review batch 19, C4): an unjoined fiber whose `get` races the close of the
+# hotswap. The default generator mix no longer makes this shape (`tpl_hs` joins every fiber when
+# `hs_ce` is false), so the self-test case where it was found, `g20261110-378`, is rebuilt here with
+# the old rule (`hs_ce` true) and pinned. Then small hand cases: a fiber `get` started in the body,
+# not joined, with small auto-yield thresholds, so that a preemption can fall between the
+# `semaphore.acquire` and the `state.get` of `get` (the window of scenario D).
+_tpl_hs = gen.Gen.tpl_hs
+
+
+def _tpl_hs_ce(self, *a, **k):
+    self.hs_ce = True
+    return _tpl_hs(self, *a, **k)
+
+
+gen.Gen.tpl_hs = _tpl_hs_ce
+c378 = gen.gen_case(20261110, 378)
+gen.Gen.tpl_hs = _tpl_hs
+c378['id'] = 'hsD-g20261110-378'
+cases.append(c378)
+for ay in (2, 3, 4, 5, 6, 7):
+    for picks in ([], [1, 1, 1, 1], [0, 1, 0, 1, 0, 1, 0, 1]):
+        body = op("bind", x="f", e=op("start", e=op("hsGet", h=H, y="y", e=pure(UNIT))),
+                  k=seq(op("cede"), pure(UNIT)))
+        case(f"D{ay}{len(picks)}", op("attempt", e=op("hsUse", kind=0, res=R1, x="h", k=body)), ay)
+        if picks:
+            cases[-1]["choices"] = picks
+head = PINNED if PINNED is not None else [json.dumps(c) for c in cases[:51]]
+OUT.write_text(''.join(x + '\n' for x in head + [json.dumps(c) for c in cases[len(cases) - 19:]]))

@@ -13,7 +13,7 @@ statement on a well-formed input.
 | `acSeqSpec` | `evalModify` (`of`, `AsyncImpl`) and a raising `evalGetAndUpdate` (`empty`, `ConcurrentImpl`): done, the specified trace (`seq_sat`); every operation alone (`v0_*`) | battery below (46 variants) |
 | `acExclusive` | `AtomicCellWitnessConc.excl_sat`: `u0` meets `UserOK`; one counted `evalUpdate` runs: `highest = 1` | `excl_nolock`: variant 100 (no lock), two counted effects at once, `highest = 2` |
 | `acNoLostUpdate` | `AtomicCellWitnessConc.nlu_sat`: `+1` uses and a reader, all joined: done `Succeeded`, the conclusion holds | `nlu_update_drops`: `update` drops (`vcode 4 2`) |
-| `acTwin` | `AtomicCellWitnessConc.twin_sat`: `u0`; a counted `evalUpdate`: both implementations halt with the same summary and trace | none (a refutation needs all schedules of the other side) |
+| `acTwin` | `AtomicCellWitnessConc.twin_sat`: `u0`; a counted `evalUpdate`: both implementations halt with the same summary and trace | one-sided: `AtomicCellTwin.twin_oneSided` (`ConcurrentImpl.get` drops, `oneSided + vcode 0 2`; `AsyncImpl` halts `Succeeded(5)`, a certificate of all 559 `ConcurrentImpl` states has no `Succeeded(5)`). Two-sided variants (the battery: `opIO` applies `v` to both implementations) meet `acTwin` by design; the companions `acSeqSpec` (battery, both `k`), `acNoLostUpdate` and `acExclusive` reject them (review batch 19, C2) |
 
 ## Decision 63 battery (`Proofs/Phase7/AtomicCellBattery{A,B,C}.lean`)
 

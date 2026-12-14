@@ -994,7 +994,7 @@ def registry : List Entry := [
     rows := ["std.AtomicCell.ApplyPartiallyApplied.of", "std.AtomicCell.ApplyPartiallyApplied.empty", "std.AtomicCell.ConcurrentImpl.get", "std.AtomicCell.ConcurrentImpl.set", "std.AtomicCell.ConcurrentImpl.evalModify", "std.AtomicCell.AsyncImpl.get", "std.AtomicCell.AsyncImpl.set", "std.AtomicCell.AsyncImpl.evalModify"]
     prop := ``Props.Phase7.AtomicCell.acTwin
     status := .«open»
-    note := "Phase 7, track A. AsyncImpl (k = 0; AtomicCell[IO].of) and ConcurrentImpl (k = 1; the of of a Concurrent-only F, AtomicCell.scala:133-139, :163-170) are twins: for all user code (UserOK) and harness programs, every halt (fuel, schedule) of one is a halt of the other with the same summary and trace, both directions. Satisfiable (AtomicCellWitnessConc.twin_sat). Open." }
+    note := "Phase 7, track A. AsyncImpl (k = 0; AtomicCell[IO].of) and ConcurrentImpl (k = 1; the of of a Concurrent-only F, AtomicCell.scala:133-139, :163-170) are twins: for all user code (UserOK) and harness programs, every halt (fuel, schedule) of one is a halt of the other with the same summary and trace, both directions. Satisfiable (AtomicCellWitnessConc.twin_sat). Wrong functions: a one-sided variant (ConcurrentImpl.get drops, AsyncImpl unchanged) breaks it (AtomicCellTwin.twin_oneSided: kernel run of the AsyncImpl side and a closed-state certificate of all 559 states of the ConcurrentImpl side). A variant that breaks both implementations alike meets it by design; companions acSeqSpec (decision 63 battery, both implementations), acNoLostUpdate and acExclusive reject those (review batch 19, C2). Open." }
 ]
 
 end CatsEffectInLean

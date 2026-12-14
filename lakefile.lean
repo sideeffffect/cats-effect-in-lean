@@ -104,6 +104,8 @@ lean_lib HeavyProofs where
     `CatsEffectInLean.Proofs.Phase7.AtomicCellBatteryC,
     `CatsEffectInLean.Proofs.Phase7.AtomicCellWitness,
     `CatsEffectInLean.Proofs.Phase7.AtomicCellWitnessConc,
+    -- review batch 19, C2: one-sided wrong function of acTwin (closed-state certificate, 559 states)
+    `CatsEffectInLean.Proofs.Phase7.AtomicCellTwin,
     -- Phase 7, track H: Hotswap refutation (CE-0100), witnesses, battery (kernel runs HotswapRuns/R_*, in chunks)
     `CatsEffectInLean.Proofs.Phase7.HotswapBattery]
 

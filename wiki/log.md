@@ -587,3 +587,8 @@
 - Raw: raw/project-decisions/2026-12-14-phase7-batch3-gate-passed.md
 - C1 closed: CI run 49198772255 on `e9ee862` success (one apt-get setup failure, rerun green). 10/10 FAITHFUL.
 - Decisions 70–71: batch 7.4 tracks D (`Dequeue`, `PQueue`) and M (`MapRef`; first C2–C5 of review batch 19).
+
+## [2026-12-14] ingest | Review batch 19 conditions C2-C5 (track M, decision 71)
+- Raw: raw/project-decisions/2026-12-14-review-batch-19-conditions-c2-c5-notes.md
+- Updated: cats-effect/atomiccell-model.md (C2: companions, one-sided variant, kernel refutation by certificate), cats-effect/hotswap-model.md (C3 control 39/40 vs 0/40, C4 golden cases hsD-*, C5 priority medium), lean/certificate-checker.md, index.md
+- Code: Std/AtomicCell.lean (`oneSided` variants), Proofs/Phase7/AtomicCellTwin{,Cert}.lean (HeavyProofs), tools/CertGen/AtomicCellTwin.lean, Registry/RegistryHeavy notes, bugs/CE-0100.yaml, reproducers/CE-0100/ControlD.scala, difftest/cases/track_h_hotswap*.jsonl, ci.yml (N1)

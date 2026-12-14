@@ -1,7 +1,7 @@
 # AtomicCell model
 
 > Sources: Cats Effect v3.7.1 (`std/.../AtomicCell.scala`, `std/.../Mutex.scala`, `kernel/.../Ref.scala`, `kernel/jvm-native/.../SyncRef.scala`, `kernel/.../Resource.scala:572-573`, `core/.../IO.scala`); cats-core 2.13.0 (`FlatMap.scala:107-108`, `SemigroupalArityFunctions.scala:29-30`, `TupleSemigroupalSyntax.scala:40`); own Lean, difftest, kernel and smoke runs, 2026-11-30
-> Raw: [Track A notes](../../raw/cats-effect/2026-11-30-track-a-atomiccell-notes.md); [Review batch 19 notes](../../raw/project-decisions/2026-12-14-review-batch-19-notes.md) (2026-12-14: all entries FAITHFUL, gate PASS on C1; conditions C1-C5 in `review/2026-12-14-review-batch-19.md`)
+> Raw: [Track A notes](../../raw/cats-effect/2026-11-30-track-a-atomiccell-notes.md); [C2-C5 notes](../../raw/project-decisions/2026-12-14-review-batch-19-conditions-c2-c5-notes.md); [Review batch 19 notes](../../raw/project-decisions/2026-12-14-review-batch-19-notes.md) (2026-12-14: all entries FAITHFUL, gate PASS on C1; conditions C1-C5 in `review/2026-12-14-review-batch-19.md`)
 
 ## Overview
 
@@ -33,7 +33,14 @@ Phase 7, batch 7.3, track A. Mirror of `std.AtomicCell` with `F = IO`: both impl
 | `std.AtomicCell.seqSpec` | One fiber, any script of all operations, either implementation and factory: every run that stops ends `Succeeded(final)` with exactly the specified answers and one marker per effect run | `seq_sat_*`; battery (46) |
 | `std.AtomicCell.evalModify.exclusive` | All user code (`UserOK`), fibers, cancels, schedules: at most one counted `eval*` effect runs at a time | `excl_sat`; variant 100 (no lock) gives 2 |
 | `std.AtomicCell.noLostUpdate` | `+1` updates (succeed, raise, self-cancel), readers, cancels, joins: `Succeeded(fin)` (lock free at the end), `init + okJoined ≤ fin ≤ init + okOps`, joined outcomes match the behaviour, reader values non-decreasing in `[init, fin]` | `nlu_sat`; `update` drops |
-| `std.AtomicCell.implTwin` | `AsyncImpl` and `ConcurrentImpl`: same halts and traces, both directions | `twin_sat` |
+| `std.AtomicCell.implTwin` | `AsyncImpl` and `ConcurrentImpl`: same halts and traces, both directions | `twin_sat`; one-sided `twin_oneSided` (C2); companions `seqSpec`, `noLostUpdate`, `exclusive` |
+
+## Review batch 19, C2 (2026-12-14)
+
+- A variant that breaks both implementations alike meets `acTwin` by design (it compares the two). The companions reject those variants: `acSeqSpec` (the battery, both `k`), `acNoLostUpdate`, `acExclusive`.
+- One-sided variants: `oneSided + v` (`oneSided = 200`) applies `v` to `ConcurrentImpl` only. `AtomicCellTwin.twin_oneSided` refutes `acTwinV (oneSided + vcode 0 2)` (`ConcurrentImpl.get` drops) in the kernel.
+- Method: the negation needs every fuel and schedule of the other side. A closed-state certificate ([Certificate checks](../lean/certificate-checker.md)) of the `ConcurrentImpl` side (559 states, one fiber) lists every observation; none is `Succeeded(5)`, the `AsyncImpl` result. A `set` drop with a writer fiber has 4,154 states (not used).
+- Details: [C2-C5 notes](../../raw/project-decisions/2026-12-14-review-batch-19-conditions-c2-c5-notes.md).
 
 ## Results (2026-11-30)
 
