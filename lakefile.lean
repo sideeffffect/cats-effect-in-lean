@@ -60,7 +60,9 @@ lean_lib TwinChecks where
     -- Supervisor variant 11 (restart path) wrong-function check (track V; review batch 16, N3)
     `CatsEffectInLean.Proofs.Phase7.SupervisorRestartWitness,
     -- CE-0120 fixed-twin check (Phase 7, track D)
-    `CatsEffectInLean.Proofs.Phase7.DequeueFrontNFixed]
+    `CatsEffectInLean.Proofs.Phase7.DequeueFrontNFixed,
+    -- CE-0140 fixed twin (Phase 8, track E): spec mask model on a schedule family
+    `CatsEffectInLean.Proofs.Phase8.PollInFinalizerFixed]
 
 -- Leak smoke test of track R (Phase 6): exact bounded search (`exploreP`) of `race`, `both`,
 -- `raceOutcome`, `bothOutcome` and `timeout` over a small family of sides, with the leak
