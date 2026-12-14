@@ -175,3 +175,9 @@ lean_exe dispsmoke where
 lean_exe hssmoke where
   srcDir := "tools"
   root := `HsSmoke.Main
+
+-- Phase 8, track E: random search of the CountDownLatch and CyclicBarrier statements (the checks
+-- of test/Phase7/LatchSmoke.lean with a run count and a first run index). Not a default target.
+lean_exe latchsmoke where
+  srcDir := "tools"
+  root := `LatchSmoke.Main
