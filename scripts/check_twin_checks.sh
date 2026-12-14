@@ -38,6 +38,7 @@ theorems=(
   CatsEffectInLean.Proofs.Phase7.DequeueFrontNFixed.all_checks
   CatsEffectInLean.Proofs.Phase7.DequeueTakeNFixed.all_checks
   CatsEffectInLean.Proofs.Phase8.PollInFinalizerFixed.all_checks
+  CatsEffectInLean.Proofs.Phase8.RacePairReportFixed.all_checks
 )
 
 safe=$(mktemp -d)

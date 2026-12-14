@@ -4,7 +4,8 @@ import CatsEffectInLean.Props.Phase6.Memoize
 # `memosmoke`: random search of the `memoize` statements (Phase 8, track E)
 
 The checks of `test/Phase6/MemoizeSmoke.lean` (same `fa` family, user code, schedule generator)
-as an executable with a schedule count and a first seed, for larger searches:
+as an executable with a schedule count and a first seed, for larger searches, and the
+wrong-function test of that file (`get := fa`, no cache) on the same random schedules:
 
     lake exe memosmoke [schedules] [base] [len]
 
@@ -70,6 +71,57 @@ def agreeOK (s : Sched CounterMask) : Bool :=
   | _ => true
 def done (s : Sched CounterMask) : Bool := match s.halt with | some (.done _) => true | _ => false
 
+/-! ## Wrong-function tests
+
+Ported from `test/Phase6/MemoizeSmoke.lean` (review batch 21, C4). A `memoize` whose `get` is `fa` itself (no cache). The test programs below have the shape of
+`twoGets` and `countedTwoGets` with `get := fa` (user closures, namespace 33, test only). -/
+
+def wns : Nat := 33
+
+/-- `fa.start.flatMap(a => fa.start.flatMap(b => a.join.flatMap(oa => b.join.map(ob => (oa, ob)))))`
+and the counted form `Ref(0).flatMap(c => (incr c *> fa) >> (incr c *> fa))`. -/
+inductive WLam where
+  | afterA | afterB (a : Nat) | thenJoin (b : Nat) | pairWith (oa : Val) | counted | second (c : Nat)
+
+def WLam.toVal : WLam → Val
+  | .afterA => cloVal wns 0 []
+  | .afterB a => cloVal wns 1 [.fiber a]
+  | .thenJoin b => cloVal wns 2 [.fiber b]
+  | .pairWith oa => cloVal wns 3 [oa]
+  | .counted => cloVal wns 4 []
+  | .second c => cloVal wns 5 [.ref c]
+
+def WLam.fn (l : WLam) : Fn := userFn l.toVal
+
+def wu (fa : IO) : UserEnv :=
+  let callV : Nat → Val → View → UserResult := fun id a v =>
+    match (cloOfId id).bind ofCloVal with
+    | some (33, 0, []) => match a with
+      | .fiber x => { out := .prog (.flatMap (.start fa) (WLam.afterB x).fn) }
+      | _ => { out := .throw { code := 0 } }
+    | some (33, 1, [.fiber x]) => match a with
+      | .fiber y => { out := .prog (.flatMap (IO.joinOf x (v.outcome x)) (WLam.thenJoin y).fn) }
+      | _ => { out := .throw { code := 0 } }
+    | some (33, 2, [.fiber y]) => { out := .prog (.map (IO.joinOf y (v.outcome y)) (WLam.pairWith a).fn) }
+    | some (33, 3, [oa]) => { out := .ret (.pair oa a) }
+    | some (33, 4, []) => match a with
+      | .ref c => { out := .prog (.flatMap (srcIO fa (.ref c)) (WLam.second c).fn) }
+      | _ => { out := .throw { code := 0 } }
+    | some (33, 5, [.ref c]) => { out := .prog (srcIO fa (.ref c)) }
+    | _ => uR id a v
+  { call := fun id a refs => callV id a { refs }, callV }
+
+def wrongTwo (fa : IO) : IO := .flatMap (.start fa) WLam.afterA.fn
+def wrongCounted : IO := .flatMap (.delay TLam.newCounter.fn) WLam.counted.fn
+
+def wrun (fa : IO) (cs : List PChoice) (io : IO) : Sched CounterMask :=
+  runSchedStateP {} counterMaskModel (env fa (wu fa)) fuel cs (Sched.init counterMaskModel io)
+
+/-- The wrong-function runs on the same random schedules. -/
+def wruns (counted : Bool) (fa : IO) : List (Sched CounterMask) :=
+  (List.range' b n).map fun i =>
+    wrun fa (sched i len) (if counted then wrongCounted else wrongTwo fa)
+
 end MemoSmoke
 
 open MemoSmoke in
@@ -91,5 +143,19 @@ def main (args : List String) : IO UInt32 := do
     -- stuck on v0 is the known CE-0030 family (self-canceling fa); the rest must be 0
     let knownStuck := ["canceled", "cede-canceled", "unc-canceled"].contains nm
     bad := bad + ag + st1 + (if mx > 1 then 1 else 0) + (if knownStuck then 0 else st)
+  -- sensitivity (review batch 21, C4): the wrong function `get := fa` (no cache) must break
+  -- `getsAgree` (`fa = IO.ref(0)`: two evaluations give two cells) and `atMostOnce` (counter 2)
+  let mut wAg := 0
+  let mut wMx := 0
+  for (nm, fa) in fas do
+    let ag := ((wruns b n len false fa).filter (!agreeOK ·)).length
+    let mx := ((wruns b n len true fa).map counter).foldl max 0
+    out s!"wrong function {nm}: getsAgree viol {ag} maxCounter {mx}"
+    wAg := wAg + ag
+    wMx := max wMx mx
+  out s!"wrong function (get := fa): getsAgree viol {wAg}, maxCounter {wMx}"
+  let sens := wAg > 0 && wMx > 1
+  unless sens do out "SENSITIVITY FAILED: the wrong function was not detected"
   out (if bad == 0 then "OK: no new violation" else s!"FOUND: {bad}")
+  unless sens do return 2
   return (if bad == 0 then 0 else 1)

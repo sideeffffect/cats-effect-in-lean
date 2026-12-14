@@ -10,9 +10,12 @@ inputs" (`AGENTS.md`): these are the same claims for user code that never applie
 (no `UnmaskRunLoop` in any program that user code returns, and none in the acquire program). The
 library code of the mirror (`bracketFull`, `guarantee`) still applies its own `poll`s.
 
-This class is smaller than "no poll inside a finalizer" (a syntactic condition on finalizers
-cannot see a `poll` that a user function called from a finalizer applies later), but it holds
-for most user code: `poll` is only reachable through `uncancelable` and `bracketFull`/`makeFull`.
+This class excludes every applied `poll` in user code, also a `poll` in a body (for example
+`uncancelable(poll => poll(fa).onCancel(fin))`, a common masked pattern). So it is much smaller
+than "no poll inside a finalizer". A syntactic condition on finalizers is not used because it
+cannot see a `poll` that a user function called from a finalizer applies later. The middle class
+(a `poll` in a body, never in a finalizer) is not stated here; `lake exe bracketsmoke ... bodypoll`
+searches it (review batch 21, C5; `wiki/methodology/phase8-search.md`).
 -/
 
 namespace CatsEffectInLean.Props.Phase8.PollInFinalizer

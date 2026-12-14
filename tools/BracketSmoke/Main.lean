@@ -13,9 +13,13 @@ outcome sets; this tool draws many inputs from a larger pool, with nesting.
 Modes: `nopoll`: user code never applies a `poll` (the hypothesis `UserNoPoll` of
 `core.IO.guarantee.finalizerOnce.noPoll` / `core.IO.bracket.releaseOnce.noPoll`; checked per
 table entry). `poll`: the pool also has code that applies its `poll` in the body (ordinary) and
-in a finalizer (CE-0140); violations are expected there (sensitivity check).
+in a finalizer (CE-0140); violations are expected there (sensitivity check). `bodypoll` (review
+batch 21, C5): the middle class that `UserNoPoll` excludes: the body (`use` / `fa`, user function
+`x`) comes from pool 1..11 and 14 (14 = `uncancelable(poll => poll(cede >> canceled))`, a `poll`
+applied in a body), the finalizer (`rel` / `fin`, user function `y`) from pool 1..11 only (no
+`poll` at all). So user code applies a `poll` only in a body, never in a finalizer.
 
-    lake exe bracketsmoke [runs] [base] [nopoll|poll]
+    lake exe bracketsmoke [runs] [base] [nopoll|poll|bodypoll]
 
 The user table is constant code (it ignores the view; poll users only forward their `poll`), so
 `CallOK` and `PollOpaque` hold as in `Proofs/Phase8/PollInFinalizer.lean`; `progOK` of `a0` is
@@ -56,6 +60,8 @@ def su (wp : Bool) : UserEnv where
 /-- Ids that user code of the pool may be (`n` in 1..11 no poll; 12, 14 apply a poll). -/
 def poolNoPoll : Array Nat := #[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 def poolPoll : Array Nat := poolNoPoll ++ #[12, 14, 12, 14]
+/-- `bodypoll`: the body pool (14 four times, so about a quarter of the bodies apply a `poll`). -/
+def poolBody : Array Nat := poolNoPoll ++ #[14, 14, 14, 14]
 
 /-- `UserNoPoll` on the table (all entries; the others throw), decided by calling each entry with
 a `poll` argument (only 13 and 15 use their argument). -/
@@ -83,7 +89,7 @@ structure Inp where
   x : Nat
   y : Nat
 
-def inp (seed : Nat) (pool : Array Nat) : Inp := Id.run do
+def inp (seed : Nat) (pool : Array Nat) (finPool : Array Nat := pool) : Inp := Id.run do
   let mut r := next (seed * 7919 + 17)
   let g := r % 2
   r := next r
@@ -91,7 +97,7 @@ def inp (seed : Nat) (pool : Array Nat) : Inp := Id.run do
   r := next r
   let x := 2 * pool.getD (r % pool.size) 2
   r := next r
-  let y := 2 * pool.getD (r % pool.size) 2
+  let y := 2 * finPool.getD (r % finPool.size) 2
   return { g, a0 := if g == 0 then a0 else .pure .unit, x, y }
 
 def done (o : Obs) : Bool := match o.summary with | .done _ => true | _ => false
@@ -101,11 +107,12 @@ def finClaim (o : Obs) : Bool := !done o || (count o 1 ≤ 1 && count o 0 ≤ co
 def obsOf (wp : Bool) (i : Inp) (g : Nat) (seed : Nat) : Option Obs :=
   runObsP {} counterMaskModel (henv i.a0 (su wp)) 20000 (sched seed 400) (harness g i.x i.y)
 
-/-- `(hyp failures, done, violations, not finished in fuel, wrong-function breaks)`. -/
-def stats (b n : Nat) (wp : Bool) : Nat × Nat × Nat × Nat × Nat := Id.run do
+/-- `(hyp failures, done, violations, not finished in fuel, wrong-function breaks)`. `body`:
+the `bodypoll` pools (needs `wp`). -/
+def stats (b n : Nat) (wp : Bool) (body : Bool := false) : Nat × Nat × Nat × Nat × Nat := Id.run do
   let mut r := (0, 0, 0, 0, 0)
   for s in [b:b+n] do
-    let i := inp s (if wp then poolPoll else poolNoPoll)
+    let i := if body then inp s poolBody poolNoPoll else inp s (if wp then poolPoll else poolNoPoll)
     let hyp := WF.progOK Bracket.lib (fun h => ([] : List Handle).contains h) i.a0
     let claim := if i.g == 0 then relClaim else finClaim
     match obsOf wp i i.g s with
@@ -126,10 +133,24 @@ def main (args : List String) : IO UInt32 := do
   let n := (args.getD 0 "100").toNat!
   let b := (args.getD 1 "0").toNat!
   let mode := args.getD 2 "nopoll"
-  let wp := mode == "poll"
+  let body := mode == "bodypoll"
+  let wp := mode == "poll" || body
   let out (m : String) : IO Unit := do IO.println m; (← IO.getStdout).flush
   out s!"bracketsmoke runs {n} base {b} mode {mode} UserNoPoll(table) {noPollOn wp}"
-  let r := stats b n wp
+  if body then
+    -- the finalizer pool applies no `poll`; the body pool does (entry 14)
+    let finNoPoll := poolNoPoll.all fun k => match (sR wp k (.poll 1 0)).out with
+      | .prog p => !hasUnmask p
+      | _ => true
+    let bodyPoll := (sR wp 15 (.poll 1 0)).out matches .prog _
+    out s!"bodypoll: finalizer pool applies no poll {finNoPoll}; body pool applies a poll (14 -> 15) {bodyPoll}"
+    -- distinct inputs: g = 0: 6 acquires x 15 bodies x 11 finalizers; g = 1: 15 x 11
+    let distinct := (List.range n).foldl (fun (acc : List (Nat × Nat × Nat × Nat)) k =>
+      let i := inp (b + k) poolBody poolNoPoll
+      let key := (i.g, (acqs.toList.findIdx? (· == i.a0)).getD 99, i.x, i.y)
+      if acc.contains key then acc else key :: acc) []
+    out s!"bodypoll: distinct (g, a0, use/fa, rel/fin) inputs drawn: {distinct.length}"
+  let r := stats b n wp body
   out s!"(hypFail, done, violations, out of fuel, wrong-function breaks (every 10th run)): {repr r}"
   let bad := r.1 + r.2.2.1
   out (if bad == 0 then "OK: no violation" else s!"FOUND: {bad} violations or hypothesis failures")

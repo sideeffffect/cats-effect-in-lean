@@ -1,7 +1,7 @@
-# Phase 8 batch 8.1, track E: search over the open entries and three candidates (2026-12-14)
+# Phase 8 search: batch 8.1 track E (open entries, three candidates) and batch 8.2 track G (follow-ups, gap search) (2026-12-14)
 
 > Sources: Cats Effect v3.7.1 source (`IOFiber.scala`, `IOSuite.scala`, `MonadCancel.scala`), the Lean model, the search tools in `tools/`, reproducers `reproducers/CE-0140`, `reproducers/CE-0141`, read-only `gh search` on typelevel/cats-effect
-> Raw: [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md)
+> Raw: [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md)
 
 ## Overview
 
@@ -61,12 +61,43 @@ Total 94 = 4 + 8 + 14 + 9 + 11 + 7 + 6 + 4 + 12 + 5 + 2 + 2 + 2 + 8.
 
 ## Gaps
 
-- 8 entries have no random-search tool: SyncIO `fatalTwin` (a free error code, settled by argument), `bracketFull` pureUse and `guaranteeIsGuaranteeCase` (`EqvP` twins with the `Bracket.LibEnv` hypotheses), the three `Resource` entries (`test/Phase6/ResourceSmoke.lean`, 900 schedules), and the two `MapRef` entries (`#eval` only). A tool in the style of `lawsmoke` (exact sets of random programs) fits the `EqvP` ones; MapRef needs a script generator.
+- (Closed by track G, below.) 8 entries had no random-search tool: SyncIO `fatalTwin` (a free error code, settled by argument), `bracketFull` pureUse and `guaranteeIsGuaranteeCase` (`EqvP` twins with the `Bracket.LibEnv` hypotheses), the three `Resource` entries (`test/Phase6/ResourceSmoke.lean`, 900 schedules), and the two `MapRef` entries (`#eval` only). A tool in the style of `lawsmoke` (exact sets of random programs) fits the `EqvP` ones; MapRef needs a script generator.
 - `qsmoke` seed 101 ran the pre-merge binary (the Queue mirror without the `tryTakeN` loop of track F, batch 20 C6). Seed 202 ran after the merge. No effect on the result: `qsmoke` and the `std.Queue.*` open entries have no `tryTakeN` op (review batch 21).
-- The `v0` runs skip the wrong-function variants (the owner runs cover them). `bracketsmoke` and `lawsmoke` print their own sensitivity checks. `latchsmoke` has wrong functions, but both search runs used `v0`, so they printed none. `memosmoke` has no wrong function for `getsAgree`/`atMostOnce` (it prints the CE-0030 stuck count and the fixed-twin count). Review batch 21, C4.
-- `UserNoPoll` of the `*.noPoll` entries excludes every applied `poll` in user code, also in a body; the class "poll in a body, never in a finalizer" has no search yet (review batch 21, C5).
+- (Closed by track G, below.) The `v0` runs skip the wrong-function variants (the owner runs cover them). `bracketsmoke` and `lawsmoke` print their own sensitivity checks. `latchsmoke` has wrong functions, but both search runs used `v0`, so they printed none. `memosmoke` has no wrong function for `getsAgree`/`atMostOnce` (it prints the CE-0030 stuck count and the fixed-twin count). Review batch 21, C4.
+- (Closed by track G, below.) `UserNoPoll` of the `*.noPoll` entries excludes every applied `poll` in user code, also in a body; the class "poll in a body, never in a finalizer" had no search (review batch 21, C5).
 - `lawsmoke` counts a sample "inconclusive" when an outcome set exceeds 3000 states (1–5 %).
 
+
+## Batch 8.2, track G: review batch 21 conditions C2–C5
+
+- **C2 (CE-0141 record).** Checked with read-only `gh` and the local checkout: issue #3151 is closed (2022-09-24), title "Allow configuration of unhandled fiber error messages"; it led to `reportUnhandledFiberErrors` (`d4945c6a71`, PR #3165). The report feature is commit `1b503eeda7` (2022-03-03, "Implemented unhandled error reporting for orphan fibers"). A race loser has a listener (the race callback), so it is not an orphan. `maybe_intended` is now "Likely". The `files` comment quotes the real code `!callbacks(oc)`. The `registry` value of the record was not valid YAML (an unquoted `: `); now quoted.
+- **C3 (CE-0141 fixed twin).** `Proofs/Phase8/RacePairReportFixed.lean` (lean_lib `TwinChecks`, in `scripts/check_twin_checks.sh`). `Model/Step.lean` is not changed: the twin is a fixed scheduler step (see [Scheduler model](../cats-effect/scheduler-model.md), "Fixed twins as scheduler wrappers"). Kernel checks: the fixed step reports `E7` on the refuting input; v3.7.1 does not on the same schedule; the `start` side does not change; a succeeding loser is never reported (93 schedules; guard against "always report"); a joined failed loser can end with no report. Build: 10 s, 0.8 GB. `scripts/check_heavy_module.sh --lib TwinChecks` passes (sandbox, axioms, `leanchecker`).
+- **C4 (sensitivity).** `latchsmoke 1500 2000000` (no `v0`): 0 violations; wrong functions: CDL v1 148, v2 251, v3 231, v8 829, v5 1500; CB v1 623, v4 583, v2 5, race v3 38, v5 1386, v6 1001 (all > 0). `memosmoke` now has the wrong function of `test/Phase6/MemoizeSmoke.lean` (`get := fa`, no cache, closure namespace 33 as in that file) on the same random schedules: `memosmoke 5000 2000000 150`: 0 violations of the real `memoize`; the wrong function breaks `getsAgree` in 5000 of 5000 runs (`fa = IO.ref(0)`) and gives counter 2 (`atMostOnce`). The tool exits 2 if the wrong function is not detected.
+- **C5 (`*.noPoll`).** `bracketsmoke` mode `bodypoll`: the body (`use`/`fa`) comes from pool 1..11 and 14 (14 applies a `poll` in its own body), the finalizer from 1..11 (no `poll`). `bracketsmoke 100000 3000000 bodypoll`: 100,000 runs, all done, 528 distinct inputs, 0 violations; the harness wrong functions (`g = 2` no release, `g = 3` no finalizer) break 679 of the 10,000 checked runs. Both `*.noPoll` registry notes and the `Props/Phase8/PollInFinalizer.lean` doc comment now say that the class excludes every applied `poll`, also in a body.
+
+## Batch 8.2, track G: search of the 8 gap entries
+
+Five new tools; each one shows that it detects a deliberately broken variant (exit code 2 if not).
+
+| Entry | Tool | Owner bound | This search | Result |
+|---|---|---|---|---|
+| `core.SyncIO.runLoop.Error.fatalTwin.nonFatal` | `fatalsmoke` (new) | kernel proof for code 0 (`v371_nonFatal`) | codes 0..99,999 and 4,294,967,000..4,294,976,999, kinds `nonFatal`, `interrupted` (220,000 errors) | the 10 hypotheses of `stepIdentity_of_check` hold for every code (the `v371_nonFatal` proof term works for each); wrong function: kind `fatal` fails for all 110,000 codes |
+| `laws.MonadCancelLaws.guaranteeIsGuaranteeCase.IO` | `twinsmoke` (new) | 14 pairs (exact sets) | 800 random `fa` trees and finalizers (100 depth 3 base 0, 300 depth 3 base 1000, 400 depth 2 base 5000), exact sets, bound 3000 | 763 equal, 0 different, 37 inconclusive; wrong function "finalizer `_ => unit`" (every 10th sample): 45 different of 80 |
+| `core.IO.bracketFull.kernelDefaultTwin.pureUse` | `twinsmoke` (new) | 4 `use` functions | 800 random programs with pure `use` (100 depth 3 base 0, 300 depth 3 base 1000, 400 depth 2 base 5000), exact sets, bound 3000 | 737 equal, 0 different, 63 inconclusive; wrong function "use throws" (every 10th sample): 7 different of 80 |
+| `kernel.Resource.use.releaseOnce` | `ressmoke` (new) | 3 × 4 × 2 inputs × 900 schedules | 20,000 runs (base 5,000,000), 242 of 242 inputs (11-entry table), one random schedule each | 0 violations, all done; wrong function "use without release" breaks 1,677 of 2,000 |
+| `kernel.Resource.flatMap.releaseOrder` | `ressmoke` | 24 configurations × 900 schedules | the same 20,000 runs | 0 violations; wrong function "FIFO order" breaks 1,000 of 2,000 |
+| `kernel.Resource.eval.preservesCancelable` | `ressmoke` | 4 programs (exact sets) | 1000 random closed `fa` trees (depth 3, base 5,000,000), exact sets, bound 3000 | premise true in 187 samples, the implication holds in all 187; 800 premise false, 13 inconclusive; wrong function "over-masking `Eval`" breaks all 187 |
+| `std.MapRef.seqSpec` | `mrsmoke` (new) | `#eval` and 9 kernel witnesses (one 33-operation script) | 30,000 random inputs (base 7,000,000): 25,986 in the domain, scripts of 1..12 operations, one random schedule each | 0 violations, all stopped; wrong variants `vcode i w` break 4,234 of 5,242 |
+| `std.MapRef.noLostUpdate` | `mrsmoke` | 2 kernel witnesses (5 fibers) | 30,000 random inputs (base 7,000,000): factory, shard count 1..3, 1..5 increment uses, joins/cancels/cedes in random order, one random schedule each | 0 violations, all stopped; wrong function variant 150 breaks 51 of 30,000 |
+
+No hit: no new refutation, no new bug record (CE-0142..CE-0149 unused).
+
+Limits:
+
+- `twinsmoke` and `ressmoke` part 3 compare exact outcome sets up to 3000 states; a sample over the bound is "inconclusive" (not counted as equal).
+- `ressmoke` parts 1/2 and `bracketsmoke` have small input spaces (242 and 924 inputs); most variety is in the schedules.
+- `fatalsmoke` checks codes one at a time; it is not a proof for all codes. The proof needs a lemma that runs do not depend on the error code (registry note).
+- `mrsmoke` variant 150 ("read and write in two steps") breaks `noLostUpdate` only in a few runs: a lost update needs two updates of the same key in a narrow window.
 
 ## Gotchas
 
@@ -75,6 +106,8 @@ Total 94 = 4 + 8 + 14 + 9 + 11 + 7 + 6 + 4 + 12 + 5 + 2 + 2 + 2 + 8.
 - A `variable` cannot follow a doc comment (`/-- -/`); use a plain comment.
 - `match` on many `Nat` literals with a recursive call can hit `maxRecDepth` in a compiled tool; an `if` chain avoids it.
 - `pkill -f <pattern>` can match the calling shell; kill only known PIDs.
+- A recursive `def` in a `TwinChecks` or `HeavyProofs` module fails `tools/ModuleAxioms.lean` (a `partial` `_unsafe_rec`); write it as a `List.foldl` over `List.range fuel` (track G, `runSchedStatePFixed`).
+- An exact-set tool (`twinsmoke`) is slow: about 7 min per 100 law samples at depth 3 (bound 3000).
 
 ## See Also
 

@@ -663,6 +663,20 @@
 - Updated: methodology/phase8-search.md (factual corrections: per-seed bounds of qsmoke/dqsmoke, sensitivity of latchsmoke/memosmoke, bracketsmoke distinct inputs, qsmoke pre-merge run has no effect, #3151 closed), methodology/agent-workflow.md (review log; bug kinds `doc` vs `doc-mismatch`), index.md
 - 10/10 FAITHFUL (0 proven, 7 refuted, 3 open). Batch 20 C2-C6 closed. Gate batch 8.1: PASS on C1 (CI green on `e37a72d`). C2-C5 (CE-0141 record and fixed twin, search sensitivity runs, `*.noPoll` middle class) before the Phase 8 gate.
 
+## [2026-12-14] ingest | Phase 8 batch 8.2 start
+- Added: raw/project-decisions/2026-12-14-phase8-batch2-start.md (decisions 74–75)
+- Updated: methodology/project-plan.md (Phase 8 status: batch 8.1 gate PASS on C1; batch 8.2 = tracks G and P), index.md
+
+## [2026-12-14] ingest | Phase 8 batch 8.1 gate: C1 closed
+- Added: raw/project-decisions/2026-12-14-phase8-batch1-gate-c1-closed.md
+- Updated: methodology/project-plan.md (batch 8.1 gate PASSED: CI `49321602532` on `e37a72d` green)
+
+## [2026-12-14] update | Phase 8 batch 8.2, track G: review 21 C2-C5 and gap search
+- Added: raw/project-decisions/2026-12-14-phase8-track-g-notes.md, raw/project-decisions/2026-12-14-phase8-track-g-logs.md
+- Updated: methodology/phase8-search.md (C2–C5 section, gap-search table, gotchas), cats-effect/scheduler-model.md (fixed twins as scheduler wrappers; surprise 4 triaged), cats-effect/semantics.md (CE-0141 likely intended, fixed twin), methodology/project-plan.md, index.md
+- C2 CE-0141 facts (#3151 closed 2022-09-24, feature commit 1b503eeda7, maybe_intended "Likely"); C3 `Proofs/Phase8/RacePairReportFixed.lean` (TwinChecks); C4 latchsmoke/memosmoke wrong functions; C5 bracketsmoke `bodypoll`, `*.noPoll` notes corrected.
+- Gap search: 4 new tools (twinsmoke, ressmoke, mrsmoke, fatalsmoke), 8 entries, no violation, no new bug.
+
 ## [2026-12-14] ingest | Phase 8 batch 8.2 track P: ranking and proof of tryHandoff
 - Added: raw/project-decisions/2026-12-14-phase8-track-p-ranking.md, raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md, methodology/phase8-proofs.md
 - Updated: lean/kernel-evaluation.md (free variables stop GMP; symbolic closure ids; abstract env; Elab.async false), cats-effect/queue-families-model.md (syncHandoff proven), methodology/phase8-search.md (See Also), index.md
