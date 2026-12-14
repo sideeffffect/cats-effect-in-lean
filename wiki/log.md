@@ -638,3 +638,8 @@
 - Added: raw/project-decisions/2026-12-14-review-batch-20-conditions-c2-c6-notes.md
 - Updated: cats-effect/dequeue-pqueue-model.md (fixed twin variant 70, `twin_oneSided`, statement 14, CE-0121 priority low), cats-effect/queue-families-model.md (`tryTakeN` mirror, `std.Queue.noLossTakeN` refuted, op `qTryTakeN`), cats-effect/mapref-model.md (C4, C5 done), cats-effect/semantics.md (CE-0130 as a contested point, deliberate), lean/certificate-checker.md (DequeueTwin result), index.md
 - C2 CE-0121 low, maybe_intended possible, `DequeueTakeNFixed`; C3 `DqQueueTwinV`, certificate of 1,085 states; C4 CE-0130 kind `doc`; C5 rows `todo`; C6 `qNoLossTakeN_refuted`, reproducer covers `Queue.unbounded`.
+
+## [2026-12-14] update | Queue tryTakeN difftest (review batch 20, C6)
+- Added: raw/cats-effect/2026-12-14-queue-trytaken-difftest.md
+- Updated: cats-effect/queue-families-model.md (counts), methodology/differential-testing.md, methodology/difftest-program-format.md (op `qTryTakeN`), index.md
+- 63,000 of 63,000 cases agree (seeds 11-13); `qTryTakeN` in 50,469 agreeing cases.
