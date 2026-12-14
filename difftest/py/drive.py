@@ -164,7 +164,9 @@ LIB_EXNS = ('IllegalStateException: supervisor already shutdown',
             'IllegalStateException: NonEmptyHotswap already finalized',
             'IllegalStateException: Hotswap already finalized',
             'IllegalStateException: Cannot swap after finalization',
-            'NoSuchElementException: None.get')
+            'NoSuchElementException: None.get',
+            # Phase 7, track M: `ofShardedImmutableMap` with a shard count below 1 (`MapRef.scala:62-63`)
+            'IllegalArgumentException: Shards count should be greater than zero')
 
 
 def scala_problem(s):

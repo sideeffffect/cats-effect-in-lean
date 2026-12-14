@@ -78,6 +78,11 @@ V2V_MIN = 0.03
 # gives the 50,000-case runs
 V2A_OPS = ('acGet',)
 V2A_MIN = 0.01
+# Format v2 (Phase 7, batch 7.4 track M): the `MapRef` scenario appended with its own RNG (`p_mr`,
+# about 8 %; `mrNew` and `mrGet` in all of them); opcount.py with `--boost tpl_mr=12.5` gives the
+# 50,000-case runs
+V2MR_OPS = ('mrNew', 'mrGet')
+V2MR_MIN = 0.03
 
 
 def check(cond, msg):
@@ -90,7 +95,7 @@ def main():
     t0 = time.time()
     # 1. type checker
     basic = [json.loads(x) for f in ('basic', 'syncstep', 'resource', 'queue', 'race', 'bracket', 'memoize', 'resuse', 'partraverse',
-                                            'semaphore', 'latch', 'queue2', 'supervisor')
+                                            'semaphore', 'latch', 'queue2', 'supervisor', 'mapref')
              for x in (drive.REPO / f'difftest/cases/{f}.jsonl').read_text().splitlines() if x.strip()]
     check(all(well_typed(c['prog']) for c in basic), f"type checker accepts all {len(basic)} golden cases")
     N1 = {'t': 'nat', 'v': 1}
@@ -134,6 +139,15 @@ def main():
         {'op': 'bind', 'x': 'r', 'e': {'op': 'refNew', 'v': N1}, 'k': {'op': 'semAvailable', 's': {'t': 'var', 'x': 'r'}}},
         {'op': 'bind', 'x': 'm', 'e': {'op': 'mutexNew'}, 'k': {'op': 'semAcquireN', 's': {'t': 'var', 'x': 'm'}, 'n': 1}},
         {'op': 'semNew', 'n': -1},
+        # format v2 (Phase 7, track M): a `MapRef` op on a `Ref`; an `Option` value to a defaulted
+        # ref; `d` on an `OptionOps` op; a setter applied to a value of the wrong type
+        {'op': 'bind', 'x': 'r', 'e': {'op': 'refNew', 'v': N1}, 'k': {'op': 'mrGet', 'm': {'t': 'var', 'x': 'r'}, 'k': N1}},
+        {'op': 'bind', 'x': 'm', 'e': {'op': 'mrNew', 'k': 0}, 'k': {'op': 'mrSet', 'm': {'t': 'var', 'x': 'm'}, 'k': N1,
+                                                                    'd': N1, 'v': {'t': 'right', 'v': N1}}},
+        {'op': 'bind', 'x': 'm', 'e': {'op': 'mrNew', 'k': 0}, 'k': {'op': 'mrUnsetKey', 'm': {'t': 'var', 'x': 'm'}, 'k': N1, 'd': N1}},
+        {'op': 'bind', 'x': 'm', 'e': {'op': 'mrNew', 'k': 0}, 'k': {'op': 'mrAccess', 'm': {'t': 'var', 'x': 'm'}, 'k': N1,
+         'x': 'x', 's': 's', 'e': {'op': 'mrSetter', 's': {'t': 'var', 'x': 's'}, 'v': N1}}},
+        {'op': 'mrNew', 'k': 5, 'init': [{'k': 1, 'v': N1}, {'k': 1, 'v': N1}]},
     ]
     for p in bad:
         try:
@@ -180,6 +194,9 @@ def main():
     v2acov = {op: sum(1 for c in a if drive._has_op(c['prog'], (op,))) / N for op in V2A_OPS}
     lowa = {op: f for op, f in v2acov.items() if f < V2A_MIN}
     check(not lowa, f"each format v2 op of track A (AtomicCell) in >= {V2A_MIN:.1%} of {N} cases {lowa}")
+    v2mrcov = {op: sum(1 for c in a if drive._has_op(c['prog'], (op,))) / N for op in V2MR_OPS}
+    lowmr = {op: f for op, f in v2mrcov.items() if f < V2MR_MIN}
+    check(not lowmr, f"each format v2 op of track M (MapRef) in >= {V2MR_MIN:.0%} of {N} cases {lowmr}")
     v2qcov = {op: sum(1 for c in a if drive._has_op(c['prog'], (op,))) / N for op in V2Q_OPS}
     lowq = {op: f for op, f in v2qcov.items() if f < V2Q_MIN}
     check(not lowq, f"each format v2 op of track Q (Queue) in >= {V2Q_MIN:.0%} of {N} cases {lowq}")

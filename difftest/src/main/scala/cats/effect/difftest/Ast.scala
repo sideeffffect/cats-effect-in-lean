@@ -34,6 +34,8 @@ enum Val:
   case VFut(id: Int) // v2 (Phase 7, track P7D): a `Future` (and the cancel action, if any) of a submission
   case VCell(id: Int) // v2 (Phase 7, track A): an `AtomicCell[IO, Val]`
   case VHs(id: Int) // v2 (Phase 7, track H): a `NonEmptyHotswap` or `Hotswap`
+  case VMapRef(id: Int) // v2 (Phase 7, track M): a `MapRef[IO, Int, Option[Val]]`
+  case VSetter(id: Int) // v2 (Phase 7, track M): the setter of an `access`
 
 /** An argument position: a literal value or a bound variable. */
 enum Atom:
@@ -196,6 +198,21 @@ enum Prog:
   case HsGet(h: Atom, y: String, e: Prog)
   /** `hsOf(h).clear.as(VUnit)` (kinds 1, 2). */
   case HsClear(h: Atom)
+  // ---- format v2 (Phase 7, track M): `std.MapRef`. Every op ends with one `.map(conv)`.
+  /** Factory `k` (0 `ofConcurrentHashMap`, 1 `inConcurrentHashMap`, 2 `MapRef.apply`, 3
+    * `ofScalaConcurrentTrieMap`, 4 `inScalaConcurrentTrieMap`, 5 `ofSingleImmutableMap(Map.from(init))`,
+    * 6 `inSingleImmutableMap(...)`, 7 `ofShardedImmutableMap(n)`, 8 `inShardedImmutableMap(n)`), then
+    * `.map(m => VMapRef(h.newMapRef(m)))`. */
+  case MrNew(k: Int, n: Int, init: List[(Long, Atom)])
+  /** `mrGet`, `mrSet`, `mrGetAndSet`, `mrUnsetKey`, `mrSetKeyValue`, `mrGetAndSetKeyValue`
+    * on `mapRefOf(m)(keyOf(k))` (`d`: `.withDefaultValue(d)` first). */
+  case MrVal(op: String, m: Atom, k: Atom, d: Option[Atom], v: Option[Atom])
+  /** The function ops (`mrUpdate`, `mrModify`, ...): the user function `fn`, wrapped. */
+  case MrFn(op: String, m: Atom, k: Atom, d: Option[Atom], fn: Int)
+  /** `IO.pure(x).flatMap(setterOf(s)).map(VBool(_))`. */
+  case MrSetter(s: Atom, v: Atom)
+  /** `ref.access.flatMap { case (o, set) => run(e, env + (x -> optVal(o)) + (s -> VSetter(...))) }`. */
+  case MrAccess(m: Atom, k: Atom, d: Option[Atom], x: String, s: String, e: Prog)
 
 /** A `Resource[IO, Val]` (format v1). It occurs only under `AllocatedCase`. */
 enum Res:

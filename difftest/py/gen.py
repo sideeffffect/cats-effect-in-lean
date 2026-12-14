@@ -38,7 +38,7 @@ import json
 import random
 import sys
 
-from typecheck import check_prog
+from typecheck import check_prog, MR_OPS, MR_FN_OPS, MR_ARG_OPS
 
 FORMAT_VERSION = 2
 MAX_LIMIT = 2**31 - 1  # Int.MaxValue: the largest syncStep limit
@@ -131,6 +131,9 @@ WEIGHTS = {
     # format v2 (Phase 7, track H): a `NonEmptyHotswap`/`Hotswap` scenario, appended by `gen_case`
     # with its own RNG (`p_hs`), like `parTraverseN`. The weight scales the probability (`--boost`).
     'tpl_hs': 1.0,
+    # format v2 (Phase 7, track M): a `MapRef` scenario, appended by `gen_case` with its own RNG
+    # (`p_mr`), like `parTraverseN`. The weight scales the probability (`--boost`).
+    'tpl_mr': 1.0,
 }
 
 # Other knobs (probabilities and ranges).
@@ -161,6 +164,7 @@ CONFIG = {
     'p_disp': 0.08,            # Phase 7, track P7D: append a Dispatcher part (own RNG, see gen_case)
     'p_ac': 0.02,              # Phase 7, track A: append an AtomicCell part (own RNG, see gen_case; small: selftest.py shrinks the largest case, 60 s bound)
     'p_hs': 0.08,              # Phase 7, track H: append a Hotswap part (own RNG, see gen_case)
+    'p_mr': 0.08,              # Phase 7, track M: append a MapRef part (own RNG, see gen_case)
     'p_par_traverse': 0.08,    # batch 6.3: append a `parTraverseN` part (own RNG, see gen_case)         # replay case gets a `runtime` field (auto-yield every few iterations)
 }
 
@@ -1198,6 +1202,87 @@ class Gen:
             child = {'op': 'seq', 'ps': self.ac_ops(cv, self.pick([(1, 2), (2, 3), (2, 4), (1, 5)])) + [{'op': 'pure', 'v': {'t': 'unit'}}]}
             body = {'op': 'bind', 'x': f, 'e': {'op': 'start', 'e': child}, 'k': body}
         return {'op': 'bind', 'x': c, 'e': make, 'k': body}
+
+    # ---- Phase 7, track M: `MapRef`
+    # user functions by shape: (plain value nat, `Option[nat]`) x (A => A, A => (A, B))
+    MR_FN = {('plain', 'upd'): [(3, 2), (1, 0), (1, 3)], ('plain', 'mod'): [(3, 5), (1, 4), (1, 3)],
+             ('opt', 'upd'): [(3, 10), (2, 11), (1, 0), (1, 14)], ('opt', 'mod'): [(3, 12), (2, 13), (1, 4), (1, 14)]}
+
+    def mr_val(self, plain):
+        """A value literal: a nat, or an `Option[nat]` (None = left unit)."""
+        n = {'t': 'nat', 'v': self.r.randint(0, 5)}
+        if plain:
+            return n
+        return {'t': 'left', 'v': {'t': 'unit'}} if self.r.random() < 0.3 else {'t': 'right', 'v': n}
+
+    def mr_op(self, mv, depth=0):
+        """One random `MapRef` op on keys 0..3; its result goes to the trace (`map fn1`)."""
+        i = self.pick([(0.8, 0), (1, 1), (1, 2), (1, 3), (1, 4), (1.1, 5), (1.1, 6), (1.3 if depth == 0 else 0, 7),
+                       (1, 8), (1, 9), (1.2, 10), (1.2, 11), (1, 12), (1, 13), (1.1, 14), (1.2, 15), (1.2, 16)])
+        p = {'op': MR_OPS[i], 'm': mv, 'k': {'t': 'nat', 'v': self.pick([(3, 0), (3, 1), (2, 2), (1, 3)])}}
+        if i <= 11 and self.r.random() < 0.2:
+            p['d'] = {'t': 'nat', 'v': self.pick([(3, 0), (1, 1), (1, 3)])}
+        plain = 'd' in p or i >= 13
+        if i in MR_ARG_OPS:
+            p['v'] = self.mr_val(plain)
+        if i in MR_FN_OPS:
+            p['fn'] = self.pick(self.MR_FN[('plain' if plain else 'opt', 'mod' if i in (4, 6, 10, 11, 16) else 'upd')])
+        if i == 7:
+            x, st = self.fresh('x'), self.fresh('s')
+            sv = {'t': 'var', 'x': st}
+            setv = lambda: {'op': 'map', 'e': {'op': 'mrSetter', 's': sv, 'v': self.mr_val(plain)}, 'fn': 1}
+            ps = [{'op': 'delay', 'fn': 1, 'arg': {'t': 'var', 'x': x}}]
+            for _ in range(self.pick([(3, 0), (2, 1), (1, 2)])):
+                ps.append(self.pick([(2, {'op': 'cede'}), (3, None)]) or self.mr_op(mv, depth + 1))
+            ps.append(setv())
+            if self.r.random() < 0.2:  # the setter runs twice
+                ps.append(setv())
+            p.update({'x': x, 's': st, 'e': {'op': 'seq', 'ps': ps}})
+            return p
+        return {'op': 'map', 'e': p, 'fn': 1}
+
+    def mr_ops(self, mv, n):
+        ps = []
+        for _ in range(n):
+            o = self.mr_op(mv)
+            ps.append({'op': 'attempt', 'e': o} if self.r.random() < 0.5 else o)
+            if self.r.random() < 0.3:
+                ps.append({'op': 'cede'})
+        return ps
+
+    def tpl_mr(self, env, size, ctx):
+        """A `MapRef` scenario of type unit: a map ref from one of the 9 factories (`mrNew`), 0-3
+        started fibers that run 1-5 ops each, the parent runs ops, cedes, cancels or joins the
+        fibers, then reads keys 0..3 (`map fn1`)."""
+        m = self.fresh('m')
+        mv = {'t': 'var', 'x': m}
+        k = self.pick([(2, 0), (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6), (1.5, 7), (1, 8)])
+        make = {'op': 'mrNew', 'k': k}
+        if k in (7, 8):
+            make['n'] = self.pick([(1, 0), (3, 1), (4, 2), (2, 3), (1, 5)])
+        if k in (5, 6):
+            keys = self.r.sample(range(4), self.r.randint(0, 3))
+            make['init'] = [{'k': x, 'v': self.mr_val(True)} for x in keys]
+        nf = self.pick([(1, 0), (3, 1), (3, 2), (2, 3)])
+        fs = [self.fresh('f') for _ in range(nf)]
+        tail = []
+        for f in fs:
+            fv = {'t': 'var', 'x': f}
+            tail += self.mr_ops(mv, self.pick([(1, 0), (2, 1), (2, 2)]))
+            r = self.r.random()
+            if r < 0.3:
+                tail += [{'op': 'cede'} for _ in range(self.pick([(2, 0), (2, 1), (1, 3)]))]
+                tail.append({'op': 'cancel', 'f': fv})
+            elif r < 0.8:
+                tail.append({'op': 'attempt', 'e': {'op': 'join', 'f': fv}})
+        tail += self.mr_ops(mv, self.pick([(1, 1), (2, 2), (1, 4)]))
+        for key in range(4):
+            tail.append({'op': 'map', 'e': {'op': 'mrGet', 'm': mv, 'k': {'t': 'nat', 'v': key}}, 'fn': 1})
+        body = {'op': 'seq', 'ps': tail}
+        for f in reversed(fs):
+            child = {'op': 'seq', 'ps': self.mr_ops(mv, self.pick([(1, 2), (2, 3), (2, 4), (1, 6)])) + [{'op': 'pure', 'v': {'t': 'unit'}}]}
+            body = {'op': 'bind', 'x': f, 'e': {'op': 'start', 'e': child}, 'k': body}
+        return {'op': 'bind', 'x': m, 'e': make, 'k': body}
 
     def tpl_disp(self, env, size, ctx):
         """A `Dispatcher` scenario of type unit: `dUse` (parallel or sequential, await random), a
@@ -2270,6 +2355,16 @@ def gen_case(seed, i, max_size=40, weights=None, config=None):
         g3.names = 100000
         g3.hs_ce = g.c['p_hs'] * w['tpl_hs'] >= 1
         extra = g3.tpl_hs({}, hr.randint(3, 12), {})
+        prog = {'op': 'seq', 'ps': [prog, extra]}
+        check_prog(prog)
+    # Phase 7, track M: append a `MapRef` scenario. Own RNG, so the rest of the case does not
+    # change; the probability scales with the template weight.
+    mr = random.Random(f"difftest-mapref:{seed}:{i}")
+    if prog.get('op') != 'syncStep' and mr.random() < g.c['p_mr'] * w['tpl_mr'] and \
+            case.get('maxSteps', 10000) > 5:
+        g3 = Gen(mr, weights, config)
+        g3.names = 130000
+        extra = g3.tpl_mr({}, mr.randint(3, 12), {})
         prog = {'op': 'seq', 'ps': [prog, extra]}
         check_prog(prog)
     case['prog'] = prog

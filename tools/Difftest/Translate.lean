@@ -16,6 +16,7 @@ import CatsEffectInLean.Std.CyclicBarrier
 import CatsEffectInLean.Std.Supervisor
 import CatsEffectInLean.Std.Dispatcher
 import CatsEffectInLean.Std.Hotswap
+import CatsEffectInLean.Std.MapRef
 
 /-!
 # Translation: difftest program → `Model.IO` + user environment
@@ -230,6 +231,16 @@ def userFn (fn : Nat) (v : Val) : Except Err Val :=
   | 7, .nat n => .ok (.bool (n == 0))
   | 8, .pair a _ => .ok a
   | 9, .pair _ b => .ok b
+  -- Phase 7, track M: functions on `Option` values (`VLeft(VUnit)` = `None`, `VRight(v)` = `Some(v)`)
+  | 10, .left _ => .ok (.right (.nat 0))
+  | 10, .right (.nat n) => .ok (.right (.nat (n + 1)))
+  | 11, .left _ | 11, .right _ => .ok (.left .unit)
+  | 12, .left x => .ok (.pair (.right (.nat 0)) (.left x))
+  | 12, .right (.nat n) => .ok (.pair (.right (.nat (n + 1))) (.right (.nat n)))
+  | 13, .left x => .ok (.pair (.left .unit) (.left x))
+  | 13, .right x => .ok (.pair (.left .unit) (.right x))
+  | 14, .left _ => .error (userErr 0)
+  | 14, .right (.nat c) => .error (userErr c)
   | _, _ => .error typeErr
 
 /-- `call(fn, v)` (`Interp.scala` `call`): emit `call`, then apply. -/
@@ -307,6 +318,52 @@ def mutexObj (env : List Val) (a : Atom) : Except TrErr Nat := do
 def cellObj (env : List Val) (a : Atom) : Except TrErr Nat := do
   match ← atomVal env a with
   | .fn k => if (CatsEffectInLean.Std.AtomicCell.cellOf? k).isSome then pure k else throw .typeError
+  | _ => throw .typeError
+
+/-- Phase 7, track M: `mapRefOf` (`Interp.scala`): the `MapRef` object id of an atom. -/
+def mapRefObj (env : List Val) (a : Atom) : Except TrErr Nat := do
+  match ← atomVal env a with
+  | .fn k => if (CatsEffectInLean.Std.MapRef.objOf? k).isSome then pure k else throw .typeError
+  | _ => throw .typeError
+
+/-- `keyOf` (`Interp.scala`): an `Int` key (`VNat(n)`, `n ≤ Int.MaxValue`). -/
+def mrKey (env : List Val) (a : Atom) : Except TrErr Nat := do
+  match ← atomVal env a with
+  | .nat k => if k ≤ maxLimit then pure k else throw .typeError
+  | _ => throw .typeError
+
+/-- The default of `withDefaultValue` as the mirror's argument (`.unit`: none). -/
+def mrDflt (env : List Val) : Option Atom → Except TrErr Val
+  | some a => do pure (.some (← atomVal env a))
+  | none => pure .unit
+
+/-- `optVal` (`Interp.scala`): `None` ↦ `VLeft(VUnit)`, `Some(v)` ↦ `VRight(v)`. -/
+def mrOptEnc : Val → Val
+  | .none => .left .unit
+  | .some v => .right v
+  | x => x
+
+/-- `valOpt` (`Interp.scala`): the inverse of `optVal` (`none`: a `TypeError`). -/
+def mrOptDec? : Val → Option Val
+  | .left .unit => some .none
+  | .right v => some (.some v)
+  | _ => none
+
+/-- `valOpt` at build time (a `TypeError` for another shape). -/
+def mrValOpt (x : Val) : Except TrErr Val :=
+  match mrOptDec? x with
+  | some o => pure o
+  | none => throw .typeError
+
+/-- `setterOf` (`Interp.scala`): the setter closure of an atom and whether it takes an `Option`
+(every setter except the one of a `withDefaultValue` ref). -/
+def setterOf (env : List Val) (a : Atom) : Except TrErr (Nat × Bool) := do
+  match ← atomVal env a with
+  | .fn sid =>
+    match CatsEffectInLean.Std.MapRef.ML.ofId? sid with
+    | some (.cSetter ..) | some (.lensSetter ..) => pure (sid, true)
+    | some (.dSetter ..) => pure (sid, false)
+    | _ => throw .typeError
   | _ => throw .typeError
 
 /-- `poll(io)` with the poll value `(m, f)`: `UnmaskRunLoop(io, m, f)` (`IOFiber.scala:564-567`),
@@ -746,6 +803,36 @@ def tr (R : Resource.REnv) : Prog → (node : Nat) → (env : List Val) → (vw 
     -- `cell.<op>(s => run(e, env + (x -> s)))`; `evalUpdate` then `.as(VUnit)`
     let io := CatsEffectInLean.Std.AtomicCell.opIO i (← cellObj env c) (.fn (cloId node .acEvalFn env))
     pure (if i == 5 then .map io (clo node .asUnit []) else io)
+  -- format v2 (Phase 7, track M): the mirror `Std/MapRef.lean`; every op ends with `.map(conv)`
+  | .mrNew f n init, node, env, _ => do
+    -- `Map.from(init)` (distinct keys), then the factory, then `.map(m => VMapRef(h.newMapRef(m)))`
+    let es ← init.mapM fun (kk, a) => do pure (Val.pair (.nat kk) (← atomVal env a))
+    pure (.map (CatsEffectInLean.Std.MapRef.factoryIO f n es) (clo node .mrHandle []))
+  | .mrVal i m k d v, node, env, _ => do
+    let mo ← mapRefObj env m
+    let kk ← mrKey env k
+    let dv ← mrDflt env d
+    let x ← atomVal env v
+    -- `set(valOpt(v))`, `getAndSet(valOpt(v))` of an `Option` ref: `valOpt` runs when Scala builds the term
+    let arg ← if d.isNone && (i == 1 || i == 2) then mrValOpt x else pure x
+    pure (.map (CatsEffectInLean.Std.MapRef.opIO i mo kk dv arg) (clo node .mrOut []))
+  | .mrFn i m k d _, node, env, _ => do
+    let mo ← mapRefObj env m
+    let kk ← mrKey env k
+    let dv ← mrDflt env d
+    -- the function needs no environment (`fn` is in the node)
+    let io := CatsEffectInLean.Std.MapRef.opIO i mo kk dv (.fn (cloId node .mrUserFn []))
+    pure (.map io (clo node .mrOut []))
+  | .mrAccess m k d _, node, env, _ => do
+    let mo ← mapRefObj env m
+    let kk ← mrKey env k
+    let dv ← mrDflt env d
+    pure (.flatMap (CatsEffectInLean.Std.MapRef.opIO 7 mo kk dv .unit) (clo node .mrAccK env))
+  | .mrSetter s v, node, env, _ => do
+    let (sid, opt) ← setterOf env s
+    let x ← atomVal env v
+    let x ← if opt then mrValOpt x else pure x
+    pure (.map (.flatMap (.pure x) (.user sid)) (clo node .mrOut []))
 
 
 /-- `I_R(r)`: the `Resource` term of a resource node (`Interp.scala` `res`). The `IO` programs
