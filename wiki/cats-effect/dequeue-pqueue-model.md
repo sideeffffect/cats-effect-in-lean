@@ -1,7 +1,7 @@
 # Dequeue and PQueue model, CE-0120, CE-0121
 
 > Sources: Cats Effect v3.7.1 (`std/.../Dequeue.scala`, `std/.../PQueue.scala`, `std/.../QueueSink.scala`, `std/.../QueueSource.scala`, `std/.../internal/BankersQueue.scala`, `std/.../internal/BinomialHeap.scala`); own Lean, difftest, kernel and reproducer runs, 2026-12-14
-> Raw: [Track D notes](../../raw/cats-effect/2026-12-14-track-d-dequeue-pqueue-notes.md); [Track D notes 2: CE-0121, smoke, run limits](../../raw/cats-effect/2026-12-14-track-d-ce0121-notes.md)
+> Raw: [Track D notes](../../raw/cats-effect/2026-12-14-track-d-dequeue-pqueue-notes.md); [Track D notes 2: CE-0121, smoke, run limits](../../raw/cats-effect/2026-12-14-track-d-ce0121-notes.md); [Track D notes 3: Queue gap, merge with track M](../../raw/cats-effect/2026-12-14-track-d-queue-trytaken-gap.md)
 
 ## Overview
 
@@ -58,7 +58,7 @@ Statements 3–7, 3b and 10–13, 10b quantify over all scripts, cancel plans, c
 
 ## CE-0121
 
-A canceled `tryTake*N` loses elements. `Dequeue#_tryTakeN` (D:359-377) and the default `QueueSource.tryTakeN` (`QueueSource.scala:61-77`, used by `PQueue`) loop over `tryTake` with no mask. A cancel between two steps drops the accumulator: the elements are out of the queue and nobody has them. The atomic test pattern `uncancelable(poll => poll(op).map(record))` does not help, because the cancel takes effect inside `poll`. The twin `BoundedAsyncQueue#tryTakeN` (`Queue.scala:700-705`, one `F.delay`) loses nothing. `Queue.unbounded[IO]` has no override and loses elements too; track Q's `Queue` model has no `tryTakeN`, so its `noLoss` does not cover this.
+A canceled `tryTake*N` loses elements. `Dequeue#_tryTakeN` (D:359-377) and the default `QueueSource.tryTakeN` (`QueueSource.scala:61-77`, used by `PQueue`) loop over `tryTake` with no mask. A cancel between two steps drops the accumulator: the elements are out of the queue and nobody has them. The atomic test pattern `uncancelable(poll => poll(op).map(record))` does not help, because the cancel takes effect inside `poll`. The twin `BoundedAsyncQueue#tryTakeN` (`Queue.scala:700-705`, one `F.delay`) loses nothing. `Queue.unbounded[IO]` has no override and loses elements too; track Q's `Queue` model has no `tryTakeN`, so its `noLoss` does not cover this. This is an open item in [Queue families model](queue-families-model.md).
 
 Found by `lake exe dqsmoke`: 24 `noLoss` failures in 3 × 6000 random-schedule runs, all in scripts with `tryTake*N`. Lean witness: `bounded(10)`, `tryOffer 1, tryOffer 2, tryTakeN 2`, cancel at once, schedule 5 × `pick 0`, `preempt`, 21 × `pick 0`, `preempt`. The FIFO schedule never shows it: the cancel needs preemption points. Real output (v3.7.1 and series/3.x `de84c01`): 20/20 trials lose elements for each `Dequeue` and `PQueue`, and 0/20 for `Queue.bounded(60000)`. Priority medium. Issue #2920 states the rule for `take`. Record: `bugs/CE-0121.yaml`; reproducer `reproducers/CE-0121/Repro.scala`.
 
@@ -103,7 +103,7 @@ Each row: `¬ DqSeqSpecV (vcode i w)` (or `PqSeqSpecV`) from one kernel run of `
 | `pqTryOfferN` | 42,502 | 42,606 | 28,281 | 113,389 |
 | `pqTryTakeN` | 59,545 | 59,617 | 39,717 | 158,879 |
 
-Every op is above 50,000 over three seeds (minimum `dqTakeFront`, 62,707). Method notes: [Differential testing](../methodology/differential-testing.md), section "Format v2, track D".
+Every op is above 50,000 over three seeds (minimum `dqTakeFront`, 62,707). Generator name bases (`gen.py`): dequeue 120000, pqueue 140000 (moved from 130000 in the merge with track M, which uses 130000 for MapRef). `fresh` does not draw from the RNG, so the move does not change the generated programs. Method notes: [Differential testing](../methodology/differential-testing.md), section "Format v2, track D".
 
 ## See Also
 

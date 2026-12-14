@@ -81,6 +81,8 @@ Review batch 14 C1 (2026-11-15): battery variant `dropsHonest` (`tryOffer` alway
 
 Open points: proofs need invariants over `SchedP` runs (as the Phase 6 entries). No linearizability statement yet (only the sequential twin and FIFO). `mapK` (`Q:51-58`, open issue #4483), `tryTakeN`/`tryOfferN`, `unsafeBounded`, `unsafeUnbounded` are not mirrored.
 
+Open item (track D, 2026-12-14): CE-0121 also affects `Queue.unbounded[IO]`. `UnboundedAsyncQueue` (`Q:871`) has no `tryTakeN` override, so it uses the unmasked loop of `QueueSource.tryTakeN` (`QueueSource.scala:61-77`), and a cancel between two steps loses elements. This model has no `tryTakeN`, so its `noLoss` does not cover the case. To do: mirror `QueueSource.tryTakeN` and the atomic `BaseBoundedAsyncQueue#tryTakeN` (`Q:700-705`), add it to the harness, and settle `noLoss` with it. Details: [Dequeue and PQueue model](dequeue-pqueue-model.md#ce-0121), [raw note](../../raw/cats-effect/2026-12-14-track-d-queue-trytaken-gap.md).
+
 Review batch 12 ([review](../../review/2026-11-15-review-batch-12.md)): both `fifo` entries FAITHFUL (per remover, per producer). The new events (script index, `offerStart` inside the mask) do not change the meaning of `noLoss`, `noDup`, `noDeadlock`, `twinSeq`. `Concurrent.takerLiveness` HOLLOW: the root ignores the join outcome of each consumer, so a `Synchronous#take` that always raises meets every `Concurrent` statement (`twinSeq` has no `synchronous` pair). `Async.takerLiveness` FAITHFUL with the same weakness (`twinSeq` catches it). Fix: record the join outcomes and claim `Succeeded` for the joined consumers that the plan does not cancel. Low: the two `FailureSignal` inventory rows keep "modelled as part of its public caller".
 
 ## Difftest (format v2)

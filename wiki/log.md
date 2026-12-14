@@ -617,3 +617,8 @@
 ## [2026-12-14] update | Track D difftest counts
 - Updated: methodology/differential-testing.md (section "Format v2, track D", raw links, See Also), cats-effect/dequeue-pqueue-model.md (counts table), index.md
 - 180,000 generated cases agree (seeds 1-3, model of commit 31e3366); minimum per op 62,707 (dqTakeFront).
+
+## [2026-12-14] update | Track D: merge with track M, Queue tryTakeN gap
+- Merged origin/main (track M, 37f176f) into track D; both sides kept. `gen.py`: pqueue name base 130000 → 140000 (MapRef uses 130000).
+- Added: raw/cats-effect/2026-12-14-track-d-queue-trytaken-gap.md
+- Updated: cats-effect/queue-families-model.md (open item: CE-0121 also affects `Queue.unbounded`; the model has no `tryTakeN`), cats-effect/dequeue-pqueue-model.md (name bases, link), index.md
