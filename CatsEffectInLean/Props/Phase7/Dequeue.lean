@@ -62,6 +62,14 @@ Events (tag): 0 `offered x`, 1 `took x`, 2 `tryTook r`, 3 `tryOffered (x, b)`, 4
    leaves the order of equal priorities undefined, so the statement needs antisymmetry).
 10. `noLoss`, 11. `noDup`, 12. `noDeadlock`, 13. `takerLiveness`: for every `le` (the heap never
    drops or copies an element, whatever the order answers).
+
+`Queue` (track Q mirror, review batch 20, C6):
+
+14. `qNoLossTakeN`: `noLoss` of statement 3 for the `Queue` kinds, with `tryTakeN` in the scripts
+   (default loop `QueueSource.scala:61-77`; atomic override `Queue.scala:700-737`). Refuted
+   (CE-0121, `Queue.unbounded`).
+
+Statement 8 has a variant parameter (`DqQueueTwinV v`, review batch 20, C3).
 -/
 
 namespace CatsEffectInLean.Props.Phase7.Dequeue

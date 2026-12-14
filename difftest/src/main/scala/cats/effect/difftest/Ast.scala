@@ -131,6 +131,8 @@ enum Prog:
   case QTryTake(q: Atom)
   /** `queueOf(q).size.map(n => VNat(n))`. */
   case QSize(q: Atom)
+  /** `queueOf(q).tryTakeN(if (n == 0) None else Some(n))` as a pair list (review batch 20, C6). */
+  case QTryTakeN(q: Atom, n: Int)
   // ---- format v2 (Phase 7, track S): `std.Semaphore`, `std.Mutex`
   /** `Semaphore[IO](n).map(s => VSem(h.newSem(s)))`. */
   case SemNew(n: Long)

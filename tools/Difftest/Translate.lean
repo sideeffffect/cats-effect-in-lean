@@ -642,6 +642,8 @@ def tr (R : Resource.REnv) : Prog → (node : Nat) → (env : List Val) → (vw 
   | .qTake q, _, env, _ => do pure (CatsEffectInLean.Std.QueueFactory.takeIO (← queueObj env q))
   | .qTryTake q, node, env, _ => do
     pure (.map (CatsEffectInLean.Std.QueueFactory.tryTakeIO (← queueObj env q)) (clo node .optEither []))
+  | .qTryTakeN q k, node, env, _ => do
+    pure (.map (CatsEffectInLean.Std.QueueFactory.tryTakeNIO (← queueObj env q) k) (clo node .ptList []))
   | .qSize q, node, env, _ => do
     pure (.map (CatsEffectInLean.Std.QueueFactory.sizeIO (← queueObj env q)) (clo node .qNat []))
   -- format v2 (Phase 7, track D): `Std/Dequeue.lean`, `Std/PQueue.lean`

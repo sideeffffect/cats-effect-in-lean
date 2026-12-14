@@ -60,37 +60,42 @@ maybe_intended: >
   can call it a best-effort convenience method.
 reproducer: reproducers/CE-0121/Repro.scala
 output:
-  # v3.7.1, scripts/run_reproducers.sh CE-0121 (scala-cli), 2026-12-14
+  # v3.7.1, scripts/run_reproducers.sh CE-0121 (scala-cli), 2026-12-14 (rerun after review batch 20, C6:
+  # Queue.unbounded in the verdict, Queue.bounded(70000) printed)
   v3.7.1: |
     Dequeue.unbounded: baseline without cancel N - got - size = 0
-    Dequeue.unbounded: trials with lost elements 20/20, lost per trial List(181, 177, 8, 93, 310, 167, 63, 204, 9, 102, 58, 78, 203, 136, 134, 107, 82, 174, 11, 11)
+    Dequeue.unbounded: trials with lost elements 20/20, lost per trial List(95, 208, 10, 94, 234, 60, 79, 245, 163, 43, 35, 150, 96, 17, 270, 133, 47, 56, 87, 226)
     Dequeue.bounded(N): baseline without cancel N - got - size = 0
-    Dequeue.bounded(N): trials with lost elements 20/20, lost per trial List(204, 198, 165, 179, 25, 210, 227, 211, 412, 416, 265, 351, 157, 204, 462, 38, 146, 100, 146, 72)
+    Dequeue.bounded(N): trials with lost elements 20/20, lost per trial List(117, 101, 217, 19, 50, 261, 112, 96, 104, 221, 238, 331, 150, 225, 221, 216, 170, 164, 291, 109)
     PQueue.unbounded: baseline without cancel N - got - size = 0
-    PQueue.unbounded: trials with lost elements 20/20, lost per trial List(5, 8, 30, 93, 62, 17, 35, 16, 101, 149, 89, 154, 149, 66, 15, 188, 59, 42, 113, 19)
+    PQueue.unbounded: trials with lost elements 20/20, lost per trial List(15, 10, 7, 17, 204, 33, 39, 87, 105, 62, 108, 41, 187, 63, 14, 45, 74, 33, 141, 13)
     PQueue.bounded(N): baseline without cancel N - got - size = 0
-    PQueue.bounded(N): trials with lost elements 20/20, lost per trial List(65, 122, 61, 121, 228, 113, 96, 129, 67, 57, 93, 47, 49, 121, 101, 34, 146, 54, 72, 73)
+    PQueue.bounded(N): trials with lost elements 20/20, lost per trial List(204, 38, 174, 31, 13, 204, 204, 204, 24, 12, 204, 204, 204, 204, 204, 204, 55, 204, 204, 204)
     Queue.bounded(N) (twin, BoundedAsyncQueue): baseline without cancel N - got - size = 0
     Queue.bounded(N) (twin, BoundedAsyncQueue): trials with lost elements 0/20, lost per trial List(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
     Queue.unbounded (also affected): baseline without cancel N - got - size = 0
-    Queue.unbounded (also affected): trials with lost elements 20/20, lost per trial List(23058, 13186, 4384, 4042, 4137, 7822, 8212, 4805, 4386, 4530, 4116, 4468, 4920, 4207, 5516, 4853, 4458, 8050, 3870, 4354)
+    Queue.unbounded (also affected): trials with lost elements 19/20, lost per trial List(0, 8640, 30340, 37376, 2558, 4368, 1049, 9545, 6458, 8593, 6170, 6110, 4621, 510, 7016, 5211, 7728, 16225, 4632, 5376)
+    Queue.bounded(70000) (BoundedQueue, Concurrent family): baseline without cancel N - got - size = 0
+    Queue.bounded(70000) (BoundedQueue, Concurrent family): trials with lost elements 20/20, lost per trial List(2, 2, 31, 28, 24, 43, 49, 83, 37, 23, 34, 50, 31, 30, 45, 56, 27, 28, 39, 44)
     REPRODUCED CE-0121
   # series/3.x = 3.7.1-89-de84c01 (publishLocal snapshot of origin/series/3.x head
   # de84c01f76b2f42fcee9d43aba66c82992add103; Dequeue.scala, PQueue.scala, QueueSource.scala,
   # Queue.scala and IOFiber.scala unchanged on series/3.x since v3.7.1)
   series/3.x: |
     Dequeue.unbounded: baseline without cancel N - got - size = 0
-    Dequeue.unbounded: trials with lost elements 20/20, lost per trial List(224, 2, 132, 235, 104, 125, 163, 92, 111, 191, 198, 134, 188, 170, 108, 120, 194, 218, 52, 100)
+    Dequeue.unbounded: trials with lost elements 20/20, lost per trial List(98, 10, 204, 73, 71, 204, 204, 237, 65, 204, 95, 193, 108, 71, 14, 16, 98, 28, 170, 65)
     Dequeue.bounded(N): baseline without cancel N - got - size = 0
-    Dequeue.bounded(N): trials with lost elements 20/20, lost per trial List(118, 76, 121, 89, 71, 176, 94, 138, 379, 204, 187, 186, 106, 164, 163, 119, 258, 146, 115, 94)
+    Dequeue.bounded(N): trials with lost elements 20/20, lost per trial List(204, 140, 46, 192, 204, 71, 89, 23, 204, 204, 143, 130, 142, 204, 204, 204, 204, 196, 1072, 115)
     PQueue.unbounded: baseline without cancel N - got - size = 0
-    PQueue.unbounded: trials with lost elements 20/20, lost per trial List(18, 4, 62, 111, 33, 78, 17, 129, 97, 45, 66, 58, 63, 37, 193, 232, 165, 74, 57, 22)
+    PQueue.unbounded: trials with lost elements 20/20, lost per trial List(3, 9, 13, 260, 45, 101, 65, 23, 46, 102, 31, 51, 91, 15, 65, 22, 133, 66, 83, 123)
     PQueue.bounded(N): baseline without cancel N - got - size = 0
-    PQueue.bounded(N): trials with lost elements 20/20, lost per trial List(157, 79, 37, 166, 48, 25, 78, 50, 52, 19, 21, 61, 108, 105, 189, 164, 146, 48, 204, 45)
+    PQueue.bounded(N): trials with lost elements 20/20, lost per trial List(2, 37, 35, 11, 165, 9, 164, 13, 42, 63, 13, 76, 17, 203, 16, 16, 65, 110, 138, 123)
     Queue.bounded(N) (twin, BoundedAsyncQueue): baseline without cancel N - got - size = 0
     Queue.bounded(N) (twin, BoundedAsyncQueue): trials with lost elements 0/20, lost per trial List(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
     Queue.unbounded (also affected): baseline without cancel N - got - size = 0
-    Queue.unbounded (also affected): trials with lost elements 20/20, lost per trial List(14731, 7174, 7862, 4311, 3786, 6348, 9433, 4105, 4903, 4587, 4665, 4157, 4658, 6135, 8594, 5236, 7766, 4446, 8791, 7296)
+    Queue.unbounded (also affected): trials with lost elements 20/20, lost per trial List(6069, 3397, 4015, 3944, 2530, 2146, 4149, 4334, 3486, 3680, 4415, 2106, 2952, 1846, 2682, 1921, 2074, 2263, 4388, 4393)
+    Queue.bounded(70000) (BoundedQueue, Concurrent family): baseline without cancel N - got - size = 0
+    Queue.bounded(70000) (BoundedQueue, Concurrent family): trials with lost elements 20/20, lost per trial List(2, 10, 2, 2, 2, 29, 70, 35, 30, 31, 16, 28, 42, 61, 41, 22, 39, 54, 16, 40)
     REPRODUCED CE-0121
 expected: |
   lost = 0 in every trial for every structure (each element is either still in the queue or in the
@@ -125,11 +130,11 @@ duplicates:
     - "gh search issues 'Queue cancel lose elements' --repo typelevel/cats-effect (2026-12-14): no result"
     - "gh search prs 'tryTakeN' --repo typelevel/cats-effect (2026-12-14): #3930, #2917, #3003, #2885, #2918, #2726, #2670; none makes the loop uncancelable"
 lean:
-  property: CatsEffectInLean.Props.Phase7.Dequeue.dqNoLoss, CatsEffectInLean.Props.Phase7.Dequeue.pqNoLoss
-  theorem: CatsEffectInLean.Proofs.Phase7.dqNoLoss_refuted, CatsEffectInLean.Proofs.Phase7.pqNoLoss_refuted
-  registry: CatsEffectInLean/Registry.lean (std.Dequeue.noLoss, std.PQueue.noLoss, refuted)
+  property: CatsEffectInLean.Props.Phase7.Dequeue.dqNoLoss, CatsEffectInLean.Props.Phase7.Dequeue.pqNoLoss, CatsEffectInLean.Props.Phase7.Dequeue.qNoLossTakeN
+  theorem: CatsEffectInLean.Proofs.Phase7.dqNoLoss_refuted, CatsEffectInLean.Proofs.Phase7.pqNoLoss_refuted, CatsEffectInLean.Proofs.Phase7.qNoLossTakeN_refuted
+  registry: CatsEffectInLean/Registry.lean (std.Dequeue.noLoss, std.PQueue.noLoss, std.Queue.noLossTakeN, refuted)
   run: "Proofs/Phase7/DequeueTakeN.lean: Dequeue.bounded(10) / PQueue.bounded(10), one fiber: tryOffer(1), tryOffer(2), tryTakeN(Some(2)), each in uncancelable(poll => poll(op).map(record)); plan [(0, 0)] (the root cancels the fiber at once), then the drain. Schedule takeNCs (5 x pick 0, preempt, 21 x pick 0, preempt), fuel 3000, kernel: Succeeded, offered [1, 2], removed (records and drain) lack one element."
   ordinary_inputs: "The input is ordinary (two elements, one fiber, one cancel). For scripts without tryTake*N the claim is stated again as std.Dequeue.noLossNoTakeN and std.PQueue.noLossNoTakeN (open; smoke test: 0 failures in 3 x 6000 runs). The difftest cannot show this bug: it compares by refinement and its programs do not cancel a fiber inside tryTakeN at a chosen step."
   fixed_twin: "variant 70 (vFixedTakeN) of Std/Dequeue.lean and Std/PQueue.lean (not Cats Effect code): the tryTake*N loop runs in uncancelable(_ => loop(0, limit, Nil)), the possible_fix. On the refuting input (bounded(10), tryOffer 1, tryOffer 2, tryTakeN(Some 2), cancel at once) it meets noLoss for Dequeue and PQueue on 11 schedules (default, takeNCs, two preemptions at a in {5, 6, 7}, b in {21, 24, 27}); v3.7.1 fails the same check (Proofs/Phase7/DequeueTakeNFixed.lean, TwinChecks, all_checks; kernel, 17 s, 1.3 GB)."
   found_by: "lake exe dqsmoke (tools/DqSmoke): 24 noLoss failures in 3 x 6000 random-schedule runs, all with tryTake*N in a canceled script."
-  queue_model: "Track Q's Queue model (Props/Phase7/Queue.lean) has no tryTakeN, so std.Queue.*.noLoss does not cover Queue.unbounded#tryTakeN; the reproducer shows it on the real library."
+  queue_model: "Review batch 20, C6: track Q's Queue model now mirrors tryTakeN (QueueFactory.tryTakeNIO: the QueueSource.tryTakeN loop for AbstractQueue, Synchronous and UnboundedAsyncQueue; the atomic BaseBoundedAsyncQueue#tryTakeN override, Queue.scala:700-737). std.Queue.noLossTakeN (CatsEffectInLean.Props.Phase7.Dequeue.qNoLossTakeN) is refuted by CatsEffectInLean.Proofs.Phase7.qNoLossTakeN_refuted (Proofs/Phase7/DequeueTakeN.lean): Queue.unbounded, the same script, schedule takeNCsQ (4 x pick 0, preempt, 16 x pick 0, preempt). The reproducer also shows Queue.bounded(70000) (BoundedQueue, Concurrent family) losing elements."

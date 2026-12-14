@@ -40,7 +40,7 @@ Phase 7, batch 7.4, track M (decision 71). Mirror of `std.MapRef[IO, K, Option[V
 - Reproduced on v3.7.1, `series/3.x`, `series/3.7.x` (`reproducers/CE-0130/Repro.scala`).
 - Likely intended: PR #2901 (merged 2022-06-16) chose to "invalidate the B writes unconditionally"; PR #4116 (2024-08-20) relaxed `access` in the map implementations. Priority low: a doc and twin mismatch.
 
-- Review batch 20: deliberate behaviour. Commit `5d95d65ffa` ("Relax LensRef constraints", 2022-04-18) removed the per-key check `lensGet(a) eq snapshotB` from `LensRef.access`. Record CE-0130 as a documentation gap, not a library bug (condition C4). `MR:27` is the "total map" line (records cite `:28`).
+- Review batch 20: deliberate behaviour. Commit `5d95d65ffa` ("Relax LensRef constraints", 2022-04-18) removed the per-key check `lensGet(a) eq snapshotB` from `LensRef.access`. Record CE-0130 as a documentation gap, not a library bug (condition C4). `MR:27` is the "total map" line. Done by track F: `kind: doc`, citations `:28` → `:27`, refutation kept; the two `MapRefInvariant` inventory rows are `todo` (C5) ([C2-C6 notes](../../raw/project-decisions/2026-12-14-review-batch-20-conditions-c2-c6-notes.md)).
 - The 4-key limit of the identity model does not narrow a statement: identity matters only for the `access` setter after a write in its window, and the `seqSpec` domain writes a different value there (review batch 20, flag 5).
 
 ## Results (2026-12-14)

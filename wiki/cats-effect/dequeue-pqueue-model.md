@@ -1,7 +1,7 @@
 # Dequeue and PQueue model, CE-0120, CE-0121
 
 > Sources: Cats Effect v3.7.1 (`std/.../Dequeue.scala`, `std/.../PQueue.scala`, `std/.../QueueSink.scala`, `std/.../QueueSource.scala`, `std/.../internal/BankersQueue.scala`, `std/.../internal/BinomialHeap.scala`); own Lean, difftest, kernel and reproducer runs, 2026-12-14
-> Raw: [Track D notes](../../raw/cats-effect/2026-12-14-track-d-dequeue-pqueue-notes.md); [Track D notes 2: CE-0121, smoke, run limits](../../raw/cats-effect/2026-12-14-track-d-ce0121-notes.md); [Track D notes 3: Queue gap, merge with track M](../../raw/cats-effect/2026-12-14-track-d-queue-trytaken-gap.md); [Review batch 20 notes](../../raw/project-decisions/2026-12-14-review-batch-20-notes.md)
+> Raw: [Track D notes](../../raw/cats-effect/2026-12-14-track-d-dequeue-pqueue-notes.md); [Track D notes 2: CE-0121, smoke, run limits](../../raw/cats-effect/2026-12-14-track-d-ce0121-notes.md); [Track D notes 3: Queue gap, merge with track M](../../raw/cats-effect/2026-12-14-track-d-queue-trytaken-gap.md); [Review batch 20 notes](../../raw/project-decisions/2026-12-14-review-batch-20-notes.md); [C2-C6 notes](../../raw/project-decisions/2026-12-14-review-batch-20-conditions-c2-c6-notes.md)
 
 ## Overview
 
@@ -11,12 +11,13 @@ Phase 7, batch 7.4, track D. Mirrors of `std.Dequeue` (`BoundedDequeue` on `Bank
 
 | File | Content |
 |---|---|
-| `CatsEffectInLean/Std/Dequeue.lean` | Mirror (`DL` closures, `opIO`, `newIO`); variants `vcode i w` and the fixed twin `vFixed = 50` |
+| `CatsEffectInLean/Std/Dequeue.lean` | Mirror (`DL` closures, `opIO`, `newIO`); variants `vcode i w`, the fixed twins `vFixed = 50` (CE-0120) and `vFixedTakeN = 70` (CE-0121) |
 | `CatsEffectInLean/Std/PQueue.lean` | Mirror (`PL` closures, binomial heap as `Val` trees); variants; `natLe` |
 | `CatsEffectInLean/Props/Phase7/Dequeue.lean` | Harness (one for Dequeue, PQueue and the track Q twin), the 13 statements |
 | `CatsEffectInLean/Proofs/Phase7/DequeueFrontN.lean` | `dqAtFront_refuted` (CE-0120, default build) |
 | `Proofs/Phase7/DequeueTakeN.lean` | `dqNoLoss_refuted`, `pqNoLoss_refuted` (CE-0121, default build) |
-| `Proofs/Phase7/DequeueFrontNFixed.lean` | Fixed-twin check (lean_lib `TwinChecks`) |
+| `Proofs/Phase7/DequeueFrontNFixed.lean`, `DequeueTakeNFixed.lean` | Fixed-twin checks of CE-0120 and CE-0121 (lean_lib `TwinChecks`) |
+| `Proofs/Phase7/DequeueTwin.lean`, `DequeueTwinCert.lean` | `twin_oneSided`: certificate refutation of a one-sided `queueTwin` variant (lean_lib `HeavyProofs`) |
 | `Proofs/Phase7/DequeueDefs.lean` | Break lemmas `dq_breaks`, `pq_breaks`, `noLoss_breaks`, `noLossOps_breaks`, ... (default build) |
 | `Proofs/Phase7/DequeueBattery{A,B,C}.lean`, `DequeueWitness.lean` | Kernel runs (lean_lib `HeavyProofs`, decision 69) |
 | `tools/DqSmoke/Main.lean` | `lake exe dqsmoke`: random-schedule smoke of the statements |
@@ -36,15 +37,16 @@ Phase 7, batch 7.4, track D. Mirrors of `std.Dequeue` (`BoundedDequeue` on `Bank
 |---|---|---|---|
 | 1 | `std.Dequeue.seqSpec` | open | `dqSeq_sat`; battery A, B (58 rows) |
 | 2 | `std.Dequeue.tryOfferFrontN.atFront` | **refuted** (CE-0120) | `dqAtFront_refuted`; fixed twin `DequeueFrontNFixed.all_checks` |
-| 3 | `std.Dequeue.noLoss` | **refuted** (CE-0121) | `dqNoLoss_refuted` (`DequeueTakeN`) |
+| 3 | `std.Dequeue.noLoss` | **refuted** (CE-0121) | `dqNoLoss_refuted` (`DequeueTakeN`); fixed twin `DequeueTakeNFixed.all_checks` |
 | 3b | `std.Dequeue.noLossNoTakeN` | open | `dqNoLoss_sat`; `takeFront` doubles |
 | 4 | `std.Dequeue.noDup` | open | `dqNoDup_sat`; `offerBack` doubles |
 | 5 | `std.Dequeue.fifo` | open | `dqFifo_sat`; `offerBack` doubles |
 | 6 | `std.Dequeue.noDeadlock` | open | `dqNoDeadlock_sat`; `bounded` hangs |
 | 7 | `std.Dequeue.takerLiveness` | open | `dqLive_sat`; `offerBack` drops |
-| 8 | `std.Dequeue.queueTwin` | open | `dqTwin_sat`; `takeFront` drops differs |
+| 8 | `std.Dequeue.queueTwin` | open | `dqTwin_sat`; `takeFront` drops differs; `twin_oneSided` (`DqQueueTwinV (vcode 2 2)` false, kernel certificate); companion `seqSpec` |
 | 9 | `std.PQueue.seqSpec` | open | `pqSeq_sat`; battery C (30 rows) |
-| 10 | `std.PQueue.noLoss` | **refuted** (CE-0121) | `pqNoLoss_refuted` (`DequeueTakeN`) |
+| 10 | `std.PQueue.noLoss` | **refuted** (CE-0121) | `pqNoLoss_refuted` (`DequeueTakeN`); fixed twin `DequeueTakeNFixed.all_checks` |
+| 14 | `std.Queue.noLossTakeN` (track Q mirror) | **refuted** (CE-0121) | `qNoLossTakeN_refuted` (`DequeueTakeN`, `Queue.unbounded`) |
 | 10b | `std.PQueue.noLossNoTakeN` | open | `pqNoLoss_sat`; `take` doubles |
 | 11 | `std.PQueue.noDup` | open | `pqNoDup_sat`; `offer` doubles |
 | 12 | `std.PQueue.noDeadlock` | open | `pqNoDeadlock_sat`; `bounded` hangs |
@@ -58,15 +60,21 @@ Statements 3–7, 3b and 10–13, 10b quantify over all scripts, cancel plans, c
 
 ## CE-0121
 
-A canceled `tryTake*N` loses elements. `Dequeue#_tryTakeN` (D:359-377) and the default `QueueSource.tryTakeN` (`QueueSource.scala:61-77`, used by `PQueue`) loop over `tryTake` with no mask. A cancel between two steps drops the accumulator: the elements are out of the queue and nobody has them. The atomic test pattern `uncancelable(poll => poll(op).map(record))` does not help, because the cancel takes effect inside `poll`. The twin `BoundedAsyncQueue#tryTakeN` (`Queue.scala:700-705`, one `F.delay`) loses nothing. `Queue.unbounded[IO]` has no override and loses elements too; track Q's `Queue` model has no `tryTakeN`, so its `noLoss` does not cover this. This is an open item in [Queue families model](queue-families-model.md).
+A canceled `tryTake*N` loses elements. `Dequeue#_tryTakeN` (D:359-377) and the default `QueueSource.tryTakeN` (`QueueSource.scala:61-77`, used by `PQueue`) loop over `tryTake` with no mask. A cancel between two steps drops the accumulator: the elements are out of the queue and nobody has them. The atomic test pattern `uncancelable(poll => poll(op).map(record))` does not help, because the cancel takes effect inside `poll`. The twin `BoundedAsyncQueue#tryTakeN` (`Queue.scala:700-705`, one `F.delay`) loses nothing. `Queue.unbounded[IO]` and `BoundedQueue` (`Queue.bounded(n)` for n = 1 or n ≥ 65534) have no override and lose elements too. Since review batch 20 (C6) the track Q model mirrors `tryTakeN`, and `std.Queue.noLossTakeN` is refuted (see [Queue families model](queue-families-model.md#trytaken-review-batch-20-c6)).
 
-Found by `lake exe dqsmoke`: 24 `noLoss` failures in 3 × 6000 random-schedule runs, all in scripts with `tryTake*N`. Lean witness: `bounded(10)`, `tryOffer 1, tryOffer 2, tryTakeN 2`, cancel at once, schedule 5 × `pick 0`, `preempt`, 21 × `pick 0`, `preempt`. The FIFO schedule never shows it: the cancel needs preemption points. Real output (v3.7.1 and series/3.x `de84c01`): 20/20 trials lose elements for each `Dequeue` and `PQueue`, and 0/20 for `Queue.bounded(60000)`. Priority medium. Issue #2920 states the rule for `take`. Record: `bugs/CE-0121.yaml`; reproducer `reproducers/CE-0121/Repro.scala`.
+Found by `lake exe dqsmoke`: 24 `noLoss` failures in 3 × 6000 random-schedule runs, all in scripts with `tryTake*N`. Lean witness: `bounded(10)`, `tryOffer 1, tryOffer 2, tryTakeN 2`, cancel at once, schedule 5 × `pick 0`, `preempt`, 21 × `pick 0`, `preempt`. The FIFO schedule never shows it: the cancel needs preemption points. Real output (v3.7.1 and series/3.x `de84c01`): 20/20 trials lose elements for each `Dequeue` and `PQueue`, 19/20 or 20/20 for `Queue.unbounded`, 20/20 for `Queue.bounded(70000)`, and 0/20 for `Queue.bounded(60000)`. Priority low (review batch 20, C2; was medium). `maybe_intended`: possible. Against a bug: the default has only `Monad[F]` (`QueueSource.scala:53`); the Scaladoc says "simply recursively calling tryTake" (`QueueSource.scala:42-45`); a caller can mask the whole non-blocking call. Issue #2920 states the rule for `take`. Record: `bugs/CE-0121.yaml`; reproducer `reproducers/CE-0121/Repro.scala`.
 
 The difftest cannot show CE-0121: it compares by refinement (the real outcome must be in the model set), and its programs never cancel a fiber at a chosen step of `tryTakeN`. The smoke test checks the statements and found the bug.
 
 ## Review batch 20 (2026-12-14)
 
 All 15 track D entries FAITHFUL; `queueTwin` low strength. Conditions: CE-0121 `maybe_intended` "possible", priority low, Lean fixed twin (C2); `DqQueueTwinV v` with a kernel refutation of a one-sided variant (C3); `Queue.unbounded` `tryTakeN` in track Q (C6). Review: `review/2026-12-14-review-batch-20.md`.
+
+Closed by track F (2026-12-14, [C2-C6 notes](../../raw/project-decisions/2026-12-14-review-batch-20-conditions-c2-c6-notes.md)):
+
+- C2: fixed twin `vFixedTakeN = 70` runs the loop in `uncancelable(_ => …)`. `DequeueTakeNFixed.all_checks`: on the refuting input and 11 schedules, variant 70 meets `noLoss` for Dequeue and PQueue, variant 0 fails (kernel, 17 s, 1.3 GB).
+- C3: `DqQueueTwinV v`. Variant `vcode 2 2` (`tryOfferBack` drops) on `[tryOffer 1]`, `bounded(1)`: the queue side ends `Succeeded(())` with a run that no dequeue run gives. The negation needs every dequeue run, so a CertP certificate of 1,085 states (5 chunks of 220; 76 s, 3.6 GB, `HeavyProofs`). Other candidates: `size` raises 943 states, `takeFront` drops 2,995.
+- C6: see [Queue families model](queue-families-model.md#trytaken-review-batch-20-c6).
 
 ## Battery (decision 63)
 

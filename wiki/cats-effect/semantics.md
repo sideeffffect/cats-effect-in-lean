@@ -46,6 +46,7 @@ The normative semantics of CE3 lives in three places: kernel scaladoc, the law f
 - Deadlock safety vs resource safety trade-off (#1979).
 - Escaped `poll` behaviour.
 - #4488 behaviour.
+- `MapRef` from one `Ref[Map]` (`ofSingleImmutableMap`, sharded): the `access` setter fails when another key changed in its window (CE-0130, kind `doc`). Deliberate: PR #2901 chose to "invalidate the B writes unconditionally"; commit `5d95d65ffa` removed the per-key check; PR #4116 relaxed `access` only in the concurrent-map implementations. A documentation gap and a twin mismatch, not a library bug ([MapRef model](mapref-model.md#ce-0130-2026-12-14)).
 
 ## See Also
 
