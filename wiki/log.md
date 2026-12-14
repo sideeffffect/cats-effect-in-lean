@@ -580,3 +580,10 @@
 - 10 of 10 entries FAITHFUL (Hotswap: 5 open, `noDeadlock` refuted by CE-0100; AtomicCell: 4 open); `swapOrder` and `implTwin` low strength. Batteries complete (20 and 46 rows). No blockers.
 - Default mix of `tpl_hs`: no violation (cases agreed; removed for the unchanged self-test bound). Scenario D of CE-0100: Scala evidence only, the harness cannot express it. `Hotswap.apply`/`create` modelled: justified. `implTwin`: companion not named, no one-sided wrong-function row (C2).
 - Conditions: C1 CI green on `e9ee862` incl. heavy-proofs (track A); C2 `implTwin` companion and one-sided refutation; C3 CE-0100 yaml text and 0/40 control; C4 golden case for scenario D; C5 wiki priority text and `swapOrder` note.
+
+## [2026-12-14] update | Phase 7 batch 7.3 gate passed; batch 7.4 started
+- Created: methodology/phase7-batch3-gate-report.md
+- Updated: methodology/project-plan.md, index.md
+- Raw: raw/project-decisions/2026-12-14-phase7-batch3-gate-passed.md
+- C1 closed: CI run 49198772255 on `e9ee862` success (one apt-get setup failure, rerun green). 10/10 FAITHFUL.
+- Decisions 70–71: batch 7.4 tracks D (`Dequeue`, `PQueue`) and M (`MapRef`; first C2–C5 of review batch 19).
