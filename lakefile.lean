@@ -187,3 +187,9 @@ lean_exe latchsmoke where
 lean_exe memosmoke where
   srcDir := "tools"
   root := `MemoSmoke.Main
+
+-- Phase 8, track E: random search of the guarantee/bracket finalizer claims (harness of
+-- decision 54, random user code and schedules). Not a default target.
+lean_exe bracketsmoke where
+  srcDir := "tools"
+  root := `BracketSmoke.Main
