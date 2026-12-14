@@ -102,3 +102,7 @@ import CatsEffectInLean.Props.Phase7.Dequeue
 import CatsEffectInLean.Proofs.Phase7.DequeueFrontN
 import CatsEffectInLean.Proofs.Phase7.DequeueTakeN
 import CatsEffectInLean.Proofs.Phase7.DequeueDefs
+import CatsEffectInLean.Std.MapRef
+import CatsEffectInLean.Props.Phase7.MapRef
+import CatsEffectInLean.Proofs.Phase7.MapRefDefs
+import CatsEffectInLean.Proofs.Phase7.MapRefAccess

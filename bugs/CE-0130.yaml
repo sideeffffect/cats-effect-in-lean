@@ -1,0 +1,118 @@
+id: CE-0130
+title: "MapRef: the access setter of one key returns false after a write to another key (ofSingleImmutableMap, inSingleImmutableMap, fromSingleImmutableMapRef, ofShardedImmutableMap with both keys in one shard); the ConcurrentHashMap and TrieMap factories return true"
+status: draft  # found in Phase 7 batch 7.4, track M (2026-12-14) by the twin difftest cases and the sequential specification; reproduced on v3.7.1, series/3.x, series/3.7.x; refuted in Lean (2026-12-14)
+priority: low
+kind: semantics
+area: std
+files:
+  - std/shared/src/main/scala/cats/effect/std/MapRef.scala:157-159   # fromSingleImmutableMapRef = k => Ref.lens(ref)(_.get(k), m => _.fold(m - k)(v => m + (k -> v)))
+  - std/shared/src/main/scala/cats/effect/std/MapRef.scala:72-131    # ofShardedImmutableMap / fromNonEmptySeqRefs: one lens per shard, shard = abs(k.## % shardCount)
+  - std/shared/src/main/scala/cats/effect/std/MapRef.scala:138-149   # ofSingleImmutableMap, inSingleImmutableMap
+  - kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala:454-458  # LensRef.access = underlying.access mapped: setter b => update(lensSet(a)(b))
+  - kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala:47-52  # SyncRef.access: setter = compareAndSet(snapshot, a) on the whole map (reference equality)
+  - std/shared/src/main/scala/cats/effect/std/MapRef.scala:172-196   # ConcurrentHashMapImpl.access: setter = putIfAbsent / remove(k, v) / replace(k, v, new) on the key only
+functions:
+  - MapRef.ofSingleImmutableMap, MapRef.inSingleImmutableMap, MapRef.fromSingleImmutableMapRef (per-key Ref#access)
+  - MapRef.ofShardedImmutableMap, MapRef.inShardedImmutableMap, MapRef.fromNonEmptySeqRefs (per-key Ref#access, keys in one shard)
+  - Ref.lens (LensRef#access), the underlying cause
+summary: >
+  A `MapRef` is "a total map from `K` to `Ref[F, V]`" (MapRef.scala:28). `Ref#access` promises: "The
+  setter attempts to modify the contents from the snapshot to the new value (and return `true`). If
+  it cannot do this (because the contents changed since taking the snapshot), the setter is a noop
+  and returns `false`" (Ref.scala:67-77). For the factories built on one immutable map
+  (`fromSingleImmutableMapRef` = `k => Ref.lens(ref)(_.get(k), ...)`, MapRef.scala:157-159) the
+  per-key `Ref` is a `LensRef`, whose `access` delegates to the underlying `SyncRef.access`
+  (Ref.scala:454-458). That setter is `compareAndSet(snapshot, newMap)` on the whole map
+  (SyncRef.scala:47-52). So any write to ANY key of the same map between `access(k)` and the setter
+  makes the setter of `k` return `false` and drop the write, although the contents of key `k` did
+  not change. `ofShardedImmutableMap` has the same behaviour for two keys in one shard (one lens per
+  shard). The `ConcurrentHashMap` and `TrieMap` implementations compare the key's own value
+  (`replace(k, old, new)`, `putIfAbsent`, MapRef.scala:172-196) and return `true`. So the
+  factories, which all build "a total map from K to Ref", disagree on the same sequential program:
+  `m(0).access`; `m(1).set(Some(1))`; `setter(Some(42))` gives `true` / key 0 = `Some(42)` for
+  `ofConcurrentHashMap`, `ofScalaConcurrentTrieMap`, `ofShardedImmutableMap(2)`, and `false` / key 0
+  = `None` for `ofSingleImmutableMap`, `inSingleImmutableMap`, `ofShardedImmutableMap(1)` and the
+  `withDefaultValue` wrapper of a single-map `MapRef`. Under concurrency the same happens without
+  any user mistake: fibers that work on different keys of an `ofSingleImmutableMap` make each
+  other's `access` setters fail (spurious `false`), so a retry loop built on `access` (the
+  documented law `r.access.flatMap { case (v, setter) => setter(f(v)) } == r.tryUpdate(f)`)
+  contends on unrelated keys.
+likelihood: >
+  Low to medium. `access` is rarely used directly; a caller that checks the `Boolean` and retries
+  only loses performance (more retries under contention on other keys). A caller that treats
+  `false` as "someone else changed my key" (for example to give up, or to report a conflict) gets a
+  wrong answer whenever another key of the same map (or shard) is written. The sequential program
+  above is ordinary (two keys, one write each). `ofShardedImmutableMap` with the default shard count
+  hits it only for keys in the same shard.
+maybe_intended: >
+  Likely intended (high). In PR typelevel/cats-effect#2901 ("Relax Ref#access semantics if set more
+  than once", merged 2022-06-16) the maintainers discussed exactly this LensRef rule ("writes to A
+  that don't touch B don't break access's setter", from the review of PR #827) and dropped it on
+  purpose: djspiewak: "if A is modified, B might have changed, but we can't know without evaluating
+  the lens. So it's probably more reliable to just invalidate the B writes unconditionally" (commit
+  5d95d65ffa "Relax LensRef constraints"). PR #4116 (merged 2024-08-20) carried the relaxed `access`
+  semantics to the `MapRef` implementations. What is left is a documentation and twin mismatch: the
+  `Ref#access` Scaladoc still says the setter fails "because the contents changed", the `MapRef`
+  Scaladoc says "total map from K to Ref", and the `Ref.lens` Scaladoc says "both instances are
+  always in sync"; neither says that a lens or single-map `MapRef` setter fails after unrelated
+  writes, and the `ConcurrentHashMap` and `TrieMap` factories do not.
+reproducer: reproducers/CE-0130/Repro.scala
+output:
+  # v3.7.1, scripts/run_reproducers.sh CE-0130 (scala-cli), 2026-12-14
+  v3.7.1: |
+    ofConcurrentHashMap: snapshot=None setter=true key0=Some(42) key1=Some(1)
+    ofScalaConcurrentTrieMap: snapshot=None setter=true key0=Some(42) key1=Some(1)
+    ofSingleImmutableMap: snapshot=None setter=false key0=None key1=Some(1)
+    inSingleImmutableMap: snapshot=None setter=false key0=None key1=Some(1)
+    ofShardedImmutableMap(1): snapshot=None setter=false key0=None key1=Some(1)
+    ofShardedImmutableMap(2): snapshot=None setter=true key0=Some(42) key1=Some(1)
+    ofSingleImmutableMap.withDefaultValue(0): setter=false key0=None
+    REPRODUCED CE-0130
+  # series/3.x = 3.7.1-89-de84c01 (publishLocal snapshot; origin/series/3.x head is still
+  # de84c01f76 on 2026-12-14; MapRef.scala, MapRefCompanionPlatform.scala, Ref.scala, SyncRef.scala
+  # unchanged on series/3.x since v3.7.1)
+  series/3.x: |
+    (same 7 lines as v3.7.1)
+    REPRODUCED CE-0130
+  # series/3.7.x = 3.7.1-15-2f94201 (publishLocal, 2026-11-10). The head is now c5a5e8dbb7; the four
+  # files are unchanged on series/3.7.x since v3.7.1.
+  series/3.7.x: |
+    (same 7 lines as v3.7.1)
+    REPRODUCED CE-0130
+expected: |
+  Every factory behaves like a total map of independent Refs: the setter of key 0 returns true and
+  key 0 = Some(42), as for ofConcurrentHashMap. The last line is then NOT REPRODUCED CE-0130.
+  (Or, if the relaxed semantics stay: the Scaladoc of Ref#access, Ref.lens and the single-map /
+  sharded MapRef factories says that the setter may also fail after writes to other parts of the
+  underlying value.)
+promised_by:
+  - "Scaladoc of Ref#access (Ref.scala:67-77): 'The setter attempts to modify the contents from the snapshot to the new value (and return true). If it cannot do this (because the contents changed since taking the snapshot), the setter is a noop and returns false.'"
+  - "Scaladoc of MapRef (MapRef.scala:28): 'This is a total map from K to Ref[F, V].'"
+  - "Scaladoc of Ref.lens (Ref.scala:323-325): 'Delegates every get and modification to underlying Ref, so both instances are always in sync.'"
+  - "Twins: the ConcurrentHashMap and TrieMap factories of the same MapRef API return true on the same program (source (a): Cats Effect disagrees with itself)."
+cause: >
+  LensRef#access delegates to the underlying Ref#access; the SyncRef setter compares the whole
+  underlying value (the immutable Map object) by reference.
+possible_fix: >
+  Either (1) document it: say in the Scaladoc of Ref#access that a derived Ref (Ref.lens, the
+  single-map and sharded MapRef factories) may return false after any write to the underlying
+  value; or (2) give the single-map MapRef its own per-key access: setter = `underlying.modify { m
+  => if (m.get(k) == snapshot) (lensSet(m)(b), true) else (m, false) }` (compares the key's value
+  with universal equality, like the ConcurrentHashMap implementation). (2) changes the behaviour of
+  a deliberate decision (PR #2901), so (1) is the likely choice.
+duplicates:
+  upstream: []
+  related:
+    - "typelevel/cats-effect#2901 (merged 2022-06-16) Relax Ref#access semantics if set more than once: the discussion that dropped the LensRef rule (commit 5d95d65ffa 'Relax LensRef constraints')"
+    - "typelevel/cats-effect#4116 (merged 2024-08-20) Relax access semantics in MapRef implementations"
+    - "typelevel/cats-effect#2464 (merged) MapRef into std (the access implementation problem that started #2901)"
+  queries:
+    - "gh search issues 'MapRef access' / 'MapRef setter false' / 'fromSingleImmutableMapRef access' / 'ofShardedImmutableMap access' / 'MapRef lens access' / 'Ref.lens access' / 'Ref lens' / 'MapRef access setter' / 'lens access' --repo typelevel/cats-effect (2026-12-14): no issue about this"
+    - "gh search issues 'MapRef' --repo typelevel/cats-effect (2026-12-14): #1479, #4635, #4489, #4202, #4136, #3249, #2444, #1217; none about access across keys"
+    - "gh search prs 'MapRef' --repo typelevel/cats-effect (2026-12-14): #4475, #4424, #4474, #4065, #4208, #4139, #4150, #4122, #4116, #3829, #3524, #3218, #3062, #2464, #2901; #2901 and #4116 are the related design decisions above"
+lean:
+  property: CatsEffectInLean.Props.Phase7.MapRef.mrAccessKeyIndep
+  theorem: CatsEffectInLean.Proofs.Phase7.MapRefAccess.mrAccessKeyIndep_refuted
+  registry: CatsEffectInLean/Registry.lean (std.MapRef.access.keyIndependent, refuted)
+  run: "Proofs/Phase7/MapRefAccess.lean: factory 5 (ofSingleImmutableMap), empty map, script [access key 0 with the inner set(Some 1) on key 1, setter Some 42; get 0; get 1], FIFO schedule, fuel 200: the run ends Succeeded(()) with the setter answer false (single_breaks, decide +kernel). chm_meets (ofConcurrentHashMap) and sharded2_meets (two shards) meet the specification on the same script; sharded1_breaks (one shard) breaks it."
+  ordinary_inputs: "The input is ordinary (two keys, one write each, one fiber). Without the cross-key write, the specification holds for every factory: statement mrSeqSpec (open, witnesses seq_sat_0..8, which include access with no change and with a change of the same key)."

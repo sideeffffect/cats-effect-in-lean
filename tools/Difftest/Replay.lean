@@ -110,6 +110,8 @@ def errText (e : Err) : String :=
   if e.code == hsIseCode + 1 then "IllegalStateException: Hotswap already finalized" else
   if e.code == hsIseCode + 2 then "IllegalStateException: Cannot swap after finalization" else
   if e.code == hsIseCode + 3 then "NoSuchElementException: None.get" else
+  -- Phase 7, track M (`Std/MapRef.lean`, `iaeErr`, `MapRef.scala:62-63`)
+  if e.code == mrIaeCode then "IllegalArgumentException: Shards count should be greater than zero" else
   match userCodeV? e with
   | some c => s!"UserError: UserError({c})"
   | none => if e == typeErr then "TypeError: ?" else s!"ModelError: code {e.code}"

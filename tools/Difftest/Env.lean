@@ -409,6 +409,45 @@ def runClo (U : ResourceUse.UEnv) (c : Clo) (n : Prog) (arg : Val) (vw : View) :
     match arg with
     | .pair _ _ => ret arg
     | _ => ofTr (.error .typeError)
+  -- format v2 (Phase 7, track M): `m => VMapRef(h.newMapRef(m))`; the handle number is not
+  -- observable (generated programs never print a `MapRef` or a setter)
+  | .mrHandle, _ => ret arg []
+  | .mrUserFn, .mrFn i _ _ d fn =>
+    -- `V` functions (`withDefaultValue`, `*KeyValueIfSet`): `s => call(fn, s)` / `asPair`;
+    -- `Option` functions: `o => valOpt(call(fn, optVal(o)))` / `modPair`
+    let plain := d.isSome || i ≥ 15
+    let pairRes := i == 4 || i == 6 || i == 10 || i == 11 || i == 16
+    let tyErr (r : DResult) : DResult := { r with base := { r.base with out := .throw typeErr } }
+    let setOut (r : DResult) (x : Val) : DResult := { r with base := { r.base with out := .ret x } }
+    let r := callUser fn (if plain then arg else mrOptEnc arg)
+    match r.base.out with
+    | .ret x =>
+      if plain then
+        if pairRes then (match x with | .pair _ _ => r | _ => tyErr r) else r
+      else if pairRes then
+        match x with
+        | .pair a b =>
+          match mrOptDec? a with
+          | some o => setOut r (.pair o b)
+          | none => tyErr r
+        | _ => tyErr r
+      else
+        match mrOptDec? x with
+        | some o => setOut r o
+        | none => tyErr r
+    | _ => r
+  | .mrOut, .mrVal i _ _ d _ | .mrOut, .mrFn i _ _ d _ =>
+    -- `optVal` for `Option` results, `_ => VUnit` for `Unit`, the identity otherwise
+    if i == 1 || i == 3 || i == 12 || i == 13 || i == 15 then ret .unit
+    else if i == 6 || i == 11 || i == 14 || i == 16 then ret (mrOptEnc arg)
+    else if d.isNone && (i == 0 || i == 2 || i == 8 || i == 9) then ret (mrOptEnc arg)
+    else ret arg
+  | .mrOut, .mrSetter .. => ret arg
+  | .mrAccK, .mrAccess _ _ d e =>
+    -- `{ case (o, set) => run(e, env + (x -> optVal(o)) + (s -> VSetter(h.newSetter(...)))) }`
+    match arg with
+    | .pair o st => ofTr (tr R e (node + 1) (st :: (if d.isNone then mrOptEnc o else o) :: env) vw)
+    | _ => DResult.harness
   | .barrierHandle, _ => ret arg []
   -- track V: `s => I(k)` of `supUse`; the supervisor is the object reference of the mirror
   | .supUseK, .supUse _ _ _ k => ofTr (tr R k (node + 1) (arg :: env) vw)
@@ -609,6 +648,7 @@ inductive LibClo where
   | disp (l : CatsEffectInLean.Std.Dispatcher.DL)
   | acell (l : CatsEffectInLean.Std.AtomicCell.AL)
   | hs (l : CatsEffectInLean.Std.Hotswap.HL)
+  | mref (l : CatsEffectInLean.Std.MapRef.ML)
 
 /-- The library closure of an id that is not a difftest closure id, if exactly one mirror
 decodes it. -/
@@ -642,6 +682,8 @@ def libClo? (id : Nat) : Option LibClo :=
             (CatsEffectInLean.Std.AtomicCell.AL.ofFields tag fs).map .acell
           else if k == CatsEffectInLean.Std.Hotswap.ns then
             (CatsEffectInLean.Std.Hotswap.HL.ofFields tag fs).map .hs
+          else if k == CatsEffectInLean.Std.MapRef.ns then
+            (CatsEffectInLean.Std.MapRef.ML.ofFields tag fs).map .mref
           else none
         | none => none
       match res, lib with
@@ -669,6 +711,19 @@ def dispatchAC (p : Prog) : Nat → Nat → Val → View → UserResult
     match CatsEffectInLean.Std.AtomicCell.AL.ofId? id with
     | some l => CatsEffectInLean.Std.AtomicCell.call (dispatchAC p fuel) l arg vw
     | none => dispatchDt p id arg vw
+
+/-- Phase 7, track M: the `MapRef` closures (they call user functions and each other: `srMod`
+calls `lensModify`, which calls `dMod`, which calls the user function), then the difftest
+closures; the `Mutex` closures of the variant `neverIO`. -/
+def dispatchMR (p : Prog) : Nat → Nat → Val → View → UserResult
+  | 0, id, arg, vw => dispatchDt p id arg vw
+  | fuel + 1, id, arg, vw =>
+    match CatsEffectInLean.Std.MapRef.ML.ofId? id with
+    | some l => CatsEffectInLean.Std.MapRef.call (dispatchMR p fuel) l arg vw
+    | none =>
+      match Mutex.ML.ofId? id with
+      | some l => Mutex.call l arg vw
+      | none => dispatchDt p id arg vw
 
 /-- Phase 7, track S: the closures that the `Semaphore` fold closures call back (`useRel` applies a
 release function value, `SL.relEc` or `ML.relEc`; `useOut` calls the difftest `use` function).
@@ -770,6 +825,7 @@ def dispatch (ho : List Val → List Val → List Val) (p : Prog) (id : Nat) (ar
     | some (.disp l) => CatsEffectInLean.Std.Dispatcher.call (dispatchDt p) (srcIO p) l arg vw
     | some (.acell _) => dispatchAC p 4 id arg vw
     | some (.hs _) => dispatchHs p 4 id arg vw
+    | some (.mref _) => dispatchMR p 8 id arg vw
     | none =>
       -- format v2 (track D): the `Dequeue` and `PQueue` mirrors (namespaces 120, 122; `Order` of
       -- numbers), then (track Q) the queue mirrors (namespaces 50, 52)

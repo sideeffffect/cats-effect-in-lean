@@ -52,13 +52,18 @@ def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
   `CatsEffectInLean.Proofs.Phase7.AtomicCellBatteryC,
   `CatsEffectInLean.Proofs.Phase7.AtomicCellWitness,
   `CatsEffectInLean.Proofs.Phase7.AtomicCellWitnessConc,
+  `CatsEffectInLean.Proofs.Phase7.AtomicCellTwin,
   -- Phase 7, track H: Hotswap refutation (CE-0100), witnesses, battery (kernel runs HotswapRuns/R_*, in chunks)
   `CatsEffectInLean.Proofs.Phase7.HotswapBattery,
   -- Phase 7, track D: Dequeue/PQueue battery and witnesses (decision 69 layout)
   `CatsEffectInLean.Proofs.Phase7.DequeueBatteryA,
   `CatsEffectInLean.Proofs.Phase7.DequeueBatteryB,
   `CatsEffectInLean.Proofs.Phase7.DequeueBatteryC,
-  `CatsEffectInLean.Proofs.Phase7.DequeueWitness]
+  `CatsEffectInLean.Proofs.Phase7.DequeueWitness,
+  -- Phase 7, batch 7.4, track M (MapRef)
+  `CatsEffectInLean.Proofs.Phase7.MapRefBatteryA,
+  `CatsEffectInLean.Proofs.Phase7.MapRefBatteryB,
+  `CatsEffectInLean.Proofs.Phase7.MapRefWitness]
 
 /-- The heavy registry. -/
 def registryHeavy : List Entry := [
@@ -106,7 +111,7 @@ def registryHeavy : List Entry := [
     rows := ["std.NonEmptyHotswap.apply", "std.NonEmptyHotswap.empty", "std.NonEmptyHotswap.swap", "std.NonEmptyHotswap.get", "std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.getOpt", "std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.clear", "std.Hotswap.apply", "std.Hotswap.create", "std.Hotswap.swap", "std.Hotswap.get", "std.Hotswap.clear"]
     prop := ``Props.Phase7.Hotswap.hsSwapOrder
     status := .«open»
-    note := "Phase 7, track H: user acquires pure, no clear in the scripts, no cancels: every release before the end of the use body happens while another instance is live (the diagram NH:35-43: r2 acquired, then r1 released). Other inputs as above. Satisfiable (swapOrder_sat, run w5: two concurrent swaps). Open." },
+    note := "Phase 7, track H: user acquires pure, no clear in the scripts, no cancels: every release before the end of the use body happens while another instance is live (the diagram NH:35-43: r2 acquired, then r1 released). Other inputs as above. Reason for each hypothesis (each removes a case that the diagram does not cover; none is a Scaladoc precondition): no clear: clear releases the current instance with nothing live (HS:81-87, NH:180), correct behaviour; no cancels: with kinds 1 and 2 a swap canceled while it waits for the lock releases its own next (onCancel(Resource.eval(fin)), NH:121-129) with nothing live, correct behaviour; pure acquires (as): keeps the statement on the success path of the diagram, where every swap acquires next (an acquire that raises or cancels itself gives no new instance and no swap); this hypothesis narrows the statement and is not known to be needed for its truth. Companion: std.Hotswap.seqSpec fixes the order acq next, then rel old, for one fiber, and rejects the wrong function never release (which meets this statement). Satisfiable (swapOrder_sat, run w5: two concurrent swaps). Open." },
   { id := "std.Hotswap.seqSpec"
     rows := ["std.NonEmptyHotswap.apply", "std.NonEmptyHotswap.empty", "std.NonEmptyHotswap.swap", "std.NonEmptyHotswap.get", "std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.getOpt", "std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.clear", "std.Hotswap.apply", "std.Hotswap.create", "std.Hotswap.swap", "std.Hotswap.get", "std.Hotswap.clear"]
     prop := ``Props.Phase7.Hotswap.hsSeqSpec

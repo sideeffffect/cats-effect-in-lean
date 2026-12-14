@@ -18,6 +18,12 @@ SEM_OPS = ('semNew', 'semAcquireN', 'semReleaseN', 'semTryAcquireN', 'semAvailab
 # Phase 7, track A
 AC_OPS = ('acOf', 'acEmpty', 'acGet', 'acSet', 'acGetAndSet', 'acModify', 'acUpdate', 'acGetAndUpdate',
           'acUpdateAndGet', 'acEvalModify', 'acEvalUpdate', 'acEvalGetAndUpdate', 'acEvalUpdateAndGet')
+# Phase 7, track M: `MapRef` op names by operation index (`Prog.lean`: `mrOpNames`)
+MR_OPS = ('mrGet', 'mrSet', 'mrGetAndSet', 'mrUpdate', 'mrModify', 'mrTryUpdate', 'mrTryModify', 'mrAccess',
+          'mrGetAndUpdate', 'mrUpdateAndGet', 'mrModifyState', 'mrTryModifyState', 'mrUnsetKey', 'mrSetKeyValue',
+          'mrGetAndSetKeyValue', 'mrUpdateKeyValueIfSet', 'mrModifyKeyValueIfSet')
+MR_FN_OPS = (3, 4, 5, 6, 8, 9, 10, 11, 15, 16)
+MR_ARG_OPS = (1, 2, 13, 14)
 
 
 # Phase 7, track D
@@ -46,6 +52,13 @@ def _fn_sig(fn, f):
         7: (('nat',), ('bool',)),
         8: (('pair', a, b), a),
         9: (('pair', a, b), b),
+        # Phase 7, track M: functions on `Option` values (None = left unit, Some v = right v)
+        10: (('either', ('unit',), ('nat',)), ('either', ('unit',), ('nat',))),
+        11: (('either', ('unit',), a), ('either', ('unit',), a)),
+        12: (('either', ('unit',), ('nat',)),
+             ('pair', ('either', ('unit',), ('nat',)), ('either', ('unit',), ('nat',)))),
+        13: (('either', ('unit',), a), ('pair', ('either', ('unit',), a), ('either', ('unit',), a))),
+        14: (('either', ('unit',), ('nat',)), b),  # raises UserError; result type is free
     }
     if fn not in table:
         raise TypeErr(f"unknown user function {fn}")
@@ -441,6 +454,70 @@ class Checker:
                 return out
             u(t, s, op)
             return ('unit',) if op == 'acEvalUpdate' else s
+        # ---- format v2 (Phase 7, track M): MapRef. A map ref of values of type A has type
+        # ('mapref', A); keys are nats. A plain op sees `Option[A]` = ('either', unit, A); with `d`
+        # (`withDefaultValue`, ops 0..11) and for the `OptionOps` 13..16 the value type is A.
+        if op == 'mrNew':
+            k = p.get('k')
+            if isinstance(k, bool) or k not in range(9):
+                raise TypeErr(f"mrNew k {k!r}")
+            a = f()
+            want = ['k'] + (['n'] if k in (7, 8) else []) + (['init'] if k in (5, 6) else [])
+            if sorted(p) != sorted(want + ['op']):
+                raise TypeErr(f"mrNew {k}: fields {sorted(p)}")
+            if k in (7, 8):
+                n = p['n']
+                if isinstance(n, bool) or not isinstance(n, int) or not 0 <= n <= MAX_NAT:
+                    raise TypeErr(f"mrNew n {n!r}")
+            if k in (5, 6):
+                init = p['init']
+                if not isinstance(init, list) or len(init) > 4:
+                    raise TypeErr("mrNew init: at most 4 entries")
+                ks = [e.get('k') for e in init]
+                if len(set(ks)) != len(ks) or any(isinstance(x, bool) or not isinstance(x, int) or x < 0 for x in ks):
+                    raise TypeErr("mrNew init: distinct nat keys")
+                for e in init:
+                    u(self.atom(e['v'], env), a, "mrNew init")
+            return ('mapref', a)
+        if op == 'mrSetter':
+            t = f()
+            u(self.atom(p['s'], env), ('setter', t), op)
+            u(self.atom(p['v'], env), t, op)
+            return ('bool',)
+        if op in MR_OPS:
+            i = MR_OPS.index(op)
+            if 'd' in p and i > 11:
+                raise TypeErr(f"{op}: d only for ops 0..11")
+            a = f()
+            u(self.atom(p['m'], env), ('mapref', a), op)
+            u(self.atom(p['k'], env), ('nat',), f"{op} key")
+            if 'd' in p:
+                u(self.atom(p['d'], env), a, f"{op} default")
+            plain = 'd' in p or i >= 13
+            o = a if plain else ('either', ('unit',), a)
+            if op == 'mrAccess':
+                return self.prog(p['e'], {**env, p['x']: ('val', o), p['s']: ('val', ('setter', o))})
+            if i in MR_ARG_OPS:
+                u(self.atom(p['v'], env), o, f"{op} value")
+            if i in (1, 3, 12, 13, 15):
+                ret = ('unit',)
+            elif i == 5:
+                ret = ('bool',)
+            elif i == 14:
+                ret = ('either', ('unit',), a)
+            else:
+                ret = o
+            if i in MR_FN_OPS:
+                arg, res = _fn_sig(p['fn'], f)
+                u(arg, o, f"{op} arg")
+                if i in (4, 6, 10, 11, 16):
+                    b = f()
+                    if p['fn'] not in (3, 14):  # 3, 14 raise before they return
+                        u(res, ('pair', o, b), f"{op} result")
+                    ret = ('either', ('unit',), b) if i in (6, 11, 16) else b
+                elif p['fn'] not in (3, 14):
+                    u(res, o, f"{op} result")
+            return ret
         # ---- format v2 (Phase 7, track H): NonEmptyHotswap (`hs0`: R = A; `hs1`: R = Option[A],
         # `NonEmptyHotswap.empty`) and Hotswap (`hs2`)
         if op == 'hsUse':

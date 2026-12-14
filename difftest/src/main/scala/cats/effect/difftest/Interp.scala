@@ -1,7 +1,7 @@
 package cats.effect.difftest
 
 import cats.effect.{Deferred, Fiber, IO, Outcome, Poll, Ref, Resource}
-import cats.effect.std.{AtomicCell, CountDownLatch, CyclicBarrier, Dispatcher, DispatcherShim, Mutex, Queue, Semaphore, Supervisor, SupervisorShim}
+import cats.effect.std.{AtomicCell, CountDownLatch, MapRef, CyclicBarrier, Dispatcher, DispatcherShim, Mutex, Queue, Semaphore, Supervisor, SupervisorShim}
 import cats.effect.std.{CountDownLatch, CyclicBarrier, Dispatcher, DispatcherShim, Mutex, NonEmptyHotswap, Queue, Semaphore, Supervisor, SupervisorShim}
 import cats.effect.std.HotswapShim
 import cats.effect.std.{Dequeue, PQueue}
@@ -89,6 +89,11 @@ final class Harness:
   def newDq(q: Dequeue[IO, Val]): Int = synchronized { dqs += q; dqs.size - 1 }
   val pqs = ArrayBuffer.empty[PQueue[IO, Val]]
   def newPq(q: PQueue[IO, Val]): Int = synchronized { pqs += q; pqs.size - 1 }
+  val maprefs = ArrayBuffer.empty[MapRef[IO, Int, Option[Val]]]
+  def newMapRef(m: MapRef[IO, Int, Option[Val]]): Int = synchronized { maprefs += m; maprefs.size - 1 }
+  /** A setter and whether it takes an `Option` (not the setter of a `withDefaultValue` ref). */
+  val setters = ArrayBuffer.empty[(Boolean, Any => IO[Boolean])]
+  def newSetter(opt: Boolean, s: Any => IO[Boolean]): Int = synchronized { setters += ((opt, s)); setters.size - 1 }
   def newAsync(): Int = synchronized { asyncs += 1; asyncs - 1 }
 
 /** The error code of `java.util.concurrent.TimeoutException` (format v1). The value language has
@@ -269,6 +274,31 @@ final class Interp(h: Harness):
   private def optVal(o: Option[Val]): Val = o match
     case Some(v) => VRight(v)
     case None => VLeft(VUnit)
+
+  // ---- format v2 (Phase 7, track M): `MapRef`
+  private def mapRefOf(v: Val): MapRef[IO, Int, Option[Val]] = v match
+    case VMapRef(i) => h.maprefs(i)
+    case _ => throw TypeError(s"not a MapRef handle: $v")
+
+  private def keyOf(v: Val): Int = v match
+    case VNat(n) if n <= Int.MaxValue => n.toInt
+    case _ => throw TypeError(s"not an Int key: $v")
+
+  private def setterOf(v: Val): (Boolean, Any => IO[Boolean]) = v match
+    case VSetter(i) => h.setters(i)
+    case _ => throw TypeError(s"not a setter handle: $v")
+
+  /** The inverse of `optVal`. */
+  private def valOpt(v: Val): Option[Val] = v match
+    case VLeft(VUnit) => None
+    case VRight(x) => Some(x)
+    case _ => throw TypeError(s"not an Option value: $v")
+
+  private def modPair(op: String, v: Val): (Option[Val], Val) = v match
+    case VPair(a, b) => (valOpt(a), b)
+    case other => throw TypeError(s"$op: the function must return a pair, got $other")
+
+  private val valEq: cats.Eq[Val] = cats.Eq.fromUniversalEquals[Val]
 
   private def futOf(v: Val): (Future[Val], () => Future[Unit]) = v match
     case VFut(i) => h.futs(i)
@@ -542,6 +572,87 @@ final class Interp(h: Harness):
         case (0, hs) => hs.asInstanceOf[NonEmptyHotswap[IO, Val]].get.use(v => run(e, bind(v)))
         case (1, hs) => hs.asInstanceOf[NonEmptyHotswap[IO, Option[Val]]].getOpt.use(o => run(e, bind(optVal(o))))
         case (_, hs) => HotswapShim.get(hs).use(o => run(e, bind(optVal(o))))
+    // ---- format v2 (Phase 7, track M): std.MapRef (MapRef.scala, MapRefCompanionPlatform.scala).
+    // Every op ends with one `.map(conv)` (the Lean glue `mrOut`).
+    case Prog.MrNew(k, n, init) =>
+      val im: Map[Int, Val] = Map.from(init.map((kk, a) => (kk.toInt, atom(a, env))))
+      val mk: IO[MapRef[IO, Int, Option[Val]]] = k match
+        case 0 => MapRef.ofConcurrentHashMap[IO, Int, Val]()
+        case 1 => MapRef.inConcurrentHashMap[IO, IO, Int, Val]()
+        case 2 => MapRef.apply[IO, Int, Val]
+        case 3 => MapRef.ofScalaConcurrentTrieMap[IO, Int, Val]
+        case 4 => MapRef.inScalaConcurrentTrieMap[IO, IO, Int, Val]
+        case 5 => MapRef.ofSingleImmutableMap[IO, Int, Val](im)
+        case 6 => MapRef.inSingleImmutableMap[IO, IO, Int, Val](im)
+        case 7 => MapRef.ofShardedImmutableMap[IO, Int, Val](n)
+        case _ => MapRef.inShardedImmutableMap[IO, IO, Int, Val](n)
+      mk.map(m => VMapRef(h.newMapRef(m)))
+    case Prog.MrVal(op, mv, kv, d, v) =>
+      val m = mapRefOf(atom(mv, env))
+      val k = keyOf(atom(kv, env))
+      val x = v.map(atom(_, env)).getOrElse(VUnit)
+      d.map(atom(_, env)) match
+        case Some(dv) =>
+          val r = MapRef.mapRefOptionSyntax(m).withDefaultValue(dv)(using valEq, IO.asyncForIO)(k)
+          op match
+            case "mrGet" => r.get.map(y => y)
+            case "mrSet" => r.set(x).map(_ => VUnit)
+            case _ => r.getAndSet(x).map(y => y)
+        case None =>
+          op match
+            case "mrGet" => m(k).get.map(optVal)
+            case "mrSet" => m(k).set(valOpt(x)).map(_ => VUnit)
+            case "mrGetAndSet" => m(k).getAndSet(valOpt(x)).map(optVal)
+            case "mrUnsetKey" => MapRef.mapRefOptionSyntax(m).unsetKey(k).map(_ => VUnit)
+            case "mrSetKeyValue" => MapRef.mapRefOptionSyntax(m).setKeyValue(k, x).map(_ => VUnit)
+            case _ => MapRef.mapRefOptionSyntax(m).getAndSetKeyValue(k, x).map(optVal)
+    case Prog.MrFn(op, mv, kv, d, fn) =>
+      val m = mapRefOf(atom(mv, env))
+      val k = keyOf(atom(kv, env))
+      d.map(atom(_, env)) match
+        case Some(dv) =>
+          val r = MapRef.mapRefOptionSyntax(m).withDefaultValue(dv)(using valEq, IO.asyncForIO)(k)
+          def f1(s: Val): Val = call(fn, s)
+          def f2(s: Val): (Val, Val) = asPair(op, call(fn, s))
+          op match
+            case "mrUpdate" => r.update(f1).map(_ => VUnit)
+            case "mrModify" => r.modify(f2).map(y => y)
+            case "mrTryUpdate" => r.tryUpdate(f1).map(VBool(_))
+            case "mrTryModify" => r.tryModify(f2).map(optVal)
+            case "mrGetAndUpdate" => r.getAndUpdate(f1).map(y => y)
+            case "mrUpdateAndGet" => r.updateAndGet(f1).map(y => y)
+            case "mrModifyState" => r.modifyState(cats.data.State(f2)).map(y => y)
+            case _ => r.tryModifyState(cats.data.State(f2)).map(optVal)
+        case None =>
+          def f1(o: Option[Val]): Option[Val] = valOpt(call(fn, optVal(o)))
+          def f2(o: Option[Val]): (Option[Val], Val) = modPair(op, call(fn, optVal(o)))
+          op match
+            case "mrUpdate" => m(k).update(f1).map(_ => VUnit)
+            case "mrModify" => m(k).modify(f2).map(y => y)
+            case "mrTryUpdate" => m(k).tryUpdate(f1).map(VBool(_))
+            case "mrTryModify" => m(k).tryModify(f2).map(optVal)
+            case "mrGetAndUpdate" => m(k).getAndUpdate(f1).map(optVal)
+            case "mrUpdateAndGet" => m(k).updateAndGet(f1).map(optVal)
+            case "mrModifyState" => m(k).modifyState(cats.data.State(f2)).map(y => y)
+            case "mrTryModifyState" => m(k).tryModifyState(cats.data.State(f2)).map(optVal)
+            case "mrUpdateKeyValueIfSet" =>
+              MapRef.mapRefOptionSyntax(m).updateKeyValueIfSet(k, y => call(fn, y)).map(_ => VUnit)
+            case _ =>
+              MapRef.mapRefOptionSyntax(m).modifyKeyValueIfSet(k, y => asPair(op, call(fn, y))).map(optVal)
+    case Prog.MrAccess(mv, kv, d, x, st, e) =>
+      val m = mapRefOf(atom(mv, env))
+      val k = keyOf(atom(kv, env))
+      def go(o: Val, set: Any => IO[Boolean], opt: Boolean): IO[Val] =
+        run(e, env + (x -> Bound.V(o)) + (st -> Bound.V(VSetter(h.newSetter(opt, set)))))
+      d.map(atom(_, env)) match
+        case Some(dv) =>
+          MapRef.mapRefOptionSyntax(m).withDefaultValue(dv)(using valEq, IO.asyncForIO)(k).access
+            .flatMap((o, set) => go(o, set.asInstanceOf[Any => IO[Boolean]], false))
+        case None => m(k).access.flatMap((o, set) => go(optVal(o), set.asInstanceOf[Any => IO[Boolean]], true))
+    case Prog.MrSetter(sv, v) =>
+      val (opt, set) = setterOf(atom(sv, env))
+      val x = atom(v, env)
+      IO.pure[Any](if opt then valOpt(x) else x).flatMap(set).map(VBool(_))
     case Prog.HsClear(hv) =>
       hsOf(atom(hv, env)) match
         case (1, hs) => hs.asInstanceOf[NonEmptyHotswap[IO, Option[Val]]].clear.as(VUnit)

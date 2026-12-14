@@ -14,7 +14,9 @@ final class TypeError(msg: String) extends Exception(msg, null, false, false)
   */
 object UserFns:
   val names: Vector[String] =
-    Vector("id", "unit", "inc", "raise", "dup", "incOld", "not", "isZero", "fst", "snd")
+    Vector("id", "unit", "inc", "raise", "dup", "incOld", "not", "isZero", "fst", "snd",
+      // Phase 7, track M: functions on `Option` values (`VLeft(VUnit)` = `None`, `VRight(v)` = `Some(v)`)
+      "optInc", "optDel", "optIncOld", "optDelOld", "optRaise")
 
   def size: Int = names.size
 
@@ -32,4 +34,12 @@ object UserFns:
     case (7, VNat(n)) => VBool(n == 0)
     case (8, VPair(a, _)) => a
     case (9, VPair(_, b)) => b
+    case (10, VLeft(_)) => VRight(VNat(0))
+    case (10, VRight(VNat(n))) => VRight(VNat(n + 1))
+    case (11, VLeft(_) | VRight(_)) => VLeft(VUnit)
+    case (12, VLeft(x)) => VPair(VRight(VNat(0)), VLeft(x))
+    case (12, VRight(VNat(n))) => VPair(VRight(VNat(n + 1)), VRight(VNat(n)))
+    case (13, x @ (VLeft(_) | VRight(_))) => VPair(VLeft(VUnit), x)
+    case (14, VLeft(_)) => throw UserError(0)
+    case (14, VRight(VNat(c))) => throw UserError(c)
     case _ => bad(fn, v)

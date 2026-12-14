@@ -74,6 +74,10 @@ def dispIseCode : Nat := 9000001
 three `IllegalStateException`s and `NoSuchElementException` (10000001..10000004). -/
 def hsIseCode : Nat := 10000001
 
+/-- Phase 7, track M: the model codes of the `MapRef` exceptions (`Std/MapRef.lean`): `iaeErr`
+(`IllegalArgumentException`, 13000001) and `wrongErr` (the wrong-function variants, 13000002). -/
+def mrIaeCode : Nat := 13000001
+
 /-- `userCode?` without the library exceptions of the Phase 7 mirrors (track V). -/
 def userCodeV? (e : Err) : Option Nat :=
   if supIseCode ≤ e.code && e.code ≤ supIseCode + 2 then none
@@ -81,6 +85,8 @@ def userCodeV? (e : Err) : Option Nat :=
   else if hsIseCode ≤ e.code && e.code ≤ hsIseCode + 3 then none
   -- Phase 7, track P7D: the library exceptions of `Std/Dispatcher.lean` (9000001..9000004)
   else if dispIseCode ≤ e.code && e.code ≤ dispIseCode + 3 then none
+  -- Phase 7, track M: the library exceptions of `Std/MapRef.lean` (13000001..13000002)
+  else if mrIaeCode ≤ e.code && e.code ≤ mrIaeCode + 1 then none
   else userCode? e
 
 /-! ## AST -/
@@ -299,6 +305,23 @@ inductive Prog where
   | pqNew (cap : Nat) (unb : Bool)
   /-- Priority queue operation `i` (`pqOpNames`, `POp.idx`) on `pqOf(⟦q⟧)` with argument `⟦v⟧`. -/
   | pqOp (i : Nat) (q v : Atom)
+  -- format v2 (Phase 7, track M): `std.MapRef` (the mirror `Std/MapRef.lean`). `i` is the operation
+  -- index of the mirror (`MapRef.opGet`, ...); the JSON op name is `mrOpName i`. Every op ends with
+  -- one `.map(conv)` (`Interp.scala`: `optVal`, `VBool`, `_ => VUnit` or the identity).
+  /-- Factory `f` (0..8, `MapRef.opFactory`; `n` the shard count of 7, 8; `init` the entries of the
+  initial map of 5, 6, distinct keys), then `.map(m => VMapRef(h.newMapRef(m)))`. -/
+  | mrNew (f n : Nat) (init : List (Nat × Atom))
+  /-- `i` ∈ {0, 1, 2, 12, 13, 14}: `ref(⟦m⟧, ⟦k⟧, d).<op>(⟦v⟧)` (`v` is `.lit .unit` when the
+  op has no argument); `d`: `withDefaultValue(⟦d⟧)` (`i ≤ 11`). -/
+  | mrVal (i : Nat) (m k : Atom) (d : Option Atom) (v : Atom)
+  /-- `i` ∈ {3, 4, 5, 6, 8, 9, 10, 11, 15, 16}: the op with the function `fn` (wrapped: `optVal`/
+  `valOpt` for `Option` values, `asPair` for pair results). -/
+  | mrFn (i : Nat) (m k : Atom) (d : Option Atom) (fn : Nat)
+  /-- `IO.pure(x).flatMap(setterOf(⟦s⟧)).map(VBool(_))` (`x = valOpt(⟦v⟧)` for an `Option` setter). -/
+  | mrSetter (s v : Atom)
+  /-- `ref(⟦m⟧, ⟦k⟧, d).access.flatMap { case (o, set) => I(e)[x := optVal(o), s := VSetter(...)] }`
+  (`withDefaultValue`: `x := o`); `e` binds `x`, then `s`. -/
+  | mrAccess (m k : Atom) (d : Option Atom) (e : Prog)
   deriving DecidableEq, Repr
 
 /-- The JSON op names of the `Dequeue` operations (track D), by `DOp.idx`. -/
@@ -323,6 +346,20 @@ def acOpNames : List String := ["acGet", "acSet", "acModify", "acEvalModify", "a
 /-- The JSON op name of `AtomicCell` operation `i`. -/
 def acOpName (i : Nat) : String := acOpNames.getD i "acUnknown"
 
+/-- The JSON op names of the `MapRef` operations (track M), by operation index. -/
+def mrOpNames : List String := ["mrGet", "mrSet", "mrGetAndSet", "mrUpdate", "mrModify", "mrTryUpdate",
+  "mrTryModify", "mrAccess", "mrGetAndUpdate", "mrUpdateAndGet", "mrModifyState", "mrTryModifyState",
+  "mrUnsetKey", "mrSetKeyValue", "mrGetAndSetKeyValue", "mrUpdateKeyValueIfSet", "mrModifyKeyValueIfSet"]
+
+/-- The JSON op name of `MapRef` operation `i`. -/
+def mrOpName (i : Nat) : String := mrOpNames.getD i "mrUnknown"
+
+/-- The `MapRef` value operations (`mrVal`) and those with an argument `v`. -/
+def mrValOps : List Nat := [0, 1, 2, 12, 13, 14]
+def mrArgOps : List Nat := [1, 2, 13, 14]
+/-- The `MapRef` function operations (`mrFn`). -/
+def mrFnOps : List Nat := [3, 4, 5, 6, 8, 9, 10, 11, 15, 16]
+
 /-- Number of nodes. Nodes are numbered in pre-order from 0; the children of a node with
 number `n` are `n + 1` and `n + 1 + size first`. -/
 def Prog.size : Prog → Nat
@@ -337,6 +374,8 @@ def Prog.size : Prog → Nat
   | .dUse _ _ e | .dSubmit _ e | .dForget _ e | .hsSwap _ e | .hsGet _ e => 1 + e.size
   -- Phase 7, track A
   | .acEval _ _ e => 1 + e.size
+  -- Phase 7, track M
+  | .mrAccess _ _ _ e => 1 + e.size
   | .guarantee e k _ => 1 + e.size + k.size
   | .bracket a u r _ | .bracketCase a u r _ | .bracketFull a u r _ => 1 + a.size + u.size + r.size
   | _ => 1
@@ -358,6 +397,8 @@ def Prog.at? : Prog → Nat → Option Prog
     | .dUse _ _ e | .dSubmit _ e | .dForget _ e | .hsSwap _ e | .hsGet _ e => e.at? i
     -- Phase 7, track A
     | .acEval _ _ e => e.at? i
+    -- Phase 7, track M
+    | .mrAccess _ _ _ e => e.at? i
     | .guarantee e k _ => if i < e.size then e.at? i else k.at? (i - e.size)
     | .bracket a u r _ | .bracketCase a u r _ | .bracketFull a u r _ =>
       if i < a.size then a.at? i
@@ -406,6 +447,9 @@ def Prog.opName : Prog → String
   -- Phase 7, track D
   | .dqNew .. => "dqNew" | .pqNew .. => "pqNew"
   | .dqOp i .. => dqOpNames.getD i "dqUnknown" | .pqOp i .. => pqOpNames.getD i "pqUnknown"
+  -- Phase 7, track M
+  | .mrNew .. => "mrNew" | .mrVal i .. | .mrFn i .. => mrOpName i | .mrSetter .. => "mrSetter"
+  | .mrAccess .. => "mrAccess"
 
 /-- The two sub-programs of a v2 combinator (`race`, `raceOutcome`, `both`, `bothOutcome`). -/
 def Prog.combArgs? : Prog → Option (Prog × Prog)
@@ -426,6 +470,8 @@ def Prog.ops (p : Prog) : List String :=
     | .dUse _ _ e | .dSubmit _ e | .dForget _ e | .hsSwap _ e | .hsGet _ e => e.ops
     -- Phase 7, track A
     | .acEval _ _ e => e.ops
+    -- Phase 7, track M
+    | .mrAccess _ _ _ e => e.ops
     | .guarantee e k _ => e.ops ++ k.ops
     | .bracket a u r _ | .bracketCase a u r _ | .bracketFull a u r _ => a.ops ++ u.ops ++ r.ops
     | _ => []
@@ -475,6 +521,8 @@ def Prog.resViewFree : Prog → Bool
   | .dUse _ _ e | .dSubmit _ e | .dForget _ e | .hsSwap _ e | .hsGet _ e => e.resViewFree
   -- Phase 7, track A
   | .acEval _ _ e => e.resViewFree
+  -- Phase 7, track M
+  | .mrAccess _ _ _ e => e.resViewFree
   | .guarantee e k _ => e.resViewFree && k.resViewFree
   | .bracket a u r _ | .bracketCase a u r _ | .bracketFull a u r _ =>
     a.resViewFree && u.resViewFree && r.resViewFree
@@ -535,7 +583,11 @@ def v2Ops : List String := ["race", "raceOutcome", "both", "bothOutcome", "guara
   -- Phase 7, track H
   "hsUse", "hsSwap", "hsGet", "hsClear",
   -- Phase 7, track D
-  "dqNew", "pqNew"] ++ dqOpNames ++ pqOpNames
+  "dqNew", "pqNew",
+  -- Phase 7, track M
+  "mrNew", "mrGet", "mrSet", "mrGetAndSet", "mrUpdate", "mrModify", "mrTryUpdate", "mrTryModify",
+  "mrAccess", "mrGetAndUpdate", "mrUpdateAndGet", "mrModifyState", "mrTryModifyState", "mrUnsetKey",
+  "mrSetKeyValue", "mrGetAndSetKeyValue", "mrUpdateKeyValueIfSet", "mrModifyKeyValueIfSet", "mrSetter"] ++ dqOpNames ++ pqOpNames
 /-- The queue kinds of `qNew` (format v2, track Q), by index: the public factories, then the
 `Concurrent` factories that `IO` reaches only through `bounded(1)`, `bounded(n >= 65534)`,
 `dropping(1)` (`Queue.scala:93-110`). -/
@@ -546,7 +598,7 @@ def resOps : List String := ["rPure", "rEval", "rMake", "rFlatMap", "rBoth"]
 /-- `Json.DefaultMaxSteps` in `Json.scala`. -/
 def defaultMaxSteps : Nat := 10000
 /-- Number of user functions (`UserFns.size`). -/
-def userFnCount : Nat := 10
+def userFnCount : Nat := 15
 
 /-! ## Decoder -/
 
@@ -607,7 +659,7 @@ partial def decodeVal (j : Json) : D Val := do
   | "succeeded" => only ["v"]; pure (.ocSucceeded (← decodeVal (← field o "v" t)))
   | "errored" => only ["code"]; pure (.ocErrored (userErr (← nat (← field o "code" t) "errored.code")))
   | "canceled" => only []; pure .ocCanceled
-  | "fiber" | "ref" | "deferred" | "queue" | "memo" | "sem" | "mutex" | "latch" | "barrier" | "sup" | "disp" | "fut" | "hs" | "cell" | "dq" | "pq" => fail s!"value '{t}': handles cannot be literals"
+  | "fiber" | "ref" | "deferred" | "queue" | "memo" | "sem" | "mutex" | "latch" | "barrier" | "sup" | "disp" | "fut" | "hs" | "cell" | "dq" | "pq" | "mapref" | "setter" => fail s!"value '{t}': handles cannot be literals"
   | _ => fail s!"unknown value tag '{t}'"
 
 /-- The kind of a bound name. -/
@@ -798,6 +850,54 @@ partial def decodeProgIn (j : Json) (scope : Scope) (ver : Nat) (pos : Pos := .i
     only ["h", "y", "e"]; let y ← s "y"
     pure (.hsGet (← a "h") (← p "e" ((y, .v) :: scope)))
   else if op == "hsClear" then do only ["h"]; .hsClear <$> a "h"
+  -- format v2 (Phase 7, track M)
+  else if op == "mrNew" then do
+    let f ← n "k"
+    if f > 8 then fail s!"{ctx}.k: expected 0..8"
+    if f == 7 || f == 8 then do
+      only ["k", "n"]
+      let sc ← n "n"
+      -- `shardCount` is an `Int`
+      if sc > maxLimit then fail s!"{ctx}.n: at most {maxLimit}"
+      pure (.mrNew f sc [])
+    else if f == 5 || f == 6 then do
+      only ["k", "init"]
+      match ← field o "init" ctx with
+      | .arr es =>
+        let es ← es.toList.mapM fun e => do
+          let eo ← obj e s!"{ctx}.init"
+          keys eo ["k", "v"] s!"{ctx}.init"
+          let kk ← nat (← field eo "k" ctx) s!"{ctx}.init.k"
+          if kk > maxLimit then fail s!"{ctx}.init.k: at most {maxLimit}"
+          pure (kk, ← atom (← field eo "v" ctx) scope s!"{ctx}.init.v")
+        if (es.map (·.1)).eraseDups.length != es.length then fail s!"{ctx}.init: keys must be distinct"
+        if es.length > 4 then fail s!"{ctx}.init: at most 4 entries"
+        pure (.mrNew f 0 es)
+      | _ => fail s!"{ctx}.init: expected an array"
+    else do only ["k"]; pure (.mrNew f 0 [])
+  else if op == "mrAccess" then do
+    let d ← match get? o "d" with
+      | some x => some <$> atom x scope s!"{ctx}.d"
+      | none => pure none
+    only (["m", "k", "x", "s", "e"] ++ (if d.isSome then ["d"] else []))
+    let x ← s "x"; let st ← s "s"
+    pure (.mrAccess (← a "m") (← a "k") d (← p "e" ((st, .v) :: (x, .v) :: scope)))
+  else if mrOpNames.contains op then do
+    let i := mrOpNames.idxOf op
+    let d ← match get? o "d" with
+      | some x => if i ≤ 11 then (some <$> atom x scope s!"{ctx}.d") else fail s!"{ctx}.d: not for {op}"
+      | none => pure none
+    let dk := if d.isSome then ["d"] else []
+    if mrFnOps.contains i then do
+      only (["m", "k", "fn"] ++ dk)
+      pure (.mrFn i (← a "m") (← a "k") d (← fn "fn"))
+    else if mrArgOps.contains i then do
+      only (["m", "k", "v"] ++ dk)
+      pure (.mrVal i (← a "m") (← a "k") d (← a "v"))
+    else do
+      only (["m", "k"] ++ dk)
+      pure (.mrVal i (← a "m") (← a "k") d (.lit .unit))
+  else if op == "mrSetter" then do only ["s", "v"]; pure (.mrSetter (← a "s") (← a "v"))
   else
     match op with
     | "pure" => only ["v"]; .pure <$> a "v"

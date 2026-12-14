@@ -25,7 +25,7 @@
 //       that takes its permit before the close sets Finalized and reads the state after keeps the
 //       permit, and the release (exclusive.surround) waits forever (20 runs; printed, not part of
 //       the REPRODUCED condition, it depends on timing; a copy of NonEmptyHotswap whose get gives
-//       the permit back hangs in 0/40 runs, scratch check of 2026-11-30).
+//       the permit back hangs in 0/40 runs: reproducers/CE-0100/ControlD.scala, 2026-12-14: 39/40 vs 0/40).
 // The last line is REPRODUCED CE-0100 if (A) and (B) are still pending after 10 s with res not
 // released, and (C) raises IllegalStateException with res released.
 

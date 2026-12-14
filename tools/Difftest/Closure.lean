@@ -300,6 +300,16 @@ inductive Lam where
   -- format v2 (Phase 7, track D): `std.Dequeue`, `std.PQueue`
   /-- `dqNew`/`pqNew`: `q => VDq(h.newDq(q))` / `VPq` (the model value is the object reference). -/
   | dqHandle
+  -- format v2 (Phase 7, track M): `std.MapRef` runs on the mirror `Std/MapRef.lean`
+  /-- `mrNew`: `m => VMapRef(h.newMapRef(m))` (the model value is the `MapRef` object). -/
+  | mrHandle
+  /-- `mrFn`: the user function of the op (`o => valOpt(call(fn, optVal(o)))`, `o =>
+  modPair(call(fn, optVal(o)))`, `s => call(fn, s)` or `s => asPair(call(fn, s))`; by the node). -/
+  | mrUserFn
+  /-- `mrVal`/`mrFn`/`mrSetter`: the result conversion of the op (by the node). -/
+  | mrOut
+  /-- `mrAccess`: `{ case (o, set) => I(e)[x := ..., s := ...] }`. `vals = env`. -/
+  | mrAccK
   deriving DecidableEq, Repr
 
 /-- All lambdas, in a fixed order. The index is the code of the lambda. -/
@@ -325,7 +335,8 @@ def Lam.all : List Lam :=
    .dUseK, .dSrc, .dFutHandle, .dPollThunk, .dPollVal,
    .acCellHandle, .acPureFn, .acEvalFn, .acPairCheck,
    .hsUseK, .hsRes, .hsGetK,
-   .dqHandle]
+   .dqHandle,
+   .mrHandle, .mrUserFn, .mrOut, .mrAccK]
 
 def Lam.toNat (l : Lam) : Nat := Lam.all.idxOf l
 def Lam.ofNat? (n : Nat) : Option Lam := Lam.all[n]?

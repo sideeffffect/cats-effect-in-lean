@@ -49,7 +49,7 @@ def sampleClos : List Clo :=
 #guard isErr (dec r#"{"op":"nope"}"#)                                       -- unknown op
 #guard isErr (dec r#"{"op":"poll","poll":"p","e":{"op":"cede"}}"#)          -- unbound poll
 #guard isErr (dec r#"{"op":"uncancelable","poll":"p","body":{"op":"pure","v":{"t":"var","x":"p"}}}"#)
-#guard isErr (dec r#"{"op":"delay","fn":10}"#)                              -- unknown user fn
+#guard isErr (dec r#"{"op":"delay","fn":15}"#)                              -- unknown user fn (0..14 known; track M)
 #guard isErr (dec r#"{"op":"seq","ps":[]}"#)
 #guard isErr (dec r#"{"op":"sleep","ms":1.5}"#)
 #guard isErr (dec r#"{"op":"sleep","ms":-1}"#)
@@ -250,6 +250,8 @@ def vDone : View := { outcomes := [none, some (.succeeded (.nat 3))], deferreds 
 #guard [0, 5, 999997, 999999, 2000000].all fun c => userCode? (userErr c) == some c
 #guard errText (userErr 999998) == "UserError: UserError(999998)"
 #guard errText Timeout.timeoutErr == "TimeoutException"
+#guard errText CatsEffectInLean.Std.MapRef.iaeErr == "IllegalArgumentException: Shards count should be greater than zero"
+#guard mrIaeCode == CatsEffectInLean.Std.MapRef.iaeErr.code ∧ mrIaeCode + 1 == CatsEffectInLean.Std.MapRef.wrongErr.code
 
 -- Format v2 (track R): `race`, `raceOutcome`, `both`, `bothOutcome`. A v2 op in a v0/v1 case is a
 -- decode error; the term is the `Race` mirror plus the interpreter's `map`/`flatMap`.

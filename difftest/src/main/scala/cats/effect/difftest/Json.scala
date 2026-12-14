@@ -55,7 +55,7 @@ object Json:
       case "succeeded" => only("v"); Val.VSucceeded(decodeVal(field(o, "v", t)))
       case "errored" => only("code"); Val.VErrored(Err.User(nat(field(o, "code", t), "errored.code")))
       case "canceled" => only(); Val.VCanceled
-      case "fiber" | "ref" | "deferred" | "queue" | "memo" | "sem" | "mutex" | "latch" | "barrier" | "sup" | "disp" | "fut" | "hs" | "cell" | "dq" | "pq" => fail(s"value '$t': handles cannot be literals")
+      case "fiber" | "ref" | "deferred" | "queue" | "memo" | "sem" | "mutex" | "latch" | "barrier" | "sup" | "disp" | "fut" | "hs" | "cell" | "dq" | "pq" | "mapref" | "setter" => fail(s"value '$t': handles cannot be literals")
       case _ => fail(s"unknown value tag '$t'")
 
   def encodeErr(e: Err): ujson.Obj = e match
@@ -85,6 +85,8 @@ object Json:
     case Val.VDisp(i) => ujson.Obj("t" -> "disp", "id" -> i)
     case Val.VFut(i) => ujson.Obj("t" -> "fut", "id" -> i)
     case Val.VCell(i) => ujson.Obj("t" -> "cell", "id" -> i)
+    case Val.VMapRef(i) => ujson.Obj("t" -> "mapref", "id" -> i)
+    case Val.VSetter(i) => ujson.Obj("t" -> "setter", "id" -> i)
     case Val.VHs(i) => ujson.Obj("t" -> "hs", "id" -> i)
     case Val.VDq(i) => ujson.Obj("t" -> "dq", "id" -> i)
     case Val.VPq(i) => ujson.Obj("t" -> "pq", "id" -> i)
@@ -131,7 +133,11 @@ object Json:
     // Phase 7, track H
     "hsUse", "hsSwap", "hsGet", "hsClear",
     // Phase 7, track D
-    "dqNew", "pqNew") ++ DqOps ++ PqOps
+    "dqNew", "pqNew",
+    // Phase 7, track M
+    "mrNew", "mrSetter", "mrGet", "mrSet", "mrGetAndSet", "mrUpdate", "mrModify", "mrTryUpdate",
+    "mrTryModify", "mrAccess", "mrGetAndUpdate", "mrUpdateAndGet", "mrModifyState", "mrTryModifyState",
+    "mrUnsetKey", "mrSetKeyValue", "mrGetAndSetKeyValue", "mrUpdateKeyValueIfSet", "mrModifyKeyValueIfSet") ++ DqOps ++ PqOps
 
   /** The `Dequeue` operations (format v2, track D), by index (`DOp.idx` of `Std/Dequeue.lean`);
     * `tools/Difftest/Prog.lean` `dqOpNames`. */
@@ -141,6 +147,14 @@ object Json:
 
   /** The `PQueue` operations (format v2, track D), by index (`POp.idx` of `Std/PQueue.lean`). */
   lazy val PqOps: List[String] = List("pqOffer", "pqTryOffer", "pqTake", "pqTryTake", "pqSize", "pqTryOfferN", "pqTryTakeN")
+
+  /** The `MapRef` operations (format v2, track M), by operation index (`mrOpNames` in
+    * `tools/Difftest/Prog.lean`). */
+  val MrOps: List[String] = List("mrGet", "mrSet", "mrGetAndSet", "mrUpdate", "mrModify", "mrTryUpdate",
+    "mrTryModify", "mrAccess", "mrGetAndUpdate", "mrUpdateAndGet", "mrModifyState", "mrTryModifyState",
+    "mrUnsetKey", "mrSetKeyValue", "mrGetAndSetKeyValue", "mrUpdateKeyValueIfSet", "mrModifyKeyValueIfSet")
+  val MrFnOps: Set[Int] = Set(3, 4, 5, 6, 8, 9, 10, 11, 15, 16)
+  val MrArgOps: Set[Int] = Set(1, 2, 13, 14)
 
   /** The queue kinds of `qNew` (format v2, track Q); `Prog.qKinds` in `tools/Difftest/Prog.lean`. */
   val QKinds: List[String] = List("bounded", "dropping", "circularBuffer", "synchronous", "unbounded",
@@ -407,6 +421,52 @@ object Json:
             Atom.Lit(Val.VNat(n))
           else { only("q", "v"); a("v") }
         if DqOps.contains(d) then Prog.DqOp(DqOps.indexOf(d), a("q"), v) else Prog.PqOp(PqOps.indexOf(d), a("q"), v)
+      // ---- format v2 (Phase 7, track M)
+      case "mrNew" =>
+        val k = n("k")
+        if k > 8 then fail(s"$ctx.k: expected 0..8")
+        if k == 7 || k == 8 then
+          only("k", "n")
+          val sc = n("n")
+          if sc > Int.MaxValue then fail(s"$ctx.n: at most ${Int.MaxValue}")
+          Prog.MrNew(k.toInt, sc.toInt, Nil)
+        else if k == 5 || k == 6 then
+          only("k", "init")
+          val es = field(o, "init", ctx) match
+            case ujson.Arr(xs) => xs.toList.map { e =>
+                val eo = e match
+                  case ob: ujson.Obj => ob.value
+                  case _ => fail(s"$ctx.init: expected an object")
+                keys(eo, Set("k", "v"), s"$ctx.init")
+                val kk = nat(field(eo, "k", ctx), s"$ctx.init.k")
+                if kk > Int.MaxValue then fail(s"$ctx.init.k: at most ${Int.MaxValue}")
+                (kk, atom(field(eo, "v", ctx), scope, s"$ctx.init.v"))
+              }
+            case _ => fail(s"$ctx.init: expected an array")
+          if es.map(_._1).distinct.size != es.size then fail(s"$ctx.init: keys must be distinct")
+          if es.size > 4 then fail(s"$ctx.init: at most 4 entries")
+          Prog.MrNew(k.toInt, 0, es)
+        else
+          only("k"); Prog.MrNew(k.toInt, 0, Nil)
+      case "mrAccess" =>
+        val d = o.get("d").map(atom(_, scope, s"$ctx.d"))
+        only(Seq("m", "k", "x", "s", "e") ++ (if d.isDefined then Seq("d") else Seq())*)
+        val x = s("x"); val st = s("s")
+        Prog.MrAccess(a("m"), a("k"), d, x, st, p("e", scope + (x -> Kind.V) + (st -> Kind.V)))
+      case mr if MrOps.contains(mr) =>
+        val i = MrOps.indexOf(mr)
+        val d = o.get("d").map { x =>
+          if i > 11 then fail(s"$ctx.d: not for $op")
+          atom(x, scope, s"$ctx.d")
+        }
+        val dk = if d.isDefined then Seq("d") else Seq()
+        if MrFnOps.contains(i) then
+          only(Seq("m", "k", "fn") ++ dk*); Prog.MrFn(op, a("m"), a("k"), d, fn("fn"))
+        else if MrArgOps.contains(i) then
+          only(Seq("m", "k", "v") ++ dk*); Prog.MrVal(op, a("m"), a("k"), d, Some(a("v")))
+        else
+          only(Seq("m", "k") ++ dk*); Prog.MrVal(op, a("m"), a("k"), d, None)
+      case "mrSetter" => only("s", "v"); Prog.MrSetter(a("s"), a("v"))
       case "syncStep" => fail(s"$ctx: only at the root of a program")
       case r if ResOps.contains(r) => fail(s"$ctx: a resource op outside a resource position")
       case _ => fail(s"unknown op '$op'")
