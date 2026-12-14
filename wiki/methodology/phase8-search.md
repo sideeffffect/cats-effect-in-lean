@@ -1,7 +1,7 @@
 # Phase 8 search: batch 8.1 track E (open entries, three candidates) and batch 8.2 track G (follow-ups, gap search) (2026-12-14)
 
 > Sources: Cats Effect v3.7.1 source (`IOFiber.scala`, `IOSuite.scala`, `MonadCancel.scala`), the Lean model, the search tools in `tools/`, reproducers `reproducers/CE-0140`, `reproducers/CE-0141`, read-only `gh search` on typelevel/cats-effect
-> Raw: [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md)
+> Raw: [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md)
 
 ## Overview
 
@@ -32,8 +32,8 @@ Result: two new bugs, **CE-0140** (medium) and **CE-0141** (low). Candidate (b) 
 
 - `IOFiber.done` reports an `Errored` outcome that no callback received. A `start` fiber has no callback; both `racePair` fibers keep the race callback. So an unhandled failure of the loser is never reported; the same failure of an unjoined `start` fiber is.
 - Statement `racePairLoserReported` (`Props/Phase8/RacePairReport.lean`), refuted in `Proofs/Phase8/RacePairReport.lean` (heavy: 158 s, 13.7 GB; the exact `racePair` outcome set has 430 states).
-- Fixed twin: argued, not kernel-checked (the fix changes `Model/Step.lean`). Reviewer flag.
-- Low priority; `maybe_intended: possible` (the reporting is best effort; issue #3151, closed 2022-09-24, made it configurable). Review batch 21: the report feature (`1b503eeda7`, "unhandled error reporting for orphan fibers") targets fibers with no listener, and a race loser has one; this leans toward "likely intended".
+- Fixed twin: kernel-checked since batch 8.2 (`Proofs/Phase8/RacePairReportFixed.lean`, a scheduler wrapper; track G, C3 below). Review batch 22: a faithful fixed twin.
+- Low priority; `maybe_intended: Likely` (since batch 8.2): the report feature (`1b503eeda7`, "unhandled error reporting for orphan fibers") targets fibers with no listener, and a race loser has one; the reporting is best effort (issue #3151, closed 2022-09-24, made it configurable).
 
 ## Search
 
@@ -52,7 +52,7 @@ All 94 open entries (89 in `Registry.lean`, 5 in `RegistryHeavy.lean`) on 2026-1
 | `std.Dequeue.*` (7), `std.PQueue.*` (5) | `dqsmoke` | 3 × 6000 cases | 3000 (seed 101) + 1500 (seed 202) cases × 10 runs: 67,360 + 33,600 stopped runs | 0 failures; CE-0120 (`atFront`), CE-0121 (`noLoss` with `tryTake*N`) again |
 | `std.Hotswap.*` (5, heavy registry) | `hssmoke` | 200 | 400 (base 1000), v3.7.1 only | 0 violations of the open entries; statement 4 = CE-0100 (29 runs) |
 | `core.IO.memoize.getsAgree`, `atMostOnce` (2) | `memosmoke` (new) | 9 `fa` × 400 schedules | 9 `fa` × 40,000 (len 150) + 9 × 20,000 (len 400, base 1,000,000) | 0 violations; counter ≤ 1; stuck only CE-0030 `fa`; fixed twin never stuck |
-| `core.IO.guarantee.finalizerOnce.noPoll`, `core.IO.bracket.releaseOnce.noPoll` (2, new) | `bracketsmoke` (new) | 18 + 12 fixed inputs (exact sets) | 200,000 random runs (`nopoll`; 847 distinct inputs, the rest is schedule variety) | 0 violations; wrong functions break 1,727 runs; `poll` mode finds CE-0140 |
+| `core.IO.guarantee.finalizerOnce.noPoll`, `core.IO.bracket.releaseOnce.noPoll` (2, new) | `bracketsmoke` (new) | 18 + 12 fixed inputs (exact sets) | 200,000 random runs (`nopoll`; input space 847, drawn 484: for `bracket` only 3 of 6 acquires, review batch 22; the rest is schedule variety) | 0 violations; wrong functions break 1,727 runs; `poll` mode finds CE-0140 |
 | `laws.MonadCancelLaws.onCancelAssociatesOverUncancelableBoundary.IO`, `uncancelablePollIsIdentity.IO` (2) | `lawsmoke` (new) | 11 `fa` (law 1); n = 0..9 (law 2) | exact sets of random closed programs: 2000 (depth 3) + 800 (depth 4) per law | 0 differences (law 1: 1970 + 764 equal, 30 + 36 inconclusive; law 2: 1975 + 764 equal, 25 + 36 inconclusive); wrong function `uncancelable(_ => fa)` vs `fa` differs in 41 + 18 samples |
 | `core.SyncIO.runLoop.Error.fatalTwin.nonFatal`, `core.IO.bracketFull.kernelDefaultTwin.pureUse`, `laws.MonadCancelLaws.guaranteeIsGuaranteeCase.IO`, `kernel.Resource.*` (3), `std.MapRef.seqSpec`, `std.MapRef.noLostUpdate` (8) | none | owner smoke tests (see the registry notes) | not searched | gap (below) |
 
@@ -95,7 +95,9 @@ No hit: no new refutation, no new bug record (CE-0142..CE-0149 unused).
 Limits:
 
 - `twinsmoke` and `ressmoke` part 3 compare exact outcome sets up to 3000 states; a sample over the bound is "inconclusive" (not counted as equal).
-- `ressmoke` parts 1/2 and `bracketsmoke` have small input spaces (242 and 924 inputs); most variety is in the schedules.
+- `ressmoke` parts 1/2 and `bracketsmoke` have small input spaces (242 and 924 inputs); most variety is in the schedules. `bracketsmoke bodypoll` drew 528 of the 924 (44 of the 77 inputs with a `poll` in the body); see the LCG limits below.
+- **LCG limits (review batch 22).** The generator `next x = (x * 1103515245 + 12345) % 2^31` has low bits with period `2^k`. (1) `sched` in `bracketsmoke`, `latchsmoke`, `memosmoke`, `supsmoke`, `hssmoke`, `ressmoke`, `mrsmoke` preempts when `x % 4 == 0`: this is exactly every fourth choice, so there are only 4 preemption patterns (the phase), not "probability 1/4". Schedules with no preemption or with an isolated preemption are never drawn. (2) `bracketsmoke` `inp` draws `g = r % 2`, then the acquire `next(r) % 6`: for `bracket` (`g = 0`) the acquire index is always odd, so `pure(5)`, `error(9)` and `sleep(2) >> …` are never drawn (batches 8.1 and 8.2). The wrong functions are still detected, so the searches are not vacuous, but they are smaller than stated. Fix: take values from bits 3 and up (`(x / 8) % m`, as `Gen.rand` in `twinsmoke`/`lawsmoke`/`mrsmoke` does). Review batch 22, C2 and C3.
+- The `twinsmoke` pureUse "wrong function" (a `use` that throws, the CE-0005 input) is an input outside `PureFn` on the unchanged mirror, not a broken `bracketFull`; it shows that the comparison sees a difference (7 of 80).
 - `fatalsmoke` checks codes one at a time; it is not a proof for all codes. The proof needs a lemma that runs do not depend on the error code (registry note).
 - `mrsmoke` variant 150 ("read and write in two steps") breaks `noLostUpdate` only in a few runs: a lost update needs two updates of the same key in a narrow window.
 
@@ -115,5 +117,6 @@ Limits:
 - [Semantics of Cats Effect 3](../cats-effect/semantics.md)
 - [Phase 7 batch 7.4 gate report](phase7-batch4-gate-report.md)
 - [Review batch 21](../../review/2026-12-14-review-batch-21.md): batch 8.1 gate, 10/10 FAITHFUL, PASS on C1 (CI)
+- [Review batch 22](../../review/2026-12-14-review-batch-22.md): batch 8.2 gate, 13/13 FAITHFUL, PASS on C1 (CI); Phase 8 gate PASS on C1–C3 (LCG generator fixes and reruns)
 - [Registry and audit](registry-and-audit.md)
 - [Phase 8 proofs (track P)](phase8-proofs.md): batch 8.2 ranking of the open entries; `tryHandoff` proven

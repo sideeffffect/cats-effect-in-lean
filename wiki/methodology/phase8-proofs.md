@@ -1,7 +1,7 @@
 # Phase 8 batch 8.2, track P: settling open entries by proof (2026-12-14)
 
 > Sources: Lean model and proofs (`Proofs/Phase8/SyncHandoff*.lean`), Cats Effect v3.7.1 `std/shared/src/main/scala/cats/effect/std/Queue.scala:139-148, :274-290, :347-353`, the real-library check `spikes/sync-handoff/HandoffCheck.scala`
-> Raw: [Track P ranking](../../raw/project-decisions/2026-12-14-phase8-track-p-ranking.md), [Track P proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md)
+> Raw: [Track P ranking](../../raw/project-decisions/2026-12-14-phase8-track-p-ranking.md), [Track P proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md)
 
 ## Overview
 
@@ -53,6 +53,7 @@ Kernel facts behind this method: [Kernel evaluation](../lean/kernel-evaluation.m
 ## Limits
 
 - The method needs one closed run. It does not cover statements over scripts of any length or over all schedules (ranks 2–9).
+- Review batch 22: FAITHFUL (proven). The schedule `[]` encodes the documented precondition (the partner already waits); the row is one scenario (FIFO schedule, one partner, no cancel), as review batch 14 N1. Wrong functions (`tryTake` drops, `tryOffer` always `false`, `tryOffer` drops) break it (batch 14, kernel); a deadlock is a result and breaks it too; only a queue that never stops satisfies the "run that stops" form.
 - The generated files are large (0.8 MB and 1.0 MB). Regenerate them with the two scripts; the output is byte-identical.
 
 ## See Also
@@ -63,3 +64,4 @@ Kernel facts behind this method: [Kernel evaluation](../lean/kernel-evaluation.m
 - [Kernel evaluation](../lean/kernel-evaluation.md)
 - [Certificate checks](../lean/certificate-checker.md)
 - [Registry and audit](registry-and-audit.md)
+- [Review batch 22](../../review/2026-12-14-review-batch-22.md)

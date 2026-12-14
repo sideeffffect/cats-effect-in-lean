@@ -681,3 +681,8 @@
 - Added: raw/project-decisions/2026-12-14-phase8-track-p-ranking.md, raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md, methodology/phase8-proofs.md
 - Updated: lean/kernel-evaluation.md (free variables stop GMP; symbolic closure ids; abstract env; Elab.async false), cats-effect/queue-families-model.md (syncHandoff proven), methodology/phase8-search.md (See Also), index.md
 - `std.Queue.Synchronous.tryHandoff` proven (`syncHandoff_proven`); real library meets it on a FIFO executor (v3.7.1, series/3.x). Ranks 2-9 open; Mutex seqSpec note names the missing invariant.
+
+## [2026-12-14] review | Review batch 22: Phase 8 batch 8.2 gate and Phase 8 gate
+- Added: review/2026-12-14-review-batch-22.md, raw/project-decisions/2026-12-14-review-batch-22-notes.md
+- Updated: methodology/phase8-search.md (CE-0141 candidate text current; bracketsmoke drawn inputs 484/528; LCG limits; pureUse guard is an out-of-domain input), methodology/phase8-proofs.md (review verdict), methodology/agent-workflow.md (review log), index.md
+- 13/13 FAITHFUL (1 proven, 1 refuted, 11 open). Batch 21 C2-C5 closed. Batch 8.2 gate PASS on C1 (CI on b0f9695). Phase 8 gate PASS on C1-C3 (bracketsmoke input fix and rerun; schedule generator fix in 7 tools and reruns).
