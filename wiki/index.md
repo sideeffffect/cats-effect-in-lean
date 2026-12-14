@@ -7,7 +7,7 @@ How this project works: synthesis, agent loop, difftest design. Start here.
 | Article | Summary | Updated |
 |---------|---------|---------|
 | [Lessons for Cats Effect in Lean](methodology/lessons-for-cats-effect.md) | Top-level synthesis: what to copy, what is new for CE, order of work | 2026-11-10 |
-| [Agent workflow and review protocol](methodology/agent-workflow.md) | Inventory → mirror → difftest → prove/refute → review; rubric; bug records; no upstream filing | 2026-11-25 |
+| [Agent workflow and review protocol](methodology/agent-workflow.md) | Inventory → mirror → difftest → prove/refute → review; rubric; bug records; no upstream filing | 2026-12-14 |
 | [Project plan](methodology/project-plan.md) | Step-by-step plan: phases 0–9, gates, risks, user decisions; started 2026-11-10 | 2026-12-14 |
 | [Phase 5 gate report](methodology/phase5-gate-report.md) | Gate PASS (review batch 3), user-approved 2026-11-10: 9/9 FAITHFUL, 3 calibration bugs refuted + reproduced, CE-0004, metrics, caveats | 2026-11-10 |
 | [Phase 6 gate report](methodology/phase6-gate-report.md) | Draft, review batch 10: gate PASS with conditions; 25/25 Phase 6 entries FAITHFUL (1 proven, 3 refuted, 21 open); CE-0005, CE-0020, CE-0030 reproduced; difftest v2 counts; caveats | 2026-11-15 |

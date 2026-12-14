@@ -1,7 +1,7 @@
 # MapRef model
 
 > Sources: Cats Effect v3.7.1 (`std/.../MapRef.scala`, `std/jvm-native/.../MapRefCompanionPlatform.scala`, `kernel/.../Ref.scala`, `kernel/jvm-native/.../SyncRef.scala`); cats-effect PRs #2901 and #4116 (read-only `gh`); own Lean, difftest, kernel and smoke runs, 2026-12-14
-> Raw: [Track M notes](../../raw/cats-effect/2026-12-14-track-m-mapref-notes.md)
+> Raw: [Track M notes](../../raw/cats-effect/2026-12-14-track-m-mapref-notes.md); [Review batch 20 notes](../../raw/project-decisions/2026-12-14-review-batch-20-notes.md)
 
 ## Overview
 
@@ -39,6 +39,9 @@ Phase 7, batch 7.4, track M (decision 71). Mirror of `std.MapRef[IO, K, Option[V
 - For the single-map factories, a write to key 1 between `access(0)` and its setter makes the setter return `false`. CHM and TrieMap return `true`. Same for two keys in one shard.
 - Reproduced on v3.7.1, `series/3.x`, `series/3.7.x` (`reproducers/CE-0130/Repro.scala`).
 - Likely intended: PR #2901 (merged 2022-06-16) chose to "invalidate the B writes unconditionally"; PR #4116 (2024-08-20) relaxed `access` in the map implementations. Priority low: a doc and twin mismatch.
+
+- Review batch 20: deliberate behaviour. Commit `5d95d65ffa` ("Relax LensRef constraints", 2022-04-18) removed the per-key check `lensGet(a) eq snapshotB` from `LensRef.access`. Record CE-0130 as a documentation gap, not a library bug (condition C4). `MR:27` is the "total map" line (records cite `:28`).
+- The 4-key limit of the identity model does not narrow a statement: identity matters only for the `access` setter after a write in its window, and the `seqSpec` domain writes a different value there (review batch 20, flag 5).
 
 ## Results (2026-12-14)
 

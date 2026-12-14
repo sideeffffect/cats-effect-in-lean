@@ -622,3 +622,10 @@
 - Merged origin/main (track M, 37f176f) into track D; both sides kept. `gen.py`: pqueue name base 130000 → 140000 (MapRef uses 130000).
 - Added: raw/cats-effect/2026-12-14-track-d-queue-trytaken-gap.md
 - Updated: cats-effect/queue-families-model.md (open item: CE-0121 also affects `Queue.unbounded`; the model has no `tryTakeN`), cats-effect/dequeue-pqueue-model.md (name bases, link), index.md
+
+## [2026-12-14] review | Review batch 20: Phase 7 batch 7.4 (tracks D, M); gate PASS on C1
+- Review: review/2026-12-14-review-batch-20.md (commit `039be08`)
+- Raw: raw/project-decisions/2026-12-14-review-batch-20-notes.md
+- Updated: cats-effect/dequeue-pqueue-model.md (review section, Raw link), cats-effect/mapref-model.md (CE-0130 deliberate, 4-key limit, Raw link), methodology/agent-workflow.md (batch 20 line), index.md
+- 18 of 18 entries FAITHFUL (Dequeue 9, PQueue 6, MapRef 3; 4 refuted: CE-0120, CE-0121 x2, CE-0130); `queueTwin` low strength. Batteries complete (58, 30, 86). C2–C5 of review batch 19 closed. No blockers.
+- Conditions: C1 CI green on `039be08` incl. heavy-proofs; C2 CE-0121 record (maybe_intended, priority, Lean fixed twin); C3 `queueTwin` variant and one-sided refutation; C4 CE-0130 as doc gap of deliberate behaviour; C5 MapRef `Invariant` rows `todo`; C6 `Queue.unbounded` `tryTakeN` in track Q.

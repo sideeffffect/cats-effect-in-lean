@@ -1,7 +1,7 @@
 # Dequeue and PQueue model, CE-0120, CE-0121
 
 > Sources: Cats Effect v3.7.1 (`std/.../Dequeue.scala`, `std/.../PQueue.scala`, `std/.../QueueSink.scala`, `std/.../QueueSource.scala`, `std/.../internal/BankersQueue.scala`, `std/.../internal/BinomialHeap.scala`); own Lean, difftest, kernel and reproducer runs, 2026-12-14
-> Raw: [Track D notes](../../raw/cats-effect/2026-12-14-track-d-dequeue-pqueue-notes.md); [Track D notes 2: CE-0121, smoke, run limits](../../raw/cats-effect/2026-12-14-track-d-ce0121-notes.md); [Track D notes 3: Queue gap, merge with track M](../../raw/cats-effect/2026-12-14-track-d-queue-trytaken-gap.md)
+> Raw: [Track D notes](../../raw/cats-effect/2026-12-14-track-d-dequeue-pqueue-notes.md); [Track D notes 2: CE-0121, smoke, run limits](../../raw/cats-effect/2026-12-14-track-d-ce0121-notes.md); [Track D notes 3: Queue gap, merge with track M](../../raw/cats-effect/2026-12-14-track-d-queue-trytaken-gap.md); [Review batch 20 notes](../../raw/project-decisions/2026-12-14-review-batch-20-notes.md)
 
 ## Overview
 
@@ -63,6 +63,10 @@ A canceled `tryTake*N` loses elements. `Dequeue#_tryTakeN` (D:359-377) and the d
 Found by `lake exe dqsmoke`: 24 `noLoss` failures in 3 × 6000 random-schedule runs, all in scripts with `tryTake*N`. Lean witness: `bounded(10)`, `tryOffer 1, tryOffer 2, tryTakeN 2`, cancel at once, schedule 5 × `pick 0`, `preempt`, 21 × `pick 0`, `preempt`. The FIFO schedule never shows it: the cancel needs preemption points. Real output (v3.7.1 and series/3.x `de84c01`): 20/20 trials lose elements for each `Dequeue` and `PQueue`, and 0/20 for `Queue.bounded(60000)`. Priority medium. Issue #2920 states the rule for `take`. Record: `bugs/CE-0121.yaml`; reproducer `reproducers/CE-0121/Repro.scala`.
 
 The difftest cannot show CE-0121: it compares by refinement (the real outcome must be in the model set), and its programs never cancel a fiber at a chosen step of `tryTakeN`. The smoke test checks the statements and found the bug.
+
+## Review batch 20 (2026-12-14)
+
+All 15 track D entries FAITHFUL; `queueTwin` low strength. Conditions: CE-0121 `maybe_intended` "possible", priority low, Lean fixed twin (C2); `DqQueueTwinV v` with a kernel refutation of a one-sided variant (C3); `Queue.unbounded` `tryTakeN` in track Q (C6). Review: `review/2026-12-14-review-batch-20.md`.
 
 ## Battery (decision 63)
 
