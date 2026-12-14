@@ -58,6 +58,7 @@ Final generator and harness, seeds 121-123, `opcount.py --boost tpl_ac=50`: 184,
 
 ## See Also
 
+- [MapRef model](mapref-model.md) (track M, same harness pattern)
 - [Semaphore and Mutex model](semaphore-mutex-model.md)
 - [Supervisor model](supervisor-model.md)
 - [Differential testing](../methodology/differential-testing.md)

@@ -107,7 +107,11 @@ lean_lib HeavyProofs where
     -- review batch 19, C2: one-sided wrong function of acTwin (closed-state certificate, 559 states)
     `CatsEffectInLean.Proofs.Phase7.AtomicCellTwin,
     -- Phase 7, track H: Hotswap refutation (CE-0100), witnesses, battery (kernel runs HotswapRuns/R_*, in chunks)
-    `CatsEffectInLean.Proofs.Phase7.HotswapBattery]
+    `CatsEffectInLean.Proofs.Phase7.HotswapBattery,
+    -- Phase 7, batch 7.4, track M: MapRef decision 63 battery and witnesses (kernel runs; decision 69)
+    `CatsEffectInLean.Proofs.Phase7.MapRefBatteryA,
+    `CatsEffectInLean.Proofs.Phase7.MapRefBatteryB,
+    `CatsEffectInLean.Proofs.Phase7.MapRefWitness]
 
 lean_exe audit_heavy where
   srcDir := "tools"

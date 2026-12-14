@@ -96,3 +96,7 @@ import CatsEffectInLean.Props.Phase7.Dispatcher
 import CatsEffectInLean.Std.AtomicCell
 import CatsEffectInLean.Props.Phase7.AtomicCell
 import CatsEffectInLean.Proofs.Phase7.AtomicCellDefs
+import CatsEffectInLean.Std.MapRef
+import CatsEffectInLean.Props.Phase7.MapRef
+import CatsEffectInLean.Proofs.Phase7.MapRefDefs
+import CatsEffectInLean.Proofs.Phase7.MapRefAccess

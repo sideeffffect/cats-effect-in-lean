@@ -271,6 +271,24 @@ New ops, each one `IO#` entry point. `"v":2`; a v2 op in a v0/v1 case is a decod
 - `Prog.eagerReads`: `hsUse` and `hsSwap` build `I_R(res)` at once.
 - Generator: `tpl_hs`, appended by `gen_case` with its own RNG (`p_hs`). See [Hotswap model](../cats-effect/hotswap-model.md).
 
+### Format v2 ops of track M, batch 7.4 (Phase 7; same version, same `checkNoV2` gate)
+
+`MapRef[IO, Int, Option[Val]]` (`std.MapRef`). Keys are nats. An `Option` value is `left(unit)` (`None`) or `right(v)` (`Some(v)`).
+
+| op | fields | term |
+|----|--------|------|
+| `mrNew` | `k` (0-8); `n` (k 7, 8); `init` (k 5, 6: at most 4 entries `{"k":nat,"v":atom}`, distinct keys) | factory `k`: 0 `ofConcurrentHashMap`, 1 `inConcurrentHashMap[SyncIO, IO]`, 2 `MapRef[IO, ...]` (`apply`), 3 `ofScalaConcurrentTrieMap`, 4 `inScalaConcurrentTrieMap[SyncIO, IO]`, 5 `ofSingleImmutableMap(Map.from(init))`, 6 `inSingleImmutableMap[SyncIO, IO]` on the same map, 7 `ofShardedImmutableMap(n)`, 8 `inShardedImmutableMap[SyncIO, IO]` with `n`; then `.map(m => mapref(h.newMapRef(m)))` |
+| `mrGet`, `mrSet`, `mrGetAndSet`, `mrUnsetKey`, `mrSetKeyValue`, `mrGetAndSetKeyValue` | `m`, `k`, `v` (set ops), optional `d` (ops 0-11) | `ref(⟦m⟧, ⟦k⟧, d).<op>(⟦v⟧)`; `d`: `withDefaultValue(⟦d⟧)` (plain values) |
+| `mrUpdate`, `mrModify`, `mrTryUpdate`, `mrTryModify`, `mrGetAndUpdate`, `mrUpdateAndGet`, `mrModifyState`, `mrTryModifyState`, `mrUpdateKeyValueIfSet`, `mrModifyKeyValueIfSet` | `m`, `k`, `fn`, optional `d` (ops 0-11) | the op with `s => call(fn, s)`; `modifyState`: `State(s => call(fn, s))`; `modify` results must be pairs |
+| `mrAccess` | `m`, `k`, optional `d`, `x`, `s`, `e` | `ref(⟦m⟧, ⟦k⟧, d).access.flatMap { case (o, set) => I(e)[x := o, s := setter(set)] }` |
+| `mrSetter` | `s`, `v` | `IO.pure(⟦v⟧).flatMap(setterOf(⟦s⟧)).map(VBool(_))` |
+
+- Every op ends with one `.map(conv)` on both sides (`Option` to `left`/`right`, `Boolean` to `bool`, unit results to `unit`).
+- Values `{"t":"mapref","id":n}` and `{"t":"setter","id":n}` (output only; generated programs never print them). Literals are decode errors. Types `('mapref', A)` and `('setter', T)` in `typecheck.py`.
+- User functions 10-14 work on `Option` values (table below).
+- Lean side: `Prog.mrNew`, `mrVal i`, `mrFn i`, `mrAccess`, `mrSetter` (`i` = the mirror's operation index, `mrOpName i` the JSON name); lambdas `mrHandle`, `mrUserFn`, `mrOut`, `mrAccK`; mirror `Std/MapRef.lean` (`factoryIO`, `opIO`); `Env.dispatchMR`. Library exception `IllegalArgumentException: Shards count should be greater than zero` (`mrNew` k 7, 8 with `n = 0`): `Prog.mrIaeCode`, `Replay.errText`, `drive.py` `LIB_EXNS`.
+- Fixed cases `cases/mapref.jsonl` (`cases/gen_mapref.py`, 109). Generator: `tpl_mr`, appended by `gen_case` with its own RNG (`p_mr`); keys 0-3 only (the mirror of the immutable `Map` object identity is exact for at most 4 keys in one map). See [MapRef model](../cats-effect/mapref-model.md).
+
 ## User function table
 
 `call(fn, v)` first emits `{"ev":"call","fn":fn,"arg":v}`, then applies the function. Lean must implement the same table.
@@ -287,6 +305,11 @@ New ops, each one `IO#` entry point. `"v":2`; a v2 op in a v0/v1 case is a decod
 | 7 | isZero | nat n → bool (n = 0) |
 | 8 | fst | pair(a, b) → a |
 | 9 | snd | pair(a, b) → b |
+| 10 | optInc | `left(_)` → `right(0)`; `right(n)` → `right(n+1)` (track M) |
+| 11 | optDel | `left(_)` or `right(_)` → `left(unit)` |
+| 12 | optIncOld | x → pair(optInc(x), x) (`left(u)` → pair(`right(0)`, `left(u)`)) |
+| 13 | optDelOld | x → pair(`left(unit)`, x) |
+| 14 | optRaise | `left(_)` → raises `UserError(0)`; `right(c)` → raises `UserError(c)` |
 
 ## Trace events
 
@@ -376,3 +399,4 @@ Code: `tools/Difftest/` (`lean_lib Difftest`, `lean_exe cediff`). It is test cod
 - [Semantics of CE3](../cats-effect/semantics.md)
 - [Agent workflow and review protocol](agent-workflow.md)
 - [Semaphore and Mutex model](../cats-effect/semaphore-mutex-model.md)
+- [MapRef model](../cats-effect/mapref-model.md)

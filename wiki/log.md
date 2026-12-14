@@ -592,3 +592,9 @@
 - Raw: raw/project-decisions/2026-12-14-review-batch-19-conditions-c2-c5-notes.md
 - Updated: cats-effect/atomiccell-model.md (C2: companions, one-sided variant, kernel refutation by certificate), cats-effect/hotswap-model.md (C3 control 39/40 vs 0/40, C4 golden cases hsD-*, C5 priority medium), lean/certificate-checker.md, index.md
 - Code: Std/AtomicCell.lean (`oneSided` variants), Proofs/Phase7/AtomicCellTwin{,Cert}.lean (HeavyProofs), tools/CertGen/AtomicCellTwin.lean, Registry/RegistryHeavy notes, bugs/CE-0100.yaml, reproducers/CE-0100/ControlD.scala, difftest/cases/track_h_hotswap*.jsonl, ci.yml (N1)
+
+## [2026-12-14] ingest | Track M: MapRef mirror, difftest, statements, CE-0130
+- Raw: raw/cats-effect/2026-12-14-track-m-mapref-notes.md
+- Created: cats-effect/mapref-model.md
+- Updated: methodology/difftest-program-format.md (ops `mr*`, user fns 10-14, See Also), cats-effect/atomiccell-model.md (See Also), index.md
+- Code: Std/MapRef.lean, Props/Phase7/MapRef.lean, Proofs/Phase7/MapRef{Defs,Access,BatteryA,BatteryB,Witness}.lean, Registry (3 entries), RegistryHeavy, lakefile, inventory, bugs/CE-0130.yaml, reproducers/CE-0130/

@@ -284,9 +284,9 @@ inductive ML where
   | stRun (f : Nat)
   /-- `SyncRef`: the thunk of `get` (`SyncRef.scala:30`). -/
   | srGet (c : Nat)
-  /-- The thunk of `update(g)` (`SyncRef.scala:65-73`); `vv = 150`: the write in a later step. -/
+  /-- The thunk of `update(g)` (`SyncRef.scala:65-73`); (variant `150`: `srUpdIO`). -/
   | srUpd (c g vv : Nat)
-  /-- The thunk of `modify(g)` (`SyncRef.scala:86-95`); `vv = 150`: the write in a later step. -/
+  /-- The thunk of `modify(g)` (`SyncRef.scala:86-95`); (variant `150`: `srModIO`). -/
   | srMod (c g vv : Nat)
   /-- The thunk of `tryModify(g)` (`SyncRef.scala:57-63`). -/
   | srTry (c g : Nat)
@@ -296,8 +296,9 @@ inductive ML where
   | srSetter (c : Nat) (snap : Val) (vv : Nat)
   /-- The thunk of `ar.compareAndSet(snapshot, a)` (a reference comparison: map identity). -/
   | srCas (c : Nat) (snap a : Val) (vv : Nat)
-  /-- Variant 150: `a => write a` after the read (a second step). -/
-  | srWrite (c : Nat)
+  /-- Variant 150: `a => { val p = g(a); delay(write p._1).as(p._2) }` after the read (`mode 0`;
+  `mode 1`: `g` returns the new value, the answer is `()`): the write in a later step. -/
+  | srWrite (c g mode : Nat)
   /-- Variant 150: `opt => { val (n, b) = f(opt); delay(set(n)).as(b) }` (`mode 0`; `mode 1`: `f`
   returns the new value and the answer is `()`). -/
   | cSplit (t k f mode : Nat)
@@ -373,7 +374,7 @@ def ML.toVal : ML → Val
   | .srAcc c vv => cloVal ns 28 [.ref c, .nat vv]
   | .srSetter c snap vv => cloVal ns 29 [.ref c, snap, .nat vv]
   | .srCas c snap a vv => cloVal ns 30 [.ref c, snap, a, .nat vv]
-  | .srWrite c => cloVal ns 31 [.ref c]
+  | .srWrite c g mode => cloVal ns 31 [.ref c, .fn g, .nat mode]
   | .cSplit t k f mode => cloVal ns 46 [.ref t, .nat k, .fn f, .nat mode]
   | .lensGetK k => cloVal ns 32 [.nat k]
   | .lensMod k f => cloVal ns 33 [.nat k, .fn f]
@@ -425,7 +426,7 @@ def ML.ofFields : Nat → List Val → Option ML
   | 28, [.ref c, .nat vv] => some (.srAcc c vv)
   | 29, [.ref c, snap, .nat vv] => some (.srSetter c snap vv)
   | 30, [.ref c, snap, a, .nat vv] => some (.srCas c snap a vv)
-  | 31, [.ref c] => some (.srWrite c)
+  | 31, [.ref c, .fn g, .nat mode] => some (.srWrite c g mode)
   | 46, [.ref t, .nat k, .fn f, .nat mode] => some (.cSplit t k f mode)
   | 32, [.nat k] => some (.lensGetK k)
   | 33, [.nat k, .fn f] => some (.lensMod k f)
@@ -521,8 +522,16 @@ def concIO (i c t k : Nat) (arg : Val) (vv : Nat) : IO :=
   | 11, .fn f => concTryIO c t k (ML.stRun f).id
   | _, _ => .error illErr
 
-/-- `underlying.modify(g)` of the `SyncRef` cell `c`. -/
-def srModIO (c g vv : Nat) : IO := .delay (ML.srMod c g vv).fn
+/-- `underlying.modify(g)` of the `SyncRef` cell `c`. Variant `150` (not Cats Effect code): read in
+one step, write in a later one. -/
+def srModIO (c g vv : Nat) : IO :=
+  if vv == 150 then .flatMap (.delay (ML.srGet c).fn) (ML.srWrite c g 0).fn
+  else .delay (ML.srMod c g vv).fn
+
+/-- `underlying.update(g)` of the `SyncRef` cell `c`; variant `150` as in `srModIO`. -/
+def srUpdIO (c g vv : Nat) : IO :=
+  if vv == 150 then .flatMap (.delay (ML.srGet c).fn) (ML.srWrite c g 1).fn
+  else .delay (ML.srUpd c g vv).fn
 
 /-- `LensRef.modify(f)` (`K/Ref.scala:427-432`). -/
 def lensModifyIO (c k f vv : Nat) : IO := srModIO c (ML.lensModify k f).id vv
@@ -535,9 +544,9 @@ def lensIO (i c k : Nat) (arg : Val) (vv : Nat) : IO :=
   match i, arg with
   | 0, _ => .map (.delay (ML.srGet c).fn) (ML.lensGetK k).fn
   -- `set(b)` = `underlying.update(a => lensModify(a)(_ => b))` (`K/Ref.scala:419`)
-  | 1, b => .delay (ML.srUpd c (ML.lensMod k (ML.constK b).id).id vv).fn
+  | 1, b => srUpdIO c (ML.lensMod k (ML.constK b).id).id vv
   | 2, b => srModIO c (ML.lensGas k b).id vv
-  | 3, .fn f => .delay (ML.srUpd c (ML.lensMod k f).id vv).fn
+  | 3, .fn f => srUpdIO c (ML.lensMod k f).id vv
   | 4, .fn f => lensModifyIO c k f vv
   -- `tryUpdate(f)` = `F.map(tryModify(a => (f(a), ())))(_.isDefined)` (`K/Ref.scala:434-435`)
   | 5, .fn f => .map (lensTryIO c k (ML.updPair f).id) ML.isDefined.fn
@@ -781,18 +790,14 @@ def call (uc : Nat → Val → View → UserResult) (l : ML) (arg : Val) (w : Vi
   | .constK a => ret a
   | .stRun f => uc f arg w
   | .srGet c => ret (w.refs.getD c .unit)
-  | .srUpd c g vv =>
+  | .srUpd c g _ =>
     let a := w.refs.getD c .unit
-    thenPure (uc g a w) fun u _ =>
-      if vv == 150 then prog (.flatMap (.pure u) (ML.srWrite c).fn)
-      else { effects := [.writeRef c u], out := .ret .unit }
-  | .srMod c g vv =>
+    thenPure (uc g a w) fun u _ => { effects := [.writeRef c u], out := .ret .unit }
+  | .srMod c g _ =>
     let a := w.refs.getD c .unit
     thenPure (uc g a w) fun p _ =>
       match p with
-      | .pair u b =>
-        if vv == 150 then prog (.map (.flatMap (.pure u) (ML.srWrite c).fn) (ML.constK b).fn)
-        else { effects := [.writeRef c u], out := .ret b }
+      | .pair u b => { effects := [.writeRef c u], out := .ret b }
       | _ => illTyped
   | .srTry c g =>
     let a := w.refs.getD c .unit
@@ -807,7 +812,12 @@ def call (uc : Nat → Val → View → UserResult) (l : ML) (arg : Val) (w : Vi
   | .srCas c snap a vv =>
     if vv == 151 || w.refs.getD c .unit == snap then { effects := [.writeRef c a], out := .ret (.bool true) }
     else ret (.bool false)
-  | .srWrite c => { effects := [.writeRef c arg], out := .ret .unit }
+  | .srWrite c g mode =>
+    thenPure (uc g arg w) fun p _ =>
+      match mode, p with
+      | 0, .pair u b => prog (.map (.delay (ML.srCas c .unit u 151).fn) (ML.constK b).fn)
+      | 1, u => prog (.map (.delay (ML.srCas c .unit u 151).fn) (ML.constK .unit).fn)
+      | _, _ => illTyped
   | .cSplit t k f mode =>
     thenPure (uc f arg w) fun p _ =>
       match mode, p with

@@ -1673,16 +1673,16 @@ kernel.js.SyncRef.modifyState,kernel,method,kernel/js/src/main/scala/cats/effect
 kernel.ClockPlatform.realTimeInstant,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/ClockPlatform.scala,22,todo,,
 kernel.ClockPlatform.realTimeZonedDateTime,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/ClockPlatform.scala,26,todo,,
 kernel.SyncRef.this,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala,28,excluded,trivial: auxiliary constructor,
-kernel.SyncRef.get,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala,30,todo,,
+kernel.SyncRef.get,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala,30,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
 kernel.SyncRef.set,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala,32,todo,,
 kernel.SyncRef.getAndSet,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala,34,todo,,
 kernel.SyncRef.getAndUpdate,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala,36,todo,,
-kernel.SyncRef.access,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala,47,todo,,
+kernel.SyncRef.access,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala,47,todo,,std.MapRef.seqSpec;std.MapRef.access.keyIndependent
 kernel.SyncRef.tryUpdate,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala,54,todo,,
-kernel.SyncRef.tryModify,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala,57,todo,,
-kernel.SyncRef.update,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala,65,todo,,
+kernel.SyncRef.tryModify,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala,57,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+kernel.SyncRef.update,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala,65,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
 kernel.SyncRef.updateAndGet,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala,75,todo,,
-kernel.SyncRef.modify,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala,86,todo,,
+kernel.SyncRef.modify,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala,86,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
 kernel.SyncRef.tryModifyState,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala,97,todo,,
 kernel.SyncRef.modifyState,kernel,method,kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala,102,todo,,
 kernel.AsyncPlatform.fromCompletionStage,kernel,method,kernel/jvm/src/main/scala/cats/effect/kernel/AsyncPlatform.scala,24,todo,,
@@ -2187,9 +2187,9 @@ kernel.Par.ParallelFImpl.value,kernel,method,kernel/shared/src/main/scala/cats/e
 kernel.Par.ParallelF.apply,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/ParallelF.scala,31,todo,,
 kernel.Par.ParallelF.value,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/ParallelF.scala,33,todo,,
 kernel.Par.instance,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/ParallelF.scala,37,todo,,
-kernel.Ref.getAndUpdate,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,51,todo,,
-kernel.Ref.getAndSet,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,56,todo,,
-kernel.Ref.updateAndGet,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,61,todo,,
+kernel.Ref.getAndUpdate,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,51,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+kernel.Ref.getAndSet,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,56,todo,,std.MapRef.seqSpec
+kernel.Ref.updateAndGet,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,61,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
 kernel.Ref.access,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,77,todo,,
 kernel.Ref.tryUpdate,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,83,todo,,
 kernel.Ref.tryModify,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,90,todo,,
@@ -2213,7 +2213,7 @@ kernel.Ref.copyOf,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/
 kernel.Ref.ofEffect,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,269,todo,,
 kernel.Ref.unsafe,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,314,todo,,
 kernel.Ref.in,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,320,todo,,
-kernel.Ref.lens,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,337,todo,,
+kernel.Ref.lens,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,337,todo,,std.MapRef.seqSpec
 kernel.Ref.lens#2,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,342,excluded,trivial: @deprecated binary-compatibility shim; the current API has its own row,
 kernel.Ref.ApplyBuilders.of,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,357,todo,,
 kernel.Ref.ApplyBuilders.empty,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,365,todo,,
@@ -2238,16 +2238,16 @@ kernel.Ref.TransformedRef.tryModifyState,kernel,method,kernel/shared/src/main/sc
 kernel.Ref.TransformedRef.modifyState,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,403,todo,,
 kernel.Ref.TransformedRef.access,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,405,todo,,
 kernel.Ref.LensRef.this,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,415,excluded,trivial: auxiliary constructor,
-kernel.Ref.LensRef.get,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,417,todo,,
-kernel.Ref.LensRef.set,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,419,todo,,
-kernel.Ref.LensRef.getAndSet,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,421,todo,,
-kernel.Ref.LensRef.update,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,424,todo,,
-kernel.Ref.LensRef.modify,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,427,todo,,
-kernel.Ref.LensRef.tryUpdate,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,434,todo,,
-kernel.Ref.LensRef.tryModify,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,437,todo,,
-kernel.Ref.LensRef.tryModifyState,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,444,todo,,
-kernel.Ref.LensRef.modifyState,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,449,todo,,
-kernel.Ref.LensRef.access,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,454,todo,,
+kernel.Ref.LensRef.get,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,417,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+kernel.Ref.LensRef.set,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,419,todo,,std.MapRef.seqSpec
+kernel.Ref.LensRef.getAndSet,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,421,todo,,std.MapRef.seqSpec
+kernel.Ref.LensRef.update,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,424,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+kernel.Ref.LensRef.modify,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,427,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+kernel.Ref.LensRef.tryUpdate,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,434,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+kernel.Ref.LensRef.tryModify,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,437,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+kernel.Ref.LensRef.tryModifyState,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,444,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+kernel.Ref.LensRef.modifyState,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,449,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+kernel.Ref.LensRef.access,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,454,todo,,std.MapRef.seqSpec;std.MapRef.access.keyIndependent
 kernel.Ref.LensRef.lensModify,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,460,excluded,internal: private helper; modelled as part of its public caller,
 kernel.Ref.catsInvariantForRef,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,463,todo,,
 kernel.RefSource.get,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala,496,todo,,
@@ -2638,8 +2638,8 @@ std.DispatcherPlatform.unsafeRunSync,std,method,std/jvm-native/src/main/scala/ca
 std.DispatcherPlatform.unsafeRunTimed,std,method,std/jvm-native/src/main/scala/cats/effect/std/DispatcherPlatform.scala,59,todo,,
 std.EnvCompanionPlatform.SyncEnv.get,std,method,std/jvm-native/src/main/scala/cats/effect/std/EnvCompanionPlatform.scala,26,todo,,
 std.EnvCompanionPlatform.SyncEnv.entries,std,method,std/jvm-native/src/main/scala/cats/effect/std/EnvCompanionPlatform.scala,29,todo,,
-std.MapRefCompanionPlatform.inScalaConcurrentTrieMap,std,method,std/jvm-native/src/main/scala/cats/effect/std/MapRefCompanionPlatform.scala,24,todo,,
-std.MapRefCompanionPlatform.ofScalaConcurrentTrieMap,std,method,std/jvm-native/src/main/scala/cats/effect/std/MapRefCompanionPlatform.scala,29,todo,,
+std.MapRefCompanionPlatform.inScalaConcurrentTrieMap,std,method,std/jvm-native/src/main/scala/cats/effect/std/MapRefCompanionPlatform.scala,24,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRefCompanionPlatform.ofScalaConcurrentTrieMap,std,method,std/jvm-native/src/main/scala/cats/effect/std/MapRefCompanionPlatform.scala,29,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
 std.ConsoleCompanionPlatform.make,std,method,std/jvm/src/main/scala/cats/effect/std/ConsoleCompanionPlatform.scala,30,todo,,
 std.ConsoleCompanionPlatform.make#2,std,method,std/jvm/src/main/scala/cats/effect/std/ConsoleCompanionPlatform.scala,34,excluded,trivial: @deprecated binary-compatibility shim; the current API has its own row,
 std.ConsoleCompanionPlatform.AsyncConsole.readLineWithCharset,std,method,std/jvm/src/main/scala/cats/effect/std/ConsoleCompanionPlatform.scala,40,todo,,
@@ -2857,68 +2857,68 @@ std.KeyedMutex.TransformedKeyedMutex.mapK,std,method,std/shared/src/main/scala/c
 std.LockQueue.EmptyCell,std,method,std/shared/src/main/scala/cats/effect/std/LockQueue.scala,30,todo,,
 std.LockQueue.WaitingCell,std,method,std/shared/src/main/scala/cats/effect/std/LockQueue.scala,36,todo,,
 std.LockQueue.lock,std,method,std/shared/src/main/scala/cats/effect/std/LockQueue.scala,42,todo,,std.Mutex.lock.mutualExclusion;std.Mutex.lock.noDeadlock;std.Mutex.lock.semaphoreTwin;std.Mutex.lock.seqSpec
-std.MapRef.apply,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,42,todo,,
-std.MapRef.apply#2,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,52,todo,,
+std.MapRef.apply,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,42,todo,,std.MapRef.seqSpec;std.MapRef.access.keyIndependent;std.MapRef.noLostUpdate
+std.MapRef.apply#2,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,52,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
 std.MapRef.noShardsException,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,62,excluded,internal: private helper; modelled as part of its public caller,
-std.MapRef.ofShardedImmutableMap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,72,todo,,
-std.MapRef.inShardedImmutableMap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,91,todo,,
+std.MapRef.ofShardedImmutableMap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,72,todo,,std.MapRef.seqSpec;std.MapRef.access.keyIndependent;std.MapRef.noLostUpdate
+std.MapRef.inShardedImmutableMap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,91,todo,,std.MapRef.seqSpec;std.MapRef.access.keyIndependent;std.MapRef.noLostUpdate
 std.MapRef.fromSeqRefs,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,109,excluded,trivial: @deprecated binary-compatibility shim; the current API has its own row,
-std.MapRef.fromNonEmptySeqRefs,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,121,todo,,
-std.MapRef.ofSingleImmutableMap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,138,todo,,
-std.MapRef.inSingleImmutableMap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,147,todo,,
-std.MapRef.fromSingleImmutableMapRef,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,157,todo,,
+std.MapRef.fromNonEmptySeqRefs,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,121,todo,,std.MapRef.seqSpec;std.MapRef.access.keyIndependent;std.MapRef.noLostUpdate
+std.MapRef.ofSingleImmutableMap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,138,todo,,std.MapRef.seqSpec;std.MapRef.access.keyIndependent;std.MapRef.noLostUpdate
+std.MapRef.inSingleImmutableMap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,147,todo,,std.MapRef.seqSpec;std.MapRef.access.keyIndependent;std.MapRef.noLostUpdate
+std.MapRef.fromSingleImmutableMapRef,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,157,todo,,std.MapRef.seqSpec;std.MapRef.access.keyIndependent;std.MapRef.noLostUpdate
 std.MapRef.ConcurrentHashMapImpl.syncF,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,163,excluded,internal: private helper; modelled as part of its public caller,
-std.MapRef.ConcurrentHashMapImpl.fnone0,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,165,todo,,
-std.MapRef.ConcurrentHashMapImpl.fnone,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,166,todo,,
-std.MapRef.ConcurrentHashMapImpl.delay,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,168,todo,,
-std.MapRef.ConcurrentHashMapImpl.HandleRef.access,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,172,todo,,
-std.MapRef.ConcurrentHashMapImpl.HandleRef.get,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,198,todo,,
-std.MapRef.ConcurrentHashMapImpl.HandleRef.getAndSet,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,203,todo,,
-std.MapRef.ConcurrentHashMapImpl.HandleRef.modify,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,211,todo,,
-std.MapRef.ConcurrentHashMapImpl.HandleRef.modifyState,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,219,todo,,
-std.MapRef.ConcurrentHashMapImpl.HandleRef.set,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,222,todo,,
-std.MapRef.ConcurrentHashMapImpl.HandleRef.tryModify,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,228,todo,,
-std.MapRef.ConcurrentHashMapImpl.HandleRef.tryModifyState,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,254,todo,,
-std.MapRef.ConcurrentHashMapImpl.HandleRef.tryUpdate,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,257,todo,,
-std.MapRef.ConcurrentHashMapImpl.HandleRef.update,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,260,todo,,
-std.MapRef.ConcurrentHashMapImpl.apply,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,269,todo,,
-std.MapRef.fromConcurrentHashMap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,277,todo,,
-std.MapRef.inConcurrentHashMap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,291,todo,,
-std.MapRef.ofConcurrentHashMap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,310,todo,,
-std.MapRef.fromScalaConcurrentMap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,323,todo,,
-std.MapRef.ScalaConcurrentMapImpl.fnone0,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,331,todo,,
-std.MapRef.ScalaConcurrentMapImpl.fnone,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,332,todo,,
-std.MapRef.ScalaConcurrentMapImpl.HandleRef.access,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,335,todo,,
-std.MapRef.ScalaConcurrentMapImpl.HandleRef.get,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,362,todo,,
-std.MapRef.ScalaConcurrentMapImpl.HandleRef.getAndSet,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,365,todo,,
-std.MapRef.ScalaConcurrentMapImpl.HandleRef.modify,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,373,todo,,
-std.MapRef.ScalaConcurrentMapImpl.HandleRef.modifyState,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,381,todo,,
-std.MapRef.ScalaConcurrentMapImpl.HandleRef.set,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,384,todo,,
-std.MapRef.ScalaConcurrentMapImpl.HandleRef.tryModify,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,390,todo,,
-std.MapRef.ScalaConcurrentMapImpl.HandleRef.tryModifyState,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,416,todo,,
-std.MapRef.ScalaConcurrentMapImpl.HandleRef.tryUpdate,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,419,todo,,
-std.MapRef.ScalaConcurrentMapImpl.HandleRef.update,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,422,todo,,
-std.MapRef.ScalaConcurrentMapImpl.apply,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,434,todo,,
-std.MapRef.mapRefInvariant,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,438,todo,,
-std.MapRef.MapRefInvariant.imap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,442,todo,,
-std.MapRef.defaultedRef,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,457,todo,,
-std.MapRef.defaultedMapRef,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,460,todo,,
-std.MapRef.LiftedRefDefaultStorage.get,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,476,todo,,
-std.MapRef.LiftedRefDefaultStorage.set,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,478,todo,,
-std.MapRef.LiftedRefDefaultStorage.access,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,483,todo,,
-std.MapRef.LiftedRefDefaultStorage.tryUpdate,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,493,todo,,
-std.MapRef.LiftedRefDefaultStorage.tryModify,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,496,todo,,
-std.MapRef.LiftedRefDefaultStorage.update,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,504,todo,,
-std.MapRef.LiftedRefDefaultStorage.modify,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,507,todo,,
-std.MapRef.LiftedRefDefaultStorage.tryModifyState,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,515,todo,,
-std.MapRef.LiftedRefDefaultStorage.modifyState,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,518,todo,,
-std.MapRef.mapRefOptionSyntax,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,522,todo,,
-std.MapRef.MapRefOptionOps.unsetKey,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,529,todo,,
-std.MapRef.MapRefOptionOps.setKeyValue,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,531,todo,,
-std.MapRef.MapRefOptionOps.getAndSetKeyValue,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,533,todo,,
-std.MapRef.MapRefOptionOps.updateKeyValueIfSet,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,536,todo,,
-std.MapRef.MapRefOptionOps.modifyKeyValueIfSet,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,542,todo,,
-std.MapRef.MapRefOptionOps.withDefaultValue,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,550,todo,,
+std.MapRef.ConcurrentHashMapImpl.fnone0,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,165,excluded,internal: private helper of a private class; modelled as part of the HandleRef methods (Std/MapRef.lean),
+std.MapRef.ConcurrentHashMapImpl.fnone,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,166,excluded,internal: private helper of a private class; modelled as part of the HandleRef methods (Std/MapRef.lean),
+std.MapRef.ConcurrentHashMapImpl.delay,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,168,excluded,internal: private helper of a private class; modelled as part of the HandleRef methods (Std/MapRef.lean),
+std.MapRef.ConcurrentHashMapImpl.HandleRef.access,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,172,todo,,std.MapRef.seqSpec;std.MapRef.access.keyIndependent
+std.MapRef.ConcurrentHashMapImpl.HandleRef.get,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,198,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.ConcurrentHashMapImpl.HandleRef.getAndSet,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,203,todo,,std.MapRef.seqSpec
+std.MapRef.ConcurrentHashMapImpl.HandleRef.modify,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,211,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.ConcurrentHashMapImpl.HandleRef.modifyState,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,219,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.ConcurrentHashMapImpl.HandleRef.set,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,222,todo,,std.MapRef.seqSpec
+std.MapRef.ConcurrentHashMapImpl.HandleRef.tryModify,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,228,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.ConcurrentHashMapImpl.HandleRef.tryModifyState,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,254,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.ConcurrentHashMapImpl.HandleRef.tryUpdate,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,257,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.ConcurrentHashMapImpl.HandleRef.update,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,260,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.ConcurrentHashMapImpl.apply,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,269,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.fromConcurrentHashMap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,277,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.inConcurrentHashMap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,291,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.ofConcurrentHashMap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,310,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.fromScalaConcurrentMap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,323,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.ScalaConcurrentMapImpl.fnone0,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,331,excluded,internal: private helper of a private class; modelled as part of the HandleRef methods (Std/MapRef.lean),
+std.MapRef.ScalaConcurrentMapImpl.fnone,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,332,excluded,internal: private helper of a private class; modelled as part of the HandleRef methods (Std/MapRef.lean),
+std.MapRef.ScalaConcurrentMapImpl.HandleRef.access,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,335,todo,,std.MapRef.seqSpec;std.MapRef.access.keyIndependent
+std.MapRef.ScalaConcurrentMapImpl.HandleRef.get,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,362,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.ScalaConcurrentMapImpl.HandleRef.getAndSet,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,365,todo,,std.MapRef.seqSpec
+std.MapRef.ScalaConcurrentMapImpl.HandleRef.modify,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,373,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.ScalaConcurrentMapImpl.HandleRef.modifyState,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,381,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.ScalaConcurrentMapImpl.HandleRef.set,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,384,todo,,std.MapRef.seqSpec
+std.MapRef.ScalaConcurrentMapImpl.HandleRef.tryModify,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,390,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.ScalaConcurrentMapImpl.HandleRef.tryModifyState,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,416,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.ScalaConcurrentMapImpl.HandleRef.tryUpdate,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,419,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.ScalaConcurrentMapImpl.HandleRef.update,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,422,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.ScalaConcurrentMapImpl.apply,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,434,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.mapRefInvariant,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,438,excluded,deferred: Invariant instance (imap of the values); no statement of track M uses it,
+std.MapRef.MapRefInvariant.imap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,442,excluded,deferred: Invariant instance (imap of the values); no statement of track M uses it,
+std.MapRef.defaultedRef,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,457,todo,,std.MapRef.seqSpec
+std.MapRef.defaultedMapRef,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,460,todo,,std.MapRef.seqSpec
+std.MapRef.LiftedRefDefaultStorage.get,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,476,todo,,std.MapRef.seqSpec
+std.MapRef.LiftedRefDefaultStorage.set,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,478,todo,,std.MapRef.seqSpec
+std.MapRef.LiftedRefDefaultStorage.access,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,483,todo,,std.MapRef.seqSpec;std.MapRef.access.keyIndependent
+std.MapRef.LiftedRefDefaultStorage.tryUpdate,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,493,todo,,std.MapRef.seqSpec
+std.MapRef.LiftedRefDefaultStorage.tryModify,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,496,todo,,std.MapRef.seqSpec
+std.MapRef.LiftedRefDefaultStorage.update,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,504,todo,,std.MapRef.seqSpec
+std.MapRef.LiftedRefDefaultStorage.modify,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,507,todo,,std.MapRef.seqSpec
+std.MapRef.LiftedRefDefaultStorage.tryModifyState,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,515,todo,,std.MapRef.seqSpec
+std.MapRef.LiftedRefDefaultStorage.modifyState,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,518,todo,,std.MapRef.seqSpec
+std.MapRef.mapRefOptionSyntax,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,522,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.MapRefOptionOps.unsetKey,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,529,todo,,std.MapRef.seqSpec
+std.MapRef.MapRefOptionOps.setKeyValue,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,531,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
+std.MapRef.MapRefOptionOps.getAndSetKeyValue,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,533,todo,,std.MapRef.seqSpec
+std.MapRef.MapRefOptionOps.updateKeyValueIfSet,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,536,todo,,std.MapRef.seqSpec
+std.MapRef.MapRefOptionOps.modifyKeyValueIfSet,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,542,todo,,std.MapRef.seqSpec
+std.MapRef.MapRefOptionOps.withDefaultValue,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,550,todo,,std.MapRef.seqSpec
 std.Mutex.lock,std,method,std/shared/src/main/scala/cats/effect/std/Mutex.scala,55,todo,,std.Mutex.lock.mutualExclusion;std.Mutex.lock.noDeadlock;std.Mutex.lock.semaphoreTwin;std.Mutex.lock.seqSpec
 std.Mutex.mapK,std,method,std/shared/src/main/scala/cats/effect/std/Mutex.scala,60,todo,,
 std.Mutex.apply,std,method,std/shared/src/main/scala/cats/effect/std/Mutex.scala,68,todo,,std.Mutex.lock.mutualExclusion;std.Mutex.lock.noDeadlock;std.Mutex.lock.semaphoreTwin;std.Mutex.lock.seqSpec

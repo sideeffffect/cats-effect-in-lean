@@ -54,7 +54,11 @@ def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
   `CatsEffectInLean.Proofs.Phase7.AtomicCellWitnessConc,
   `CatsEffectInLean.Proofs.Phase7.AtomicCellTwin,
   -- Phase 7, track H: Hotswap refutation (CE-0100), witnesses, battery (kernel runs HotswapRuns/R_*, in chunks)
-  `CatsEffectInLean.Proofs.Phase7.HotswapBattery]
+  `CatsEffectInLean.Proofs.Phase7.HotswapBattery,
+  -- Phase 7, batch 7.4, track M (MapRef)
+  `CatsEffectInLean.Proofs.Phase7.MapRefBatteryA,
+  `CatsEffectInLean.Proofs.Phase7.MapRefBatteryB,
+  `CatsEffectInLean.Proofs.Phase7.MapRefWitness]
 
 /-- The heavy registry. -/
 def registryHeavy : List Entry := [
