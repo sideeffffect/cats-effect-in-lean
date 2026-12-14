@@ -91,3 +91,4 @@ Kernel facts behind this method: [Kernel evaluation](../lean/kernel-evaluation.m
 - [Certificate checks](../lean/certificate-checker.md)
 - [Registry and audit](registry-and-audit.md)
 - [Review batch 22](../../review/2026-12-14-review-batch-22.md)
+- [Review batch 23](../../review/2026-12-14-review-batch-23.md): both track P2 rows FAITHFUL (proven; one fiber, no user code); the `SeqEnv` decoder copies have equality proofs (`BP.callP_eq`, `MP.callP_eq`, `go_succP`, `go_libP`), so they are not a second model

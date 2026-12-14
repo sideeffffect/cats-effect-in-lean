@@ -711,3 +711,8 @@
 - Added: raw/project-decisions/2026-12-14-phase8-track-r-notes.md, raw/project-decisions/2026-12-14-phase8-track-r-logs.md
 - Updated: methodology/phase8-search.md (track R section: high-bit draws, schedule check, reruns, LCG limit marked fixed, gotchas), cats-effect/supervisor-model.md (closedNoRun harness defect under restart)
 - Review batch 22 C2 (bracketsmoke inputs: 847/847 and 924/924 drawn) and C3 (7 tools: 1278-1382 preemption patterns, old 4) done; reruns 0 violations except Supervisor closedNoRun (13, restart, harness defect, no bug record)
+
+## [2026-12-14] review | Review batch 23: Phase 8 batch 8.3 gate and Phase 8 gate
+- Added: review/2026-12-14-review-batch-23.md, raw/project-decisions/2026-12-14-review-batch-23-notes.md
+- Updated: methodology/phase8-search.md (dispsmoke and hssmoke draw limits), methodology/phase8-proofs.md (review verdict), cats-effect/supervisor-model.md (closedNoRun verdict: registered prop uses per-index cells, HOLLOW until restated), methodology/agent-workflow.md (review log), index.md
+- 4 FAITHFUL (2 proven: Mutex.lock.seqSpec, Semaphore.seqSpec; 2 open), 1 HOLLOW (Supervisor.closedNoRun). Review 22 C2-C3 closed. Batch 8.3 gate PASS on C1 (CI on b559317). Phase 8 gate PASS on C1-C4 (closedNoRun restatement; dispsmoke fix and rerun; paranoid runs recorded).
