@@ -181,3 +181,9 @@ lean_exe hssmoke where
 lean_exe latchsmoke where
   srcDir := "tools"
   root := `LatchSmoke.Main
+
+-- Phase 8, track E: random search of the memoize statements (test/Phase6/MemoizeSmoke.lean with a
+-- schedule count, a first seed and a schedule length). Not a default target.
+lean_exe memosmoke where
+  srcDir := "tools"
+  root := `MemoSmoke.Main
