@@ -17,7 +17,7 @@ not closed), and `exploreP` is quadratic.
 Also: the wrong-function test (a `race` that never cancels the loser must leak), and the
 observations of random runs of both sides of `uncancelableRaceNotInherited`.
 
-`lake exe leaksmoke [runs]` (default 200). Exit code 1 if a check fails.
+`lake exe leaksmoke [runs] [seed]` (default 200 runs, seed 1; Phase 8 search: other seeds). Exit code 1 if a check fails.
 -/
 
 open CatsEffectInLean.Model
@@ -96,11 +96,12 @@ end LeakSmoke
 open LeakSmoke in
 def main (args : List String) : IO UInt32 := do
   let out ← IO.getStdout
-  let runs := match args with | [n] => n.toNat! | _ => 200
+  let runs := (args[0]? >>= String.toNat?).getD 200
+  let seed0 := (args[1]? >>= String.toNat?).getD 1
   let mut bad : Nat := 0
   let mut doneTot : Nat := 0
   let mut runTot : Nat := 0
-  let mut seed : Nat := 1
+  let mut seed : Nat := seed0
   for k in kinds do
     for (na, a) in fam do
       for (nb, b) in fam do

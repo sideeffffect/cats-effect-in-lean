@@ -37,7 +37,7 @@ statement 1 when they run (so `WellFormed` is what excludes them).
 An exact search (`exploreP`) is not used: with up to five fibers and a preemption at every run-loop
 iteration the state sets are too large (track R measured > 10^4 states for three fibers).
 
-`lake exe ptsmoke [runs]` (default 100). Exit code 1 if a check fails.
+`lake exe ptsmoke [runs] [seed]` (default 100 runs, seed 1; Phase 8 search: other seeds). Exit code 1 if a check fails.
 -/
 
 open CatsEffectInLean.Model
@@ -182,10 +182,11 @@ end PtSmoke
 
 open PtSmoke in
 def main (args : List String) : IO UInt32 := do
-  let runs := match args with | [n] => n.toNat! | _ => 100
+  let runs := (args[0]? >>= String.toNat?).getD 100
+  let seed0 := (args[1]? >>= String.toNat?).getD 1
   let mut bad : Nat := 0
   let mut stoppedTot : Nat := 0
-  let mut seed : Nat := 1
+  let mut seed : Nat := seed0
   let mut genCases : Nat × Nat × Nat := (0, 0, 0)
   for (oname, ord) in ords do
     IO.println s!"HashSet order {oname}"

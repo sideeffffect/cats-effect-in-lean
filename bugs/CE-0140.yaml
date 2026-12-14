@@ -1,0 +1,108 @@
+id: CE-0140
+title: "A poll applied inside a finalizer unmasks the finalizing fiber: the remaining finalizers are skipped and an outside cancel never returns"
+status: draft  # found in Phase 8 batch 8.1, track E (2026-12-14): Phase 8 candidate of decision 11 (escaped poll); reproduced on v3.7.1, series/3.x and series/3.7.x; refuted in Lean (2026-12-14)
+priority: medium
+kind: invariant-violation
+area: core
+files:
+  - core/shared/src/main/scala/cats/effect/IOFiber.scala:555-583   # Uncancelable: masks += 1; id = masks; poll = UnmaskRunLoop(ioa, id, this)
+  - core/shared/src/main/scala/cats/effect/IOFiber.scala:585-603   # UnmaskRunLoop: if (masks == cur.id && (self eq cur.self)) masks -= 1
+  - core/shared/src/main/scala/cats/effect/IOFiber.scala:242-244   # every iteration: if (shouldFinalize()) prepareFiberForCancelation(null)
+  - core/shared/src/main/scala/cats/effect/IOFiber.scala:1132-1163 # prepareFiberForCancelation: masks += 1 only when !finalizing; pops the next finalizer; with none left, done(Canceled) and no cb
+  - core/shared/src/main/scala/cats/effect/IOFiber.scala:1172-1176 # shouldFinalize = canceled && masks == 0
+  - core/shared/src/main/scala/cats/effect/IOFiber.scala:142-175   # _cancel: takes over a suspended unmasked fiber and waits for the finalizers callback (async_)
+functions:
+  - IO.uncancelable (the Poll it gives), IOFiber.runLoop, IOFiber.prepareFiberForCancelation
+  - every finalizer combinator that runs user finalizers: onCancel, guarantee, guaranteeCase, bracket*, Resource release
+summary: >
+  `uncancelable` gives its `poll` the mask id `masks + 1`. When the fiber is canceled while
+  unmasked, `prepareFiberForCancelation` masks it with `masks += 1` and runs the finalizers. For a
+  finalizer registered inside `poll(...)` of an outermost `uncancelable` (the usual pattern
+  `IO.uncancelable { poll => poll(fa).onCancel(fin) }`), the counter during finalization is 1 again,
+  so a `poll(...)` that `fin` applies matches (`masks == id`) and unmasks the fiber. The fiber is
+  canceled and unmasked, so the next run-loop iteration calls `prepareFiberForCancelation(null)`
+  again: it drops the current finalizer (and the polled effect), pops the next finalizer, drops
+  that one at the next iteration too, and when no finalizer is left it ends the fiber with
+  `Canceled`. Effects: (1) the rest of the finalizer and every outer finalizer (an enclosing
+  `guarantee`, the release of an enclosing `bracket` or `Resource`) never run; (2) when an outside
+  `fiber.cancel` took over the suspended fiber (IOFiber.scala:148-160), its `async_` callback is
+  never called (it is passed as `null` the second time), so `cancel` never returns, although the
+  fiber is done and `join` gives `Canceled`.
+likelihood: >
+  Low to medium. It needs user code that applies `poll` inside a finalizer of the same region.
+  This is legal and type-checks (the `poll` is in lexical scope), for example
+  `IO.uncancelable { poll => poll(acquireLock).onCancel(poll(cleanupThatMayBlock)) }` or a release
+  that reuses the `poll` of `Resource.makeFull`/`bracketFull`. It is deterministic (no race): every
+  cancel of such a region hits it. It does not need concurrency; a self-cancel is enough. When it
+  hits, resources leak silently and a `cancel` (and so `race`, `timeout`, `Resource` release,
+  `Supervisor` and `Dispatcher` shutdown, which cancel and wait) can hang forever.
+maybe_intended: >
+  Unlikely. The Scaladoc of `uncancelable` (MonadCancel.scala:259-262) lists "Polling in the wrong
+  order" as a no-op; the finalizer region of the runtime is nested inside the region of the poll,
+  and finalizers run uncancelable ("Finalizers (onCancel, guarantee, bracket) run masked",
+  wiki/cats-effect/semantics.md). In the CE3 design issue #681, the author of the cancelation model
+  answered the question "what if you call poll inside onCancel?" with "I'd say that that's a no-op
+  and things inside onCancel are uninterruptible". PureConc (fresh mask ids) keeps the fiber
+  masked. Even if a maintainer wanted `poll` to be able to interrupt a finalizer, skipping the outer
+  finalizers and the canceler's callback is not a possible intent.
+reproducer: reproducers/CE-0140/Repro.scala
+output:
+  # scripts/run_reproducers.sh CE-0140 (scala-cli), 2026-12-14
+  v3.7.1: |
+    (A) guarantee, poll in the inner finalizer: outcome=Canceled() log=List(fa started, inner finalizer start)
+    (B) bracket, poll in the inner finalizer: outcome=Canceled() log=List(inner finalizer start)
+    (C) outside cancel: cancel pending after 10 s log=List()
+    (D) control, no poll: outcome=Canceled() log=List(fa started, inner finalizer start, no poll, inner finalizer end, guarantee finalizer)
+    A=true B=true C=true D=true
+    REPRODUCED CE-0140
+  # series/3.x = 3.7.1-89-de84c01 (publishLocal snapshot of origin/series/3.x head de84c01f76,
+  # fetched 2026-12-14; IOFiber.scala unchanged since v3.7.1)
+  series/3.x: |
+    (A) guarantee, poll in the inner finalizer: outcome=Canceled() log=List(fa started, inner finalizer start)
+    (B) bracket, poll in the inner finalizer: outcome=Canceled() log=List(inner finalizer start)
+    (C) outside cancel: cancel pending after 10 s log=List()
+    (D) control, no poll: outcome=Canceled() log=List(fa started, inner finalizer start, no poll, inner finalizer end, guarantee finalizer)
+    A=true B=true C=true D=true
+    REPRODUCED CE-0140
+  # series/3.7.x: snapshot 3.7.1-15-2f94201 gives the same output (REPRODUCED CE-0140); the branch
+  # head c5a5e8dbb7 (fetched 2026-12-14) has no change in IOFiber.scala, IO.scala or kernel/ since
+  # 2f9420145f, so it was not built again.
+expected: |
+  (A) log contains "inner finalizer end" and "guarantee finalizer" (the poll is a no-op);
+  (B) log contains "release"; (C) "cancel returned"; (D) unchanged. The last line is then
+  NOT REPRODUCED CE-0140.
+promised_by:
+  - "Scaladoc of MonadCancel#uncancelable (kernel/shared/src/main/scala/cats/effect/kernel/MonadCancel.scala:259-262): 'The following operations are no-ops: 1. Polling in the wrong order ...'"
+  - "Scaladoc of MonadCancel#guarantee and bracket: the finalizer runs for every outcome of fa (MonadCancel.scala, IO.scala:496-501)."
+  - "MonadCancel docs and GenSpawn Scaladoc: cancel is backpressured: it returns when the finalizers have run (semantics.md, 'External cancel')."
+  - "Issue typelevel/cats-effect#681 (CE3 interruption model, closed): 'what if you call poll inside onCancel? ... I'd say that that's a no-op and things inside onCancel are uninterruptible.'"
+  - "Undisputed invariant (AGENTS.md, properties (b)): finalizers run exactly once; no hang."
+cause: >
+  Mask ids are the value of the mask counter. `prepareFiberForCancelation` masks the fiber with
+  the same counter (`masks += 1`), so the finalizer region gets the id of the outermost user
+  region, and that region's `poll` unmasks it. The run loop does not expect `shouldFinalize()` to
+  become true while `finalizing`: it calls `prepareFiberForCancelation(null)` again, which pops
+  finalizers without running them and ends the fiber without the canceler's callback.
+possible_fix: >
+  Make `poll` a no-op while the fiber is finalizing: in the `UnmaskRunLoop` case test
+  `masks == cur.id && (self eq cur.self) && !finalizing`. A finalizer's own nested
+  `uncancelable { p => p(...) }` is not affected (its ids are above the finalizer mask, so `p`
+  never makes the fiber unmasked). Alternatively give the finalizer mask an id that no `poll`
+  holds. The Lean twin is the spec mask model (fresh ids; `finalizeMask` pushes the reserved
+  id 0).
+duplicates:
+  upstream: []
+  related:
+    - "typelevel/cats-effect#681 (closed) Cats Effect 3.0 Interruption Model Proposal: the design question and its answer (poll inside onCancel is a no-op)"
+    - "typelevel/cats-effect#3474 (open) `cancelable` may leak resources on unsuccessful cancelation: another resource leak around poll and cancel, different cause"
+  queries:
+    - "gh search issues/prs --repo typelevel/cats-effect (2026-12-14), each query in issues and in PRs: 'poll finalizer', 'poll in finalizer', 'poll onCancel', 'onCancel poll', 'finalizer skipped', 'finalizers skipped', 'finalizers not run', 'cancel hangs', 'cancel never returns', 'escaped poll', 'masks finalizing', 'uncancelable poll finalizer', 'guarantee finalizer not run', 'bracket release not run cancel', 'polling in the wrong order', 'UnmaskRunLoop', 'prepareFiberForCancelation', 'outer block wins', 'Poll escape', 'mask id'"
+    - "Results: #681 (design, related), #3474 (related, other cause), #3898 (Dispatcher cancel hang, fixed, other cause), #802 (memoize hang, other cause), #1816 (race deadlock, fixed, other cause), #4734, #4505, #3553, #1535, #4571, #3712 (unrelated). No report of this bug."
+lean:
+  property: CatsEffectInLean.Props.Phase6.Bracket.guaranteeFinalizerOnce, CatsEffectInLean.Props.Phase6.Bracket.bracketReleaseOnce
+  theorem: CatsEffectInLean.Proofs.Phase8.PollInFinalizer.guaranteeFinalizerOnce_refuted, CatsEffectInLean.Proofs.Phase8.PollInFinalizer.bracketReleaseOnce_refuted
+  registry: CatsEffectInLean/Registry.lean (core.IO.guarantee.finalizerOnce, core.IO.bracket.releaseOnce, refuted)
+  run: "Proofs/Phase8/PollInFinalizer.lean: the harness of decision 54 (child fiber, the parent cancels and joins), k = _ => uncancelable(poll => poll(canceled).onCancel(poll(unit))), q = rel = _ => unit (acquire IO.pure(5) for bracket). Schedule cs (4 x pick 0, preempt, picks), fuel 400, kernel: root Succeeded(Canceled), fa started (bracket: acquire completed) once, finalizer (release) 0 times. WellFormed holds: user code receives the poll and applies it (PollOpaque proven for the poll-dependent function)."
+  fixed_twin: "Proofs/Phase8/PollInFinalizerFixed.lean (TwinChecks): the same mirror with specMaskModel meets both claims on the exact outcome sets; the v3.7.1 mirror breaks both."
+  ordinary_inputs: "The trigger (a poll applied in a finalizer) is legal but not common. For user code that never applies a poll inside a finalizer, guaranteeFinalizerOnce and bracketReleaseOnce are the old claims: they stay to be stated as separate entries (core.IO.guarantee.finalizerOnce.noPollInFin, core.IO.bracket.releaseOnce.noPollInFin; open). The smoke tests test/Phase6/BracketSmokeParent.lean (user code without poll) show 0 violations."
+  found_by: "Phase 8 candidate (decision 11), source reading of IOFiber, then the model (outcomesPList: 3 of 9 observations violate the claim; specMaskModel: 0) and the reproducer."

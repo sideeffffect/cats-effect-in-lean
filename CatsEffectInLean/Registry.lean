@@ -30,6 +30,7 @@ import CatsEffectInLean.Proofs.Phase7.DequeueFrontN
 import CatsEffectInLean.Proofs.Phase7.DequeueTakeN
 import CatsEffectInLean.Props.Phase7.MapRef
 import CatsEffectInLean.Proofs.Phase7.MapRefAccess
+import CatsEffectInLean.Proofs.Phase8.PollInFinalizer
 
 /-!
 # Property registry
@@ -271,10 +272,18 @@ def registry : List Entry := [
       simulation proof over Step/SchedP for arbitrary fa (closure ids differ, extra user call). \
       Satisfiable (decision 53): Proofs.Phase6.BracketWitness.guaranteeIsGuaranteeCase_satisfiable." },
   { id := "core.IO.bracket.releaseOnce"
-    rows := ["core.IO.bracket", "core.IO.bracketCase", "core.IO.bracketFull", "kernel.MonadCancel.bracket"]
+    rows := ["core.IO.bracket", "core.IO.bracketCase", "core.IO.bracketFull"]
     prop := ``Props.Phase6.Bracket.bracketReleaseOnce
-    status := .«open»
-    note := "Invariant (decision 50): bracket in a child fiber that the parent cancels at any \
+    status := .refuted
+    thm := some ``Proofs.Phase8.PollInFinalizer.bracketReleaseOnce_refuted
+    bug := some "bugs/CE-0140.yaml"
+    note := "Refuted 2026-12-14 (Phase 8, track E, CE-0140): use = _ => uncancelable(poll => \
+      poll(canceled).onCancel(poll(unit))); the finalizer's poll matches the finalizer mask \
+      (IOFiber counter ids), the fiber is unmasked while finalizing, and the run loop drops the \
+      remaining finalizers: acquire IO.pure(5) completed, release 0 times (kernel run, \
+      Proofs/Phase8/PollInFinalizer.lean). Fixed twin (spec mask model) meets the claim \
+      (Proofs/Phase8/PollInFinalizerFixed.lean). Rows: the witness runs IO#bracket, bracketCase, \
+      bracketFull; kernel.MonadCancel.bracket is not run (back to todo). Before: Invariant (decision 50): bracket in a child fiber that the parent cancels at any \
       point and joins; release runs exactly once iff acquire completed, every use outcome, all \
       schedules. Restated after review batch 4 (decisions 53, 54): the first form had a marker \
       hypothesis (MarkersOnly) that never held with the others, so it was vacuous. Now the test \
@@ -291,10 +300,21 @@ def registry : List Entry := [
       rejected (Proofs/Phase6/PrivacyExamples.lean). Construction: the counters are the first \
       cells of the run, never given to user code; events capture them." },
   { id := "core.IO.guarantee.finalizerOnce"
-    rows := ["core.IO.guarantee"]
+    rows := ["core.IO.guarantee", "core.IO.onCancel", "core.IO.uncancelable",
+      "core.IOFiber.runLoop.Uncancelable", "core.IOFiber.runLoop.Uncancelable.UnmaskRunLoop",
+      "core.IOFiber.prepareFiberForCancelation"]
     prop := ``Props.Phase6.Bracket.guaranteeFinalizerOnce
-    status := .«open»
-    note := "Invariant: IO#guarantee in a child fiber that the parent cancels and joins; the \
+    status := .refuted
+    thm := some ``Proofs.Phase8.PollInFinalizer.guaranteeFinalizerOnce_refuted
+    bug := some "bugs/CE-0140.yaml"
+    note := "Refuted 2026-12-14 (Phase 8, track E, CE-0140; Phase 8 candidate of decision 11): \
+      k = _ => uncancelable(poll => poll(canceled).onCancel(poll(unit))), q = _ => unit. The \
+      inner finalizer applies the poll of its own region (id 1); prepareFiberForCancelation masks \
+      with masks += 1 = 1, so the poll unmasks the finalizing fiber, and the next iterations call \
+      prepareFiberForCancelation(null), which pops the guarantee finalizer without running it and \
+      ends the fiber: fa started once, finalizer 0 times (kernel run, schedule 4 picks + 1 \
+      preemption). Rows: the run-loop branches and operations that the witness runs. Fixed twin: \
+      specMaskModel (Proofs/Phase8/PollInFinalizerFixed.lean). Before: Invariant: IO#guarantee in a child fiber that the parent cancels and joins; the \
       finalizer runs at most once, and it runs if fa started. Restated after review batch 4 \
       like core.IO.bracket.releaseOnce (harness markers, decisions 53, 54); row \
       kernel.MonadCancel.guarantee removed (not mirrored here). Satisfiable: \

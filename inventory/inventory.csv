@@ -1018,8 +1018,8 @@ core.IO.attemptTap,core,method,core/shared/src/main/scala/cats/effect/IO.scala,2
 core.IO.option,core,method,core/shared/src/main/scala/cats/effect/IO.scala,215,todo,,
 core.IO.bothOutcome,core,method,core/shared/src/main/scala/cats/effect/IO.scala,228,todo,,core.IO.race.combNoLeak;core.IO.race.combCanceledNoLeak
 core.IO.both,core,method,core/shared/src/main/scala/cats/effect/IO.scala,243,todo,,core.IO.race.combNoLeak;core.IO.race.combCanceledNoLeak
-core.IO.bracket,core,method,core/shared/src/main/scala/cats/effect/IO.scala,338,todo,,core.IO.bracket.releaseOnce
-core.IO.bracketCase,core,method,core/shared/src/main/scala/cats/effect/IO.scala,370,todo,,core.IO.bracket.releaseOnce
+core.IO.bracket,core,method,core/shared/src/main/scala/cats/effect/IO.scala,338,modelled,,core.IO.bracket.releaseOnce
+core.IO.bracketCase,core,method,core/shared/src/main/scala/cats/effect/IO.scala,370,modelled,,core.IO.bracket.releaseOnce
 core.IO.evalOn,core,method,core/shared/src/main/scala/cats/effect/IO.scala,384,todo,,
 core.IO.evalOnExecutor,core,method,core/shared/src/main/scala/cats/effect/IO.scala,392,todo,,
 core.IO.startOn,core,method,core/shared/src/main/scala/cats/effect/IO.scala,395,todo,,
@@ -1031,7 +1031,7 @@ core.IO.forceR,core,method,core/shared/src/main/scala/cats/effect/IO.scala,452,t
 core.IO.flatMap,core,method,core/shared/src/main/scala/cats/effect/IO.scala,469,todo,,
 core.IO.flatten,core,method,core/shared/src/main/scala/cats/effect/IO.scala,472,todo,,
 core.IO.flatTap,core,method,core/shared/src/main/scala/cats/effect/IO.scala,474,todo,,
-core.IO.guarantee,core,method,core/shared/src/main/scala/cats/effect/IO.scala,496,todo,,laws.MonadCancelLaws.guaranteeIsGuaranteeCase.IO;core.IO.guarantee.finalizerOnce
+core.IO.guarantee,core,method,core/shared/src/main/scala/cats/effect/IO.scala,496,modelled,,laws.MonadCancelLaws.guaranteeIsGuaranteeCase.IO;core.IO.guarantee.finalizerOnce
 core.IO.guaranteeCase,core,method,core/shared/src/main/scala/cats/effect/IO.scala,523,todo,,laws.MonadCancelLaws.guaranteeIsGuaranteeCase.IO
 core.IO.handleError,core,method,core/shared/src/main/scala/cats/effect/IO.scala,532,todo,,
 core.IO.orElse,core,method,core/shared/src/main/scala/cats/effect/IO.scala,541,todo,,
@@ -1041,7 +1041,7 @@ core.IO.recoverWith,core,method,core/shared/src/main/scala/cats/effect/IO.scala,
 core.IO.ifM,core,method,core/shared/src/main/scala/cats/effect/IO.scala,568,todo,,
 core.IO.map,core,method,core/shared/src/main/scala/cats/effect/IO.scala,579,todo,,
 core.IO.metered,core,method,core/shared/src/main/scala/cats/effect/IO.scala,587,todo,,
-core.IO.onCancel,core,method,core/shared/src/main/scala/cats/effect/IO.scala,590,todo,,
+core.IO.onCancel,core,method,core/shared/src/main/scala/cats/effect/IO.scala,590,modelled,,core.IO.guarantee.finalizerOnce
 core.IO.onError,core,method,core/shared/src/main/scala/cats/effect/IO.scala,594,excluded,internal: private helper; modelled as part of its public caller,
 core.IO.onError#2,core,method,core/shared/src/main/scala/cats/effect/IO.scala,605,todo,,
 core.IO.parProductL,core,method,core/shared/src/main/scala/cats/effect/IO.scala,611,todo,,
@@ -1077,7 +1077,7 @@ core.IO.productR,core,method,core/shared/src/main/scala/cats/effect/IO.scala,903
 core.IO.start,core,method,core/shared/src/main/scala/cats/effect/IO.scala,929,todo,,
 core.IO.background,core,method,core/shared/src/main/scala/cats/effect/IO.scala,941,todo,,
 core.IO.memoize,core,method,core/shared/src/main/scala/cats/effect/IO.scala,944,modelled,,core.IO.memoize.noStuckGet;core.IO.memoize.getsAgree;core.IO.memoize.atMostOnce
-core.IO.uncancelable,core,method,core/shared/src/main/scala/cats/effect/IO.scala,955,todo,,
+core.IO.uncancelable,core,method,core/shared/src/main/scala/cats/effect/IO.scala,955,modelled,,core.IO.guarantee.finalizerOnce
 core.IO.void,core,method,core/shared/src/main/scala/cats/effect/IO.scala,961,todo,,
 core.IO.reportError,core,method,core/shared/src/main/scala/cats/effect/IO.scala,967,excluded,internal: private helper; modelled as part of its public caller,
 core.IO.voidError,core,method,core/shared/src/main/scala/cats/effect/IO.scala,977,todo,,
@@ -1289,7 +1289,7 @@ core.IOFiber.join,core,method,core/shared/src/main/scala/cats/effect/IOFiber.sca
 core.IOFiber.runLoop,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,211,todo,,
 core.IOFiber.blockingFallback,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,1075,todo,,
 core.IOFiber.done,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,1092,todo,,
-core.IOFiber.prepareFiberForCancelation,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,1132,todo,,
+core.IOFiber.prepareFiberForCancelation,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,1132,modelled,,core.IO.guarantee.finalizerOnce
 core.IOFiber.shouldFinalize,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,1172,todo,,
 core.IOFiber.isUnmasked,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,1175,todo,,
 core.IOFiber.resume,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,1188,todo,,
@@ -1361,8 +1361,8 @@ core.IOFiber.runLoop.Attempt.fast.default,core,runloop-branch,core/shared/src/ma
 core.IOFiber.runLoop.HandleErrorWith,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,519,todo,,
 core.IOFiber.runLoop.Canceled,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,532,todo,,
 core.IOFiber.runLoop.OnCancel,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,542,todo,,
-core.IOFiber.runLoop.Uncancelable,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,555,todo,,
-core.IOFiber.runLoop.Uncancelable.UnmaskRunLoop,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,585,todo,,
+core.IOFiber.runLoop.Uncancelable,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,555,modelled,,core.IO.guarantee.finalizerOnce
+core.IOFiber.runLoop.Uncancelable.UnmaskRunLoop,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,585,modelled,,core.IO.guarantee.finalizerOnce
 core.IOFiber.runLoop.IOCont,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,604,todo,,
 core.IOFiber.runLoop.IOCont.Get,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,771,todo,,
 core.IOFiber.runLoop.Cede,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,886,todo,,
@@ -2052,7 +2052,7 @@ kernel.MonadCancel.canceled,kernel,method,kernel/shared/src/main/scala/cats/effe
 kernel.MonadCancel.onCancel,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/MonadCancel.scala,324,todo,,
 kernel.MonadCancel.guarantee,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/MonadCancel.scala,344,todo,,
 kernel.MonadCancel.guaranteeCase,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/MonadCancel.scala,365,todo,,
-kernel.MonadCancel.bracket,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/MonadCancel.scala,397,todo,,core.IO.bracket.releaseOnce
+kernel.MonadCancel.bracket,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/MonadCancel.scala,397,todo,,
 kernel.MonadCancel.bracketCase,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/MonadCancel.scala,423,todo,,
 kernel.MonadCancel.bracketFull,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/MonadCancel.scala,447,modelled,,core.IO.bracketFull.kernelDefaultTwin;core.IO.bracketFull.kernelDefaultTwin.pureUse
 kernel.MonadCancel.apply,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/MonadCancel.scala,460,todo,,

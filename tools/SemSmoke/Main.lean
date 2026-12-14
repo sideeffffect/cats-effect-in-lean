@@ -33,7 +33,7 @@ by the harness) or `fatal`. The full decision-63 battery is kernel-checked in
 Forgery: a user function whose closure value is the lock state `Ref` (it captured the cell) writes
 1000 permits. `WellFormed` rejects the root; when it runs, it breaks statement 1.
 
-`lake exe semsmoke [runs]` (default 40). Exit code 1 if a check fails.
+`lake exe semsmoke [runs] [seed]` (default 40 runs, seed 1; Phase 8 search: other seeds). Exit code 1 if a check fails.
 -/
 
 open CatsEffectInLean.Model
@@ -297,12 +297,13 @@ end SemSmoke
 
 open SemSmoke in
 def main (args : List String) : IO UInt32 := do
-  let runs := match args with | [n] => n.toNat! | _ => 40
+  let runs := (args[0]? >>= String.toNat?).getD 40
+  let seed0 := (args[1]? >>= String.toNat?).getD 1
   let mut bad : Nat := 0
   let mut stoppedTot : Nat := 0
   let mut inputs : Array Nat := #[0, 0, 0, 0, 0, 0, 0, 0]
   let mut g := mkStdGen 2026
-  let mut seed : Nat := 1
+  let mut seed : Nat := seed0
   let mut cex6 : Option (Nat × List BUse × List Act × List PChoice) := none
   let mut fixedBad : Nat := 0
   let mut v6inputs : Nat := 0
