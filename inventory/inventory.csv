@@ -2759,47 +2759,47 @@ std.CountDownLatch.State.initial,std,method,std/shared/src/main/scala/cats/effec
 std.CyclicBarrier.await,std,method,std/shared/src/main/scala/cats/effect/std/CyclicBarrier.scala,40,todo,,std.CyclicBarrier.noEarlyTrip;std.CyclicBarrier.exactGenerations;std.CyclicBarrier.cancelNoHang;std.CyclicBarrier.cancelRemoved;std.CyclicBarrier.awaitCompletes;std.CyclicBarrier.noDeadlock
 std.CyclicBarrier.mapK,std,method,std/shared/src/main/scala/cats/effect/std/CyclicBarrier.scala,50,todo,,
 std.CyclicBarrier.apply,std,method,std/shared/src/main/scala/cats/effect/std/CyclicBarrier.scala,58,todo,,std.CyclicBarrier.noEarlyTrip;std.CyclicBarrier.exactGenerations;std.CyclicBarrier.cancelNoHang;std.CyclicBarrier.cancelRemoved;std.CyclicBarrier.awaitCompletes;std.CyclicBarrier.noDeadlock
-std.Dequeue.reverse,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,33,todo,,
+std.Dequeue.reverse,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,33,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness
 std.Dequeue.mapK,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,42,todo,,
-std.Dequeue.bounded,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,71,todo,,
-std.Dequeue.unbounded,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,84,todo,,
+std.Dequeue.bounded,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,71,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness;std.Dequeue.fifo;std.Dequeue.queueTwin
+std.Dequeue.unbounded,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,84,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness;std.Dequeue.fifo;std.Dequeue.queueTwin
 std.Dequeue.catsInvariantForDequeue,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,87,todo,,
-std.Dequeue.BoundedDequeue.offerBack,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,125,todo,,
-std.Dequeue.BoundedDequeue.tryOfferBack,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,128,todo,,
-std.Dequeue.BoundedDequeue.takeBack,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,131,todo,,
-std.Dequeue.BoundedDequeue.tryTakeBack,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,134,todo,,
-std.Dequeue.BoundedDequeue.offerFront,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,137,todo,,
-std.Dequeue.BoundedDequeue.tryOfferFront,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,140,todo,,
-std.Dequeue.BoundedDequeue.takeFront,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,143,todo,,
-std.Dequeue.BoundedDequeue.tryTakeFront,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,146,todo,,
-std.Dequeue.BoundedDequeue.reverse,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,149,todo,,
+std.Dequeue.BoundedDequeue.offerBack,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,125,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness;std.Dequeue.fifo;std.Dequeue.queueTwin
+std.Dequeue.BoundedDequeue.tryOfferBack,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,128,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness;std.Dequeue.fifo;std.Dequeue.queueTwin
+std.Dequeue.BoundedDequeue.takeBack,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,131,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness
+std.Dequeue.BoundedDequeue.tryTakeBack,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,134,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness
+std.Dequeue.BoundedDequeue.offerFront,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,137,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness
+std.Dequeue.BoundedDequeue.tryOfferFront,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,140,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness
+std.Dequeue.BoundedDequeue.takeFront,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,143,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness;std.Dequeue.fifo;std.Dequeue.queueTwin
+std.Dequeue.BoundedDequeue.tryTakeFront,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,146,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness;std.Dequeue.fifo;std.Dequeue.queueTwin
+std.Dequeue.BoundedDequeue.reverse,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,149,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness
 std.Dequeue.BoundedDequeue._offer,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,155,excluded,internal: private helper; modelled as part of its public caller,
 std.Dequeue.BoundedDequeue._tryOffer,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,186,excluded,internal: private helper; modelled as part of its public caller,
 std.Dequeue.BoundedDequeue._take,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,199,excluded,internal: private helper; modelled as part of its public caller,
 std.Dequeue.BoundedDequeue.notifyNextTaker,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,242,excluded,internal: private helper; modelled as part of its public caller,
 std.Dequeue.BoundedDequeue._tryTake,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,252,excluded,internal: private helper; modelled as part of its public caller,
-std.Dequeue.BoundedDequeue.size,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,268,todo,,
+std.Dequeue.BoundedDequeue.size,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,268,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness;std.Dequeue.fifo;std.Dequeue.queueTwin
 std.Dequeue.assertNonNegative,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,271,excluded,internal: private helper; modelled as part of its public caller,
-std.Dequeue.State.empty,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,281,todo,,
-std.DequeueSource.takeBack,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,293,todo,,
-std.DequeueSource.tryTakeBack,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,303,todo,,
-std.DequeueSource.tryTakeBackN,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,316,todo,,
-std.DequeueSource.takeFront,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,323,todo,,
-std.DequeueSource.tryTakeFront,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,333,todo,,
-std.DequeueSource.tryTakeFrontN,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,346,todo,,
-std.DequeueSource.take,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,352,todo,,
-std.DequeueSource.tryTake,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,357,todo,,
+std.Dequeue.State.empty,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,281,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness;std.Dequeue.fifo;std.Dequeue.queueTwin
+std.DequeueSource.takeBack,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,293,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness
+std.DequeueSource.tryTakeBack,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,303,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness
+std.DequeueSource.tryTakeBackN,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,316,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness
+std.DequeueSource.takeFront,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,323,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness;std.Dequeue.fifo;std.Dequeue.queueTwin
+std.DequeueSource.tryTakeFront,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,333,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness;std.Dequeue.fifo;std.Dequeue.queueTwin
+std.DequeueSource.tryTakeFrontN,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,346,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness
+std.DequeueSource.take,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,352,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness;std.Dequeue.fifo;std.Dequeue.queueTwin
+std.DequeueSource.tryTake,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,357,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness;std.Dequeue.fifo;std.Dequeue.queueTwin
 std.DequeueSource._tryTakeN,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,359,excluded,internal: private helper; modelled as part of its public caller,
 std.DequeueSource.assertMaxNPositive,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,382,excluded,internal: private helper; modelled as part of its public caller,
 std.DequeueSource.catsFunctorForDequeueSource,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,388,todo,,
-std.DequeueSink.offerBack,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,419,todo,,
-std.DequeueSink.tryOfferBack,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,431,todo,,
-std.DequeueSink.tryOfferBackN,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,444,todo,,
-std.DequeueSink.offerFront,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,454,todo,,
-std.DequeueSink.tryOfferFront,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,466,todo,,
-std.DequeueSink.tryOfferFrontN,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,479,todo,,
-std.DequeueSink.offer,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,485,todo,,
-std.DequeueSink.tryOffer,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,490,todo,,
+std.DequeueSink.offerBack,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,419,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness;std.Dequeue.fifo;std.Dequeue.queueTwin
+std.DequeueSink.tryOfferBack,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,431,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness;std.Dequeue.fifo;std.Dequeue.queueTwin
+std.DequeueSink.tryOfferBackN,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,444,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness
+std.DequeueSink.offerFront,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,454,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness
+std.DequeueSink.tryOfferFront,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,466,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness
+std.DequeueSink.tryOfferFrontN,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,479,modelled,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness;std.Dequeue.tryOfferFrontN.atFront
+std.DequeueSink.offer,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,485,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness;std.Dequeue.fifo;std.Dequeue.queueTwin
+std.DequeueSink.tryOffer,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,490,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness;std.Dequeue.fifo;std.Dequeue.queueTwin
 std.DequeueSink._tryOfferN,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,492,excluded,internal: private helper; modelled as part of its public caller,
 std.DequeueSink.catsContravariantForDequeueSink,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,505,todo,,
 std.Dispatcher.unsafeToFutureCancelable,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,66,modelled,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.seqFifo;std.Dispatcher.cancels;std.Dispatcher.noDeadlock;std.Dispatcher.cancelStops;std.Dispatcher.awaitDrains;std.Dispatcher.noLostSubmission
@@ -2934,20 +2934,20 @@ std.NonEmptyHotswap.empty,std,method,std/shared/src/main/scala/cats/effect/std/N
 std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.getOpt,std,method,std/shared/src/main/scala/cats/effect/std/NonEmptyHotswap.scala,172,modelled,,std.Hotswap.releaseOnce;std.Hotswap.noLeak;std.Hotswap.leaseSafe;std.Hotswap.swapOrder;std.Hotswap.seqSpec;std.Hotswap.noDeadlock
 std.NonEmptyHotswap.NonEmptyHotswapOptionalResourcesOpt.clear,std,method,std/shared/src/main/scala/cats/effect/std/NonEmptyHotswap.scala,180,modelled,,std.Hotswap.releaseOnce;std.Hotswap.noLeak;std.Hotswap.leaseSafe;std.Hotswap.swapOrder;std.Hotswap.seqSpec;std.Hotswap.noDeadlock
 std.PQueue.mapK,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,44,todo,,
-std.PQueue.bounded,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,57,todo,,
-std.PQueue.unbounded,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,67,todo,,
-std.PQueue.PQueueImpl.Ord,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,73,todo,,
-std.PQueue.PQueueImpl.offer,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,75,todo,,
-std.PQueue.PQueueImpl.tryOffer,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,107,todo,,
-std.PQueue.PQueueImpl.take,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,119,todo,,
-std.PQueue.PQueueImpl.tryTake,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,158,todo,,
-std.PQueue.PQueueImpl.size,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,173,todo,,
-std.PQueue.State.empty,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,184,todo,,
+std.PQueue.bounded,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,57,todo,,std.PQueue.seqSpec;std.PQueue.noLoss;std.PQueue.noDup;std.PQueue.noDeadlock;std.PQueue.takerLiveness
+std.PQueue.unbounded,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,67,todo,,std.PQueue.seqSpec;std.PQueue.noLoss;std.PQueue.noDup;std.PQueue.noDeadlock;std.PQueue.takerLiveness
+std.PQueue.PQueueImpl.Ord,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,73,todo,,std.PQueue.seqSpec;std.PQueue.noLoss;std.PQueue.noDup;std.PQueue.noDeadlock;std.PQueue.takerLiveness
+std.PQueue.PQueueImpl.offer,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,75,todo,,std.PQueue.seqSpec;std.PQueue.noLoss;std.PQueue.noDup;std.PQueue.noDeadlock;std.PQueue.takerLiveness
+std.PQueue.PQueueImpl.tryOffer,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,107,todo,,std.PQueue.seqSpec;std.PQueue.noLoss;std.PQueue.noDup;std.PQueue.noDeadlock;std.PQueue.takerLiveness
+std.PQueue.PQueueImpl.take,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,119,todo,,std.PQueue.seqSpec;std.PQueue.noLoss;std.PQueue.noDup;std.PQueue.noDeadlock;std.PQueue.takerLiveness
+std.PQueue.PQueueImpl.tryTake,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,158,todo,,std.PQueue.seqSpec;std.PQueue.noLoss;std.PQueue.noDup;std.PQueue.noDeadlock;std.PQueue.takerLiveness
+std.PQueue.PQueueImpl.size,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,173,todo,,std.PQueue.seqSpec;std.PQueue.noLoss;std.PQueue.noDup;std.PQueue.noDeadlock;std.PQueue.takerLiveness
+std.PQueue.State.empty,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,184,todo,,std.PQueue.seqSpec;std.PQueue.noLoss;std.PQueue.noDup;std.PQueue.noDeadlock;std.PQueue.takerLiveness
 std.PQueue.catsInvariantForPQueue,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,193,todo,,
 std.PQueue.assertNonNegative,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,210,excluded,internal: private helper; modelled as part of its public caller,
-std.PQueueSource.tryTakeN,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,233,todo,,
+std.PQueueSource.tryTakeN,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,233,todo,,std.PQueue.seqSpec;std.PQueue.noLoss;std.PQueue.noDup;std.PQueue.noDeadlock;std.PQueue.takerLiveness
 std.PQueueSource.catsFunctorForPQueueSource,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,240,todo,,
-std.PQueueSink.tryOfferN,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,267,todo,,
+std.PQueueSink.tryOfferN,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,267,todo,,std.PQueue.seqSpec;std.PQueue.noLoss;std.PQueue.noDup;std.PQueue.noDeadlock;std.PQueue.takerLiveness
 std.PQueueSink.catsContravariantForPQueueSink,std,method,std/shared/src/main/scala/cats/effect/std/PQueue.scala,274,todo,,
 std.Queue.mapK,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,51,todo,,
 std.Queue.bounded,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,74,todo,,std.Queue.Async.noLoss;std.Queue.Async.noDup;std.Queue.Async.fifo;std.Queue.Async.noDeadlock;std.Queue.Async.takerLiveness;std.Queue.twinSeq;std.Queue.Async.seqSpec
@@ -3220,27 +3220,27 @@ std.UnsafeUnbounded.debug,std,method,std/shared/src/main/scala/cats/effect/std/U
 std.UnsafeUnbounded.Cell.data,std,method,std/shared/src/main/scala/cats/effect/std/UnsafeUnbounded.scala,102,todo,,
 std.UnsafeUnbounded.Cell.apply,std,method,std/shared/src/main/scala/cats/effect/std/UnsafeUnbounded.scala,104,modelled,,std.Queue.UnboundedAsyncQueue.take.timeout.noLostElement
 std.UnsafeUnbounded.Cell.debug,std,method,std/shared/src/main/scala/cats/effect/std/UnsafeUnbounded.scala,108,todo,,
-std.internal.BankersQueue.nonEmpty,std,method,std/shared/src/main/scala/cats/effect/std/internal/BankersQueue.scala,36,todo,,
-std.internal.BankersQueue.pushFront,std,method,std/shared/src/main/scala/cats/effect/std/internal/BankersQueue.scala,38,todo,,
-std.internal.BankersQueue.pushBack,std,method,std/shared/src/main/scala/cats/effect/std/internal/BankersQueue.scala,41,todo,,
-std.internal.BankersQueue.tryPopFront,std,method,std/shared/src/main/scala/cats/effect/std/internal/BankersQueue.scala,44,todo,,
-std.internal.BankersQueue.tryPopBack,std,method,std/shared/src/main/scala/cats/effect/std/internal/BankersQueue.scala,50,todo,,
-std.internal.BankersQueue.reverse,std,method,std/shared/src/main/scala/cats/effect/std/internal/BankersQueue.scala,56,todo,,
+std.internal.BankersQueue.nonEmpty,std,method,std/shared/src/main/scala/cats/effect/std/internal/BankersQueue.scala,36,todo,,std.Dequeue.seqSpec
+std.internal.BankersQueue.pushFront,std,method,std/shared/src/main/scala/cats/effect/std/internal/BankersQueue.scala,38,todo,,std.Dequeue.seqSpec
+std.internal.BankersQueue.pushBack,std,method,std/shared/src/main/scala/cats/effect/std/internal/BankersQueue.scala,41,todo,,std.Dequeue.seqSpec
+std.internal.BankersQueue.tryPopFront,std,method,std/shared/src/main/scala/cats/effect/std/internal/BankersQueue.scala,44,todo,,std.Dequeue.seqSpec
+std.internal.BankersQueue.tryPopBack,std,method,std/shared/src/main/scala/cats/effect/std/internal/BankersQueue.scala,50,todo,,std.Dequeue.seqSpec
+std.internal.BankersQueue.reverse,std,method,std/shared/src/main/scala/cats/effect/std/internal/BankersQueue.scala,56,todo,,std.Dequeue.seqSpec
 std.internal.BankersQueue.rebalance,std,method,std/shared/src/main/scala/cats/effect/std/internal/BankersQueue.scala,58,excluded,internal: private helper; modelled as part of its public caller,
-std.internal.BankersQueue.rebalanceConstant,std,method,std/shared/src/main/scala/cats/effect/std/internal/BankersQueue.scala,76,todo,,
-std.internal.BankersQueue.empty,std,method,std/shared/src/main/scala/cats/effect/std/internal/BankersQueue.scala,78,todo,,
-std.internal.BinomialHeap.Ord,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,40,todo,,
-std.internal.BinomialHeap.nonEmpty,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,42,todo,,
-std.internal.BinomialHeap.insert,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,44,todo,,
-std.internal.BinomialHeap.insert#2,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,47,todo,,
-std.internal.BinomialHeap.take,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,52,todo,,
-std.internal.BinomialHeap.tryTake,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,57,todo,,
-std.internal.BinomialHeap.empty,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,65,todo,,
-std.internal.BinomialHeap.apply,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,67,todo,,
-std.internal.BinomialHeap.insert#3,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,76,todo,,
-std.internal.BinomialHeap.merge,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,90,todo,,
-std.internal.BinomialHeap.take#2,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,102,todo,,
-std.internal.BinomialTree.link,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,139,todo,,
+std.internal.BankersQueue.rebalanceConstant,std,method,std/shared/src/main/scala/cats/effect/std/internal/BankersQueue.scala,76,todo,,std.Dequeue.seqSpec
+std.internal.BankersQueue.empty,std,method,std/shared/src/main/scala/cats/effect/std/internal/BankersQueue.scala,78,todo,,std.Dequeue.seqSpec
+std.internal.BinomialHeap.Ord,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,40,todo,,std.PQueue.seqSpec
+std.internal.BinomialHeap.nonEmpty,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,42,todo,,std.PQueue.seqSpec
+std.internal.BinomialHeap.insert,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,44,todo,,std.PQueue.seqSpec
+std.internal.BinomialHeap.insert#2,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,47,todo,,std.PQueue.seqSpec
+std.internal.BinomialHeap.take,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,52,todo,,std.PQueue.seqSpec
+std.internal.BinomialHeap.tryTake,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,57,todo,,std.PQueue.seqSpec
+std.internal.BinomialHeap.empty,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,65,todo,,std.PQueue.seqSpec
+std.internal.BinomialHeap.apply,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,67,todo,,std.PQueue.seqSpec
+std.internal.BinomialHeap.insert#3,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,76,todo,,std.PQueue.seqSpec
+std.internal.BinomialHeap.merge,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,90,todo,,std.PQueue.seqSpec
+std.internal.BinomialHeap.take#2,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,102,todo,,std.PQueue.seqSpec
+std.internal.BinomialTree.link,std,method,std/shared/src/main/scala/cats/effect/std/internal/BinomialHeap.scala,139,todo,,std.PQueue.seqSpec
 std.syntax.BackpressureSyntax.backpressureOps,std,method,std/shared/src/main/scala/cats/effect/std/syntax/BackpressureSyntax.scala,22,excluded,trivial: syntax extension that forwards to the typeclass method,
 std.syntax.BackpressureOps.metered,std,method,std/shared/src/main/scala/cats/effect/std/syntax/BackpressureSyntax.scala,28,excluded,trivial: syntax extension that forwards to the typeclass method,
 std.syntax.SupervisorSyntax.supervisorOps,std,method,std/shared/src/main/scala/cats/effect/std/syntax/SupervisorSyntax.scala,23,excluded,trivial: syntax extension that forwards to the typeclass method,

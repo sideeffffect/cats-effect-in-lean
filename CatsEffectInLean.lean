@@ -96,3 +96,9 @@ import CatsEffectInLean.Props.Phase7.Dispatcher
 import CatsEffectInLean.Std.AtomicCell
 import CatsEffectInLean.Props.Phase7.AtomicCell
 import CatsEffectInLean.Proofs.Phase7.AtomicCellDefs
+import CatsEffectInLean.Std.Dequeue
+import CatsEffectInLean.Std.PQueue
+import CatsEffectInLean.Props.Phase7.Dequeue
+import CatsEffectInLean.Proofs.Phase7.DequeueFrontN
+import CatsEffectInLean.Proofs.Phase7.DequeueTakeN
+import CatsEffectInLean.Proofs.Phase7.DequeueDefs

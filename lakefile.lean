@@ -58,7 +58,9 @@ lean_lib TwinChecks where
     -- CE-0060 fixed-twin check (Phase 7, track S)
     `CatsEffectInLean.Proofs.Phase7.SemaphoreCountFixed,
     -- Supervisor variant 11 (restart path) wrong-function check (track V; review batch 16, N3)
-    `CatsEffectInLean.Proofs.Phase7.SupervisorRestartWitness]
+    `CatsEffectInLean.Proofs.Phase7.SupervisorRestartWitness,
+    -- CE-0120 fixed-twin check (Phase 7, track D)
+    `CatsEffectInLean.Proofs.Phase7.DequeueFrontNFixed]
 
 -- Leak smoke test of track R (Phase 6): exact bounded search (`exploreP`) of `race`, `both`,
 -- `raceOutcome`, `bothOutcome` and `timeout` over a small family of sides, with the leak
@@ -105,7 +107,13 @@ lean_lib HeavyProofs where
     `CatsEffectInLean.Proofs.Phase7.AtomicCellWitness,
     `CatsEffectInLean.Proofs.Phase7.AtomicCellWitnessConc,
     -- Phase 7, track H: Hotswap refutation (CE-0100), witnesses, battery (kernel runs HotswapRuns/R_*, in chunks)
-    `CatsEffectInLean.Proofs.Phase7.HotswapBattery]
+    `CatsEffectInLean.Proofs.Phase7.HotswapBattery,
+    -- Phase 7, track D: Dequeue/PQueue decision 63 battery and witnesses (kernel runs of about
+    -- 17 s and 3 GB each; decision 69)
+    `CatsEffectInLean.Proofs.Phase7.DequeueBatteryA,
+    `CatsEffectInLean.Proofs.Phase7.DequeueBatteryB,
+    `CatsEffectInLean.Proofs.Phase7.DequeueBatteryC,
+    `CatsEffectInLean.Proofs.Phase7.DequeueWitness]
 
 lean_exe audit_heavy where
   srcDir := "tools"
@@ -122,6 +130,12 @@ lean_exe ptsmoke where
 lean_exe qsmoke where
   srcDir := "tools"
   root := `QSmoke.Main
+
+-- Random-schedule smoke test of the `Dequeue`/`PQueue` statements (Phase 7, track D).
+-- `lake exe dqsmoke [cases] [runs] [seed]`. Test code, not part of the library.
+lean_exe dqsmoke where
+  srcDir := "tools"
+  root := `DqSmoke.Main
 
 -- Random-schedule smoke test of the `Semaphore`/`Mutex` statements (Phase 7, track S).
 -- `lake exe semsmoke [runs]`. Test code, not part of the library.

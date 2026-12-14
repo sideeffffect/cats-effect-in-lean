@@ -35,6 +35,7 @@ theorems=(
   CatsEffectInLean.Proofs.Phase6.ResourceBothFixed.all_checks
   CatsEffectInLean.Proofs.Phase7.SemaphoreCountFixed.all_checks
   CatsEffectInLean.Proofs.Phase7.SupervisorRestartWitness.all_checks
+  CatsEffectInLean.Proofs.Phase7.DequeueFrontNFixed.all_checks
 )
 
 safe=$(mktemp -d)

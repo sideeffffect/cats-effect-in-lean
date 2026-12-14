@@ -1,0 +1,84 @@
+id: CE-0120
+title: "Dequeue#tryOfferFrontN puts only the first element at the front; the other elements go to the back"
+status: draft  # found in Phase 7 batch 7.4, track D (2026-12-14) by reading the source; reproduced on v3.7.1 and series/3.x; refuted in Lean (2026-12-14)
+priority: low
+kind: wrong-result
+area: std
+files:
+  - std/shared/src/main/scala/cats/effect/std/Dequeue.scala:468-480  # Scaladoc and tryOfferFrontN = _tryOfferN(list)(tryOfferFront)
+  - std/shared/src/main/scala/cats/effect/std/Dequeue.scala:490      # override def tryOffer(a) = tryOfferBack(a)
+  - std/shared/src/main/scala/cats/effect/std/Dequeue.scala:492-500  # _tryOfferN: head with _tryOffer, then tryOfferN(t)
+  - std/shared/src/main/scala/cats/effect/std/QueueSink.scala:57-72  # tryOfferN(list) = QueueSink.tryOfferN(list, tryOffer)
+functions:
+  - Dequeue#tryOfferFrontN (DequeueSink)
+summary: >
+  `tryOfferFrontN(list)` is `_tryOfferN(list)(tryOfferFront)` (Dequeue.scala:479-480). `_tryOfferN`
+  offers the head of the list with the given function, then recurses with `tryOfferN(t)` (:497),
+  not with `_tryOfferN(t)(_tryOffer)`. `tryOfferN` is the `QueueSink` method
+  (QueueSink.scala:57-58): it calls `QueueSink.tryOfferN(t, tryOffer)`, and `tryOffer` of a
+  dequeue is `tryOfferBack` (Dequeue.scala:490). So only the first element goes to the front; every
+  other element goes to the back. Example: after `offerBack(0)`, `tryOfferFrontN(List(1, 2, 3))`
+  returns `Nil` and the dequeue (front to back) is `1, 0, 2, 3`. The Scaladoc says the list
+  elements are "put at the front of the queue". `tryOfferBackN` is correct (the given function is
+  `tryOfferBack`, the same as `tryOffer`). The bug is in the shared trait `DequeueSink`, so every
+  `Dequeue` (bounded and unbounded) has it.
+likelihood: >
+  Medium for users of the method, low overall. Any call with two or more elements shows the wrong
+  order, on every run (no race). But `tryOfferFrontN` is a convenience method (the Scaladoc says it
+  "does not offer any additional performance benefits") and is probably rarely used; a user who
+  needs front insertion of a batch usually calls `offerFront` in a loop. No test of
+  `tryOfferFrontN` checks the order: the dequeue tests reuse the `Queue` batch tests through
+  `tryOfferN` = `tryOfferBackN`.
+maybe_intended: >
+  Unlikely. The Scaladoc of `tryOfferFrontN` says "Attempts to enqueue the given elements at the
+  front of the queue" and "@param list the elements to be put at the front of the queue". Putting
+  the first element at the front and the rest at the back has no use. An open question for a fix:
+  the order of the elements at the front (`List(1, 2, 3)` as `3, 2, 1, ...`, which repeated
+  `tryOfferFront` gives, or as `1, 2, 3, ...`). The Lean statement accepts any order of the list
+  elements before the old elements.
+reproducer: reproducers/CE-0120/Repro.scala
+output:
+  # v3.7.1, scripts/run_reproducers.sh CE-0120 (scala-cli), 2026-12-14
+  v3.7.1: |
+    unbounded: tryOfferFrontN(List(1, 2, 3)) after offerBack(0): rest=List(), drain=List(1, 0, 2, 3)
+    bounded(10): tryOfferFrontN(List(1, 2, 3)) after offerBack(0): rest=List(), drain=List(1, 0, 2, 3)
+    unbounded: tryOfferBackN(List(1, 2, 3)) after offerBack(0): rest=List(), drain=List(0, 1, 2, 3) (as documented)
+    REPRODUCED CE-0120
+  # series/3.x = 3.7.1-89-de84c01 (publishLocal snapshot of origin/series/3.x head
+  # de84c01f76b2f42fcee9d43aba66c82992add103, still the head on 2026-12-14; Dequeue.scala and
+  # QueueSink.scala unchanged on series/3.x since v3.7.1)
+  series/3.x: |
+    (same 3 lines as v3.7.1)
+    REPRODUCED CE-0120
+expected: |
+  unbounded and bounded(10): rest=List(), and the drain has 1, 2, 3 (in some order) before 0, for
+  example drain=List(3, 2, 1, 0). The last line is then NOT REPRODUCED CE-0120.
+promised_by:
+  - "Scaladoc of DequeueSink#tryOfferFrontN (Dequeue.scala:468-477): 'Attempts to enqueue the given elements at the front of the queue without semantically blocking.' and '@param list the elements to be put at the front of the queue'."
+cause: >
+  The recursion of `_tryOfferN` (Dequeue.scala:497) calls the public `tryOfferN`, which uses
+  `tryOffer` = `tryOfferBack`, instead of passing the given function on.
+possible_fix: >
+  Recurse with the given function: `_tryOffer(h).ifM(_tryOfferN(t)(_tryOffer), F.pure(list))`
+  (the fixed twin, variant 50 of Std/Dequeue.lean). This gives the order of repeated
+  `tryOfferFront` calls (`3, 2, 1, ...` for `List(1, 2, 3)`); if the list order should stay, offer
+  `list.reverse` and map the remainder back.
+duplicates:
+  upstream: []
+  related:
+    - "typelevel/cats-effect#2670 (merged 2022-01-01) Add batch offer/take methods to Queue and Dequeue: added tryOfferFrontN with this recursion"
+    - "typelevel/cats-effect#4171 (merged 2024-11-19) Fix size updates in Dequeue state machine: other Dequeue bug"
+    - "typelevel/cats-effect#4318 (open draft) Add Invariant/Functor tests for Dequeue/Queue laws tests: no order test"
+  queries:
+    - "gh search issues 'tryOfferFrontN' --repo typelevel/cats-effect (2026-12-14): no result"
+    - "gh search issues 'Dequeue tryOfferN' --repo typelevel/cats-effect (2026-12-14): no result"
+    - "gh search issues 'Dequeue front' --repo typelevel/cats-effect (2026-12-14): no result"
+    - "gh search prs 'tryOfferFrontN' --repo typelevel/cats-effect (2026-12-14): #2670 only"
+    - "gh search prs 'Dequeue' --repo typelevel/cats-effect --limit 15 (2026-12-14): #4318, #4699, #4112, #3444, #4171, #4173, #3332, #3975, #3923, #3013, #3000, #2670, #2164, #2513, #2298; none changes tryOfferFrontN"
+lean:
+  property: CatsEffectInLean.Props.Phase7.Dequeue.dqAtFront
+  theorem: CatsEffectInLean.Proofs.Phase7.dqAtFront_refuted
+  registry: CatsEffectInLean/Registry.lean (std.Dequeue.tryOfferFrontN.atFront, refuted)
+  run: "Proofs/Phase7/DequeueFrontN.lean: Dequeue.unbounded, one fiber: offerBack(1), tryOfferFrontN(List(2, 3)); the root joins it and drains from the front. Default schedule, fuel 3000, kernel (frontNRun): Succeeded, tryOfferFrontN returned [], drain 2, 1, 3; the statement needs drop 2 of the drain = [1]."
+  fixed_twin: "variant 50 of Std/Dequeue.lean (not Cats Effect code): the recursion is _tryOfferN(t)(_tryOffer). It meets the claim on 5 inputs (bounded(3), bounded(4), unbounded; |xs| 0-2, |l| 2-3) for the default schedule and one preemption at step 10, 20, ..., 60; v3.7.1 fails the same check (Proofs/Phase7/DequeueFrontNFixed.lean, TwinChecks, all_checks)."
+  ordinary_inputs: "The input is ordinary (two elements, empty-ish dequeue, one fiber). For lists of at most one element the behaviour is correct: std.Dequeue.seqSpec covers tryOfferFrontN with |l| <= 1. The difftest (ops dqTryOfferFrontN) agrees with v3.7.1 on the wrong order (fixed case dq-ce0120-front-n)."

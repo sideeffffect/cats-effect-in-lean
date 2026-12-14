@@ -587,3 +587,14 @@
 - Raw: raw/project-decisions/2026-12-14-phase7-batch3-gate-passed.md
 - C1 closed: CI run 49198772255 on `e9ee862` success (one apt-get setup failure, rerun green). 10/10 FAITHFUL.
 - Decisions 70–71: batch 7.4 tracks D (`Dequeue`, `PQueue`) and M (`MapRef`; first C2–C5 of review batch 19).
+
+## [2026-12-14] ingest | Phase 7 track D: Dequeue, PQueue, CE-0120
+- Created: cats-effect/dequeue-pqueue-model.md
+- Updated: methodology/differential-testing.md (format v2, track D), index.md
+- Raw: raw/cats-effect/2026-12-14-track-d-dequeue-pqueue-notes.md
+- Mirrors `Std/Dequeue.lean` (ns 120), `Std/PQueue.lean` (ns 122); harness and 13 statements (ns 124). CE-0120 refuted (`tryOfferFrontN`), reproduced on v3.7.1 and series/3.x. Battery 88 rows (HeavyProofs).
+
+## [2026-12-14] ingest | Track D: CE-0121 (canceled tryTakeN loses elements)
+- Updated: cats-effect/dequeue-pqueue-model.md (CE-0121 section, statements 3b, 10b), cats-effect/bug-history.md, index.md
+- Raw: raw/cats-effect/2026-12-14-track-d-ce0121-notes.md
+- Found by the smoke test `dqsmoke`. `dqNoLoss`, `pqNoLoss` refuted (`Proofs/Phase7/DequeueTakeN.lean`); restated without `tryTake*N`. Reproduced on v3.7.1 and series/3.x; `Queue.unbounded[IO]` also affected. Lesson: background runs stop at 2 h; `opcount.py` prints counts only at the end.

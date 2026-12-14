@@ -100,6 +100,7 @@ Ops `qNew {kind, cap}`, `qOffer`, `qTryOffer`, `qTake`, `qTryTake`, `qSize` ([fo
 ## See Also
 
 - [Queue and timeout model (CE-0003)](queue-model.md)
+- [Dequeue and PQueue model, CE-0120](dequeue-pqueue-model.md) (twin `std.Dequeue.queueTwin` against `boundedForConcurrent`/`unboundedForConcurrent`)
 - [parTraverseN model](partraverse-model.md)
 - [Differential testing](../methodology/differential-testing.md)
 - [Agent workflow and review protocol](../methodology/agent-workflow.md)

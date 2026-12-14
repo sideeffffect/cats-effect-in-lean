@@ -684,4 +684,27 @@ def pqNoDup : Prop := ∀ le, NoDupV le 0 PqKind PqOp
 def pqNoDeadlock : Prop := ∀ le, NoDeadlockV le 0 PqKind PqOp
 def pqTakerLiveness : Prop := ∀ le, TakerLivenessV le 0 PqKind PqOp
 
+/-! ## Statements 3b, 10b: `noLoss` without `tryTake*N`
+
+`dqNoLoss` and `pqNoLoss` are refuted (CE-0121): `tryTake*N` is a loop of `tryTake` steps with no
+mask (`Dequeue.scala:359-377`, `QueueSource.scala:61-77`), so a cancel between two steps loses the
+elements that the loop took. The statements below are `noLoss` for scripts with no `tryTake*N`
+(the other methods, `take` included, keep the claim of issue #2920: a canceled `take` either does
+not remove the element or returns it). -/
+
+/-- Not a batch take (`tryTakeBackN`, `tryTakeFrontN`, `tryTakeN`). -/
+def notTakeNB : Op → Bool
+  | .op (.tryTakeN _ _) => false
+  | _ => true
+
+abbrev NotTakeN (op : Op) : Prop := notTakeNB op = true
+
+/-- `NoLossV` for scripts whose operations meet `ops`. -/
+def NoLossOpsV (le : Val → Val → Bool) (v : Nat) (fam : Tgt → Prop) (ops : Op → Prop) : Prop :=
+  ∀ t scripts plan, fam t → (∀ s ∈ scripts, ∀ op ∈ s, ops op) → ∀ o, runs le t v scripts plan .cancelAll o →
+    o.summary = .done (.succeeded .unit) → SubMulti (offeredOf o.out) (removedOf o.out)
+
+def dqNoLossNoTakeN : Prop := NoLossOpsV PQueue.natLe 0 DqKind NotTakeN
+def pqNoLossNoTakeN : Prop := ∀ le, NoLossOpsV le 0 PqKind NotTakeN
+
 end CatsEffectInLean.Props.Phase7.Dequeue
