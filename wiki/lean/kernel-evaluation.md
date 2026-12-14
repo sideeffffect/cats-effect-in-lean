@@ -70,6 +70,22 @@ Found while proving `syncHandoff` for every element `x` (2026-12-14, [Phase 8 pr
 - **`set_option Elab.async false`** for a file with many heavy theorems: 65 parallel elaborations used 14 GB, sequential 1.8 GB.
 - A generic one-step lemma with a free continuation made the kernel branch on a symbolic result (14 GB). Prove fixed states instead.
 
+## Symbolic runs over families (track P2, Phase 8)
+
+Found while proving `mutexSeqSpec` for every script (2026-12-14, [Phase 8 proofs](../methodology/phase8-proofs.md), tactic `sym_run` in `Proofs/Phase8/SymRun.lean`):
+
+- **Keep every decoder abstract.** A closure that decodes a function field (`BLam.ofId?`, `ML.ofId?`) on a symbolic id `2 * valToNat V + 1` makes the kernel compute `% 2` on a partly unknown number; memory explodes. Use copies with the decoder as a parameter, and rewrite each decoder call with a lemma.
+- **Unfold an environment abbreviation first.** If the tactic finds the dispatcher only by syntax, an `abbrev` of the environment hides it and the kernel evaluates the real dispatcher (10+ GB). Unfold with `whnfR` and fail when the dispatcher is not found.
+- **Rewrite with one motive.** A rewrite lifted blocker by blocker through dependent terms (`brecOn` tuples, `Decidable` = Bool plus a `Reflects` proof) is ill-typed. Return the innermost rewrite and rewrite the whole term once.
+- **Rewrite the `Decidable` instance, not `decide`.** Replace a stuck instance by `isTrue h` / `isFalse h` with `Subsingleton.elim`. A hypothesis of the goal can supply `h`.
+- **Two steps to a literal.** A closed Nat term that the kernel reaches through a projection of a term with a free variable: prove `e = r` (structure), then `r = lit` (closed). A direct `e ≡ lit` counts in unary (no GMP with free variables).
+- **`Simp.main` needs methods.** With the default `methods := {}` it applies no simp lemma; pass `Simp.mkDefaultMethodsCore #[]`.
+- **Synchronous kernel check.** `addDecl` in `MetaM` is asynchronous; `Kernel.Environment.addDecl (← getEnv).toKernelEnv (← getOptions) decl` checks at once (debugging only).
+- **`set_option Elab.async false`** again: four heavy segments in one module used more than 10 GB in parallel and 2.0 GB one by one.
+- **Memory caps must kill the whole process tree.** Killing `lake` leaves the `lean` child running.
+- **Hypotheses decide branches.** The model `if n ≤ permits` reaches the kernel as `Bool.rec … (decide (m + 1 ≤ p))`. With `h : m + 1 ≤ p` (or `¬ …`) in the goal, rewrite the instance to `isTrue h` (`isFalse h`). Name such a hypothesis `_h`: only the tactic uses it, and the unused-variable linter warns (`--wfail`).
+- **A match on a constructor with a free variable** (`(SOp.rel (m + 1)).tag`) does not reach a literal by the closed-term rule. Use Meta `whnfD` for it, never the kernel whnf: the kernel whnf of `ds.length + 575633280925833` counts in unary (9.4 GB). Skip Nat arithmetic heads and terms with `valToNat` or a power (Meta whnf logs "exponent … exceeds the threshold", a warning).
+
 ## Open points
 
 - `decide_cbv` memory grows with state size (7 GB at 48,000 three-fiber states). Large real states may need a compact state encoding or symmetry reduction.
@@ -84,7 +100,7 @@ Found while proving `syncHandoff` for every element `x` (2026-12-14, [Phase 8 pr
 
 - [Lean v4.35.0 toolchain](toolchain-v4-35.md)
 
-- [Phase 8 proofs (track P)](../methodology/phase8-proofs.md) (fixed run with a free value, `step_norm`)
+- [Phase 8 proofs (tracks P, P2)](../methodology/phase8-proofs.md) (fixed run with a free value, `step_norm`; symbolic runs over families, `sym_run`)
 - [Proof hygiene and agent tooling](proof-hygiene-and-agent-tooling.md)
 - [Modeling approaches for CE3 in Lean](../semantics/modeling-approaches.md)
 - [Project plan](../methodology/project-plan.md)

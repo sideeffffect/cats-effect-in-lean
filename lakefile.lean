@@ -130,7 +130,10 @@ lean_lib HeavyProofs where
     `CatsEffectInLean.Proofs.Phase7.MapRefBatteryB,
     `CatsEffectInLean.Proofs.Phase7.MapRefWitness,
     -- Phase 8, track E: CE-0141 refutation (exact racePair outcome set: 158 s, 13.7 GB; decision 69)
-    `CatsEffectInLean.Proofs.Phase8.RacePairReport]
+    `CatsEffectInLean.Proofs.Phase8.RacePairReport,
+    -- Phase 8, batch 8.3, track P2: std.Semaphore.seqSpec proof (14 sym_run segments: 4:40 min,
+    -- 2.5 GB; decision 69)
+    `CatsEffectInLean.Proofs.Phase8.SemSeqSpec]
 
 lean_exe audit_heavy where
   srcDir := "tools"

@@ -66,7 +66,9 @@ def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
   `CatsEffectInLean.Proofs.Phase7.MapRefBatteryB,
   `CatsEffectInLean.Proofs.Phase7.MapRefWitness,
   -- Phase 8, track E: CE-0141
-  `CatsEffectInLean.Proofs.Phase8.RacePairReport]
+  `CatsEffectInLean.Proofs.Phase8.RacePairReport,
+  -- Phase 8, batch 8.3, track P2: std.Semaphore.seqSpec (14 symbolic segments, 4:40 min, 2.5 GB)
+  `CatsEffectInLean.Proofs.Phase8.SemSeqSpec]
 
 /-- The heavy registry. -/
 def registryHeavy : List Entry := [
@@ -158,7 +160,31 @@ def registryHeavy : List Entry := [
     status := .refuted
     thm := `CatsEffectInLean.Proofs.Phase8.RacePairReport.racePairLoserReported_refuted
     bug := some "bugs/CE-0141.yaml"
-    note := "Phase 8, track E (twin candidate of decisions 24/25): for every WellFormedIO user code, program fb and continuation w that ignores the fiber handle, an error that start(fb) >> w can report (IOFiber.done :1099-1103, reportUnhandledFiberErrors on) can also be reported by racePair(IO.unit, fb) >> w (the loser is a Fiber the caller holds, like a start fiber). Refuted (CE-0141): fb = raiseError(E7), w = IO.unit: the start side reports E7 (schedule startCs, kernel run), the exact racePair outcome set (outcomesPList, all PChoice schedules) has no report: the race callback stays on the loser and counts as a receiver. Fixed twin (review batch 21, C3): Proofs/Phase8/RacePairReportFixed.lean (TwinChecks, kernel): the fixed scheduler step tickPFixed = clearDecided ∘ tickP (clear the loser's race callback once the race ContState holds a result; Model/Step.lean unchanged) reports E7 on the refuting input, v3.7.1 does not on the same schedule; guards: a succeeding loser is never reported (93 schedules), a joined failed loser can end with no report. Heavy (decision 69: 158 s, 13.7 GB)." }
+    note := "Phase 8, track E (twin candidate of decisions 24/25): for every WellFormedIO user code, program fb and continuation w that ignores the fiber handle, an error that start(fb) >> w can report (IOFiber.done :1099-1103, reportUnhandledFiberErrors on) can also be reported by racePair(IO.unit, fb) >> w (the loser is a Fiber the caller holds, like a start fiber). Refuted (CE-0141): fb = raiseError(E7), w = IO.unit: the start side reports E7 (schedule startCs, kernel run), the exact racePair outcome set (outcomesPList, all PChoice schedules) has no report: the race callback stays on the loser and counts as a receiver. Fixed twin (review batch 21, C3): Proofs/Phase8/RacePairReportFixed.lean (TwinChecks, kernel): the fixed scheduler step tickPFixed = clearDecided ∘ tickP (clear the loser's race callback once the race ContState holds a result; Model/Step.lean unchanged) reports E7 on the refuting input, v3.7.1 does not on the same schedule; guards: a succeeding loser is never reported (93 schedules), a joined failed loser can end with no report. Heavy (decision 69: 158 s, 13.7 GB)." },
+  { id := "std.Semaphore.seqSpec"
+    rows := ["std.Semaphore.apply", "std.Semaphore.acquireN", "std.Semaphore.acquire", "std.Semaphore.releaseN",
+      "std.Semaphore.release", "std.Semaphore.tryAcquireN", "std.Semaphore.tryAcquire", "std.Semaphore.available",
+      "std.Semaphore.count", "std.Semaphore.permit"]
+    prop := ``Props.Phase7.Semaphore.semSeqSpec
+    status := .proven
+    thm := `CatsEffectInLean.Proofs.Phase8.SemSeq.semSeqSpec_proven
+    note := "Sequential specification (review batch 14, B1): one fiber runs any script of acquireN, \
+      releaseN, tryAcquireN, available, count, permit.use(_ => available) on Semaphore(k) and records \
+      every answer; the answers equal the spec semSpec (tryAcquireN true exactly when n <= available, \
+      S:41-43, S:79-80; available, count = permits; acquireN/permit block when not enough permits) and the run \
+      ends Succeeded(()) or blocked exactly where the spec blocks. All k, scripts and schedules; no \
+      user code. The model meets it on all 585 scripts of length <= 3 over 8 ops, for each k in {0, 1, 2} \
+      (evaluation only, smoke; not kernel-checked). Satisfiable (semSeqSpec_satisfiable: true and false answers, blocks). Wrong functions: \
+      the honest tryAcquire/tryAcquireN drop (answers false, no effect) breaks it \
+      (SemaphoreBattery.tryAcquire_honestDrop, tryAcquireN_honestDrop, kernel). Proven (Phase 8 batch \
+      8.3, track P2) for all k, scripts and PChoice schedules, as std.Mutex.lock.seqSpec: the \
+      single-fiber schedule lemma SingleFiber.outcomes_of_good and 14 segments over families with the \
+      permits p, the rest of the script, the Deferred table, the trace and the op argument m + 1 free \
+      (one per op and branch: n = 0, n <= p with hypothesis, n > p blocked, permit with 1 <= p or \
+      blocked), each closed by sym_run (a hypothesis decides the Decidable instance of n <= permits) and \
+      checked by the kernel. Real library (spikes/sem-seq): 5655 runs (k in 0..2, all scripts of \
+      length <= 3 over 12 ops), FIFO, TestControl 2 seeds and the default runtime, all meet the statement \
+      on v3.7.1 and series/3.x 3.7.1-89-de84c01. Heavy (decision 69: 4:40 min, 2.5 GB)." }
 ]
 
 end CatsEffectInLean
