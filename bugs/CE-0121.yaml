@@ -1,7 +1,7 @@
 id: CE-0121
 title: "A canceled tryTakeN (Dequeue, PQueue, Queue.unbounded) removes elements and loses them"
 status: draft  # found in Phase 7 batch 7.4, track D (2026-12-14) by the random-schedule smoke test of std.Dequeue.noLoss / std.PQueue.noLoss; reproduced on v3.7.1 and series/3.x; refuted in Lean (2026-12-14)
-priority: medium
+priority: low  # review batch 20, C2: was medium; only callers that run tryTakeN inside poll lose more than with an atomic tryTakeN
 kind: lost-data
 area: std
 files:
@@ -31,21 +31,33 @@ summary: >
   override) and by `Queue.bounded` outside 2..65533 or for a non-`Async` `F`; the reproducer shows
   the loss for `Queue.unbounded[IO]` too.
 likelihood: >
-  Medium. The cancel must arrive while `tryTakeN` loops, which needs several elements in the queue
-  and a cancel at that moment (timeout, race, resource release, stream interruption). On the
-  default runtime the window is wide for a large batch: the reproducer (60000 elements, cancel
-  when the queue starts to shrink) loses elements in 20 of 20 trials for each `Dequeue` and
-  `PQueue` (5 to 462 elements per trial) and for `Queue.unbounded` (3870 to 23058). A cancel is
-  observed between two steps when the fiber checks for cancelation (every
+  Low. The extra loss (more than an atomic `tryTakeN` would lose) happens only to callers that run
+  `tryTakeN` inside a `poll` of an `uncancelable` region, as the Cats Effect test pattern
+  `IO.uncancelable(poll => poll(q.tryTakeN(n)).flatMap(record))` does. A caller with no mask loses
+  the batch on a cancel just after the call returns, also with an atomic `tryTakeN`. A caller that
+  masks the whole call (`uncancelable(_ => q.tryTakeN(n).flatMap(record))`, no `poll`; possible
+  because `tryTakeN` never blocks) loses nothing. The most common library caller found, fs2
+  `Stream.fromQueueUnterminated` (typelevel/fs2 `core/shared/src/main/scala/fs2/Stream.scala`,
+  `queue.tryTakeN(someLimit)` and `map2(queue.take, queue.tryTakeN(someLimitLess1))` in
+  `Stream.evalSeq`, read with `gh api` on 2026-12-14), has no mask, so it is in the second group
+  (by reading only, not tested). The cancel must arrive while the loop runs. On the default runtime
+  the window is wide for a large batch: the reproducer (60000 elements, cancel when the queue starts
+  to shrink) loses elements in 20 of 20 trials for each `Dequeue` and `PQueue` (5 to 462 elements
+  per trial) and for `Queue.unbounded` (3870 to 23058); it uses 60000 elements to make the window
+  wide. A cancel is observed between two steps when the fiber checks for cancelation (every
   `cancelationCheckThreshold` iterations, and at each auto-cede).
 maybe_intended: >
-  Unlikely. The maintainers state the rule for `take` in issue #2920 ("`take` must have the
-  property such that it either does not remove the element, or it removes the element *and returns
-  it*, even when canceled ... Without this property, it is possible in rare race conditions to
-  cancel a `take` and lose data.") and fixed `take` for it. `BoundedAsyncQueue#tryTakeN` keeps
-  the rule. The Scaladoc of `tryTakeN` ("a convenience method that recursively runs `tryTake`")
-  explains the loop but says nothing about cancelation. The fix is small and has no cost
-  (`tryTake` never blocks, so the loop can be uncancelable).
+  Possible (review batch 20, C2). For a bug: the maintainers state the rule for `take` in issue
+  #2920 ("`take` must have the property such that it either does not remove the element, or it
+  removes the element *and returns it*, even when canceled ... Without this property, it is
+  possible in rare race conditions to cancel a `take` and lose data.") and fixed `take` for it;
+  `BoundedAsyncQueue#tryTakeN` keeps the rule. Against a bug, three facts: (1) the signature is
+  `tryTakeN(maxN)(implicit F: Monad[F])` (QueueSource.scala:53): with only `Monad` the default
+  cannot mask the loop without an API change; (2) the Scaladoc (QueueSource.scala:42-45) says it is
+  "simply recursively calling `tryTake`", and a caller who loops `tryTake` inside one `poll` loses
+  elements in the same way; (3) `tryTakeN` never blocks, so a careful caller can mask the whole call
+  (`uncancelable(_ => q.tryTakeN(n).flatMap(record))`, no `poll`) and lose nothing. The maintainers
+  can call it a best-effort convenience method.
 reproducer: reproducers/CE-0121/Repro.scala
 output:
   # v3.7.1, scripts/run_reproducers.sh CE-0121 (scala-cli), 2026-12-14
@@ -118,5 +130,6 @@ lean:
   registry: CatsEffectInLean/Registry.lean (std.Dequeue.noLoss, std.PQueue.noLoss, refuted)
   run: "Proofs/Phase7/DequeueTakeN.lean: Dequeue.bounded(10) / PQueue.bounded(10), one fiber: tryOffer(1), tryOffer(2), tryTakeN(Some(2)), each in uncancelable(poll => poll(op).map(record)); plan [(0, 0)] (the root cancels the fiber at once), then the drain. Schedule takeNCs (5 x pick 0, preempt, 21 x pick 0, preempt), fuel 3000, kernel: Succeeded, offered [1, 2], removed (records and drain) lack one element."
   ordinary_inputs: "The input is ordinary (two elements, one fiber, one cancel). For scripts without tryTake*N the claim is stated again as std.Dequeue.noLossNoTakeN and std.PQueue.noLossNoTakeN (open; smoke test: 0 failures in 3 x 6000 runs). The difftest cannot show this bug: it compares by refinement and its programs do not cancel a fiber inside tryTakeN at a chosen step."
+  fixed_twin: "variant 70 (vFixedTakeN) of Std/Dequeue.lean and Std/PQueue.lean (not Cats Effect code): the tryTake*N loop runs in uncancelable(_ => loop(0, limit, Nil)), the possible_fix. On the refuting input (bounded(10), tryOffer 1, tryOffer 2, tryTakeN(Some 2), cancel at once) it meets noLoss for Dequeue and PQueue on 11 schedules (default, takeNCs, two preemptions at a in {5, 6, 7}, b in {21, 24, 27}); v3.7.1 fails the same check (Proofs/Phase7/DequeueTakeNFixed.lean, TwinChecks, all_checks; kernel, 17 s, 1.3 GB)."
   found_by: "lake exe dqsmoke (tools/DqSmoke): 24 noLoss failures in 3 x 6000 random-schedule runs, all with tryTake*N in a canceled script."
   queue_model: "Track Q's Queue model (Props/Phase7/Queue.lean) has no tryTakeN, so std.Queue.*.noLoss does not cover Queue.unbounded#tryTakeN; the reproducer shows it on the real library."
