@@ -1,8 +1,8 @@
 id: CE-0130
-title: "MapRef: the access setter of one key returns false after a write to another key (ofSingleImmutableMap, inSingleImmutableMap, fromSingleImmutableMapRef, ofShardedImmutableMap with both keys in one shard); the ConcurrentHashMap and TrieMap factories return true"
-status: draft  # found in Phase 7 batch 7.4, track M (2026-12-14) by the twin difftest cases and the sequential specification; reproduced on v3.7.1, series/3.x, series/3.7.x; refuted in Lean (2026-12-14)
+title: "MapRef (doc gap, deliberate behaviour): the Scaladoc of Ref#access and MapRef does not say that the access setter of a single-map or one-shard MapRef (LensRef) returns false after a write to another key; the ConcurrentHashMap and TrieMap factories return true"
+status: draft  # NOT a library bug: deliberate behaviour with a documentation gap (review batch 20, C4; PR #2901, commit 5d95d65ffa, PR #4116). Found in Phase 7 batch 7.4, track M (2026-12-14) by the twin difftest cases and the sequential specification; reproduced on v3.7.1, series/3.x, series/3.7.x; refuted in Lean (2026-12-14)
 priority: low
-kind: semantics
+kind: doc  # deliberate behaviour, documentation gap (review batch 20, C4); do not count as a library bug
 area: std
 files:
   - std/shared/src/main/scala/cats/effect/std/MapRef.scala:157-159   # fromSingleImmutableMapRef = k => Ref.lens(ref)(_.get(k), m => _.fold(m - k)(v => m + (k -> v)))
@@ -16,7 +16,7 @@ functions:
   - MapRef.ofShardedImmutableMap, MapRef.inShardedImmutableMap, MapRef.fromNonEmptySeqRefs (per-key Ref#access, keys in one shard)
   - Ref.lens (LensRef#access), the underlying cause
 summary: >
-  A `MapRef` is "a total map from `K` to `Ref[F, V]`" (MapRef.scala:28). `Ref#access` promises: "The
+  A `MapRef` is "a total map from `K` to `Ref[F, V]`" (MapRef.scala:27). `Ref#access` promises: "The
   setter attempts to modify the contents from the snapshot to the new value (and return `true`). If
   it cannot do this (because the contents changed since taking the snapshot), the setter is a noop
   and returns `false`" (Ref.scala:67-77). For the factories built on one immutable map
@@ -87,7 +87,7 @@ expected: |
   underlying value.)
 promised_by:
   - "Scaladoc of Ref#access (Ref.scala:67-77): 'The setter attempts to modify the contents from the snapshot to the new value (and return true). If it cannot do this (because the contents changed since taking the snapshot), the setter is a noop and returns false.'"
-  - "Scaladoc of MapRef (MapRef.scala:28): 'This is a total map from K to Ref[F, V].'"
+  - "Scaladoc of MapRef (MapRef.scala:27): 'This is a total map from K to Ref[F, V].'"
   - "Scaladoc of Ref.lens (Ref.scala:323-325): 'Delegates every get and modification to underlying Ref, so both instances are always in sync.'"
   - "Twins: the ConcurrentHashMap and TrieMap factories of the same MapRef API return true on the same program (source (a): Cats Effect disagrees with itself)."
 cause: >

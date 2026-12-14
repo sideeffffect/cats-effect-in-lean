@@ -2899,8 +2899,8 @@ std.MapRef.ScalaConcurrentMapImpl.HandleRef.tryModifyState,std,method,std/shared
 std.MapRef.ScalaConcurrentMapImpl.HandleRef.tryUpdate,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,419,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
 std.MapRef.ScalaConcurrentMapImpl.HandleRef.update,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,422,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
 std.MapRef.ScalaConcurrentMapImpl.apply,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,434,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
-std.MapRef.mapRefInvariant,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,438,excluded,deferred: Invariant instance (imap of the values); no statement of track M uses it,
-std.MapRef.MapRefInvariant.imap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,442,excluded,deferred: Invariant instance (imap of the values); no statement of track M uses it,
+std.MapRef.mapRefInvariant,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,438,todo,,
+std.MapRef.MapRefInvariant.imap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,442,todo,,
 std.MapRef.defaultedRef,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,457,todo,,std.MapRef.seqSpec
 std.MapRef.defaultedMapRef,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,460,todo,,std.MapRef.seqSpec
 std.MapRef.LiftedRefDefaultStorage.get,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,476,todo,,std.MapRef.seqSpec
