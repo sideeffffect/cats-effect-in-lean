@@ -338,7 +338,12 @@ def registry : List Entry := [
       CE-0140 witness breaks the hypothesis (its finalizer applies the poll). Smoke: \
       test/Phase6/BracketSmokeParent.lean (12 guarantee inputs, no poll in user code): 0 \
       violations; the fixed-twin family of Proofs/Phase8/PollInFinalizerFixed.lean; lake exe \
-      bracketsmoke (200,000 random inputs and schedules, nopoll): 0 violations. Open: needs \
+      bracketsmoke (200,000 random runs, nopoll; 847 distinct inputs): 0 violations. The class \
+      excludes user code that applies any poll, also in a body (review batch 21, C5). Middle \
+      class (poll applied in a body, never in a finalizer): lake exe bracketsmoke 100000 3000000 \
+      bodypoll (batch 8.2, track G): 100,000 runs, 528 distinct inputs, 0 violations. Wrong \
+      functions of the harness: g = 3 (no finalizer; g = 2 for bracket, no release) break the \
+      claim (679 breaks in the 10,000 checked runs of that search). Open: needs \
       the state invariant of core.IO.bracket.releaseOnce (the finalizer is on the stack iff fa \
       started and it did not run) plus: with no user UnmaskRunLoop, no poll matches while \
       finalizing." },
@@ -350,7 +355,11 @@ def registry : List Entry := [
       an acquire program that never apply a poll (the bracketFull mirror still applies its own \
       poll to use). Ordinary-input rule (AGENTS.md). Smoke: test/Phase6/BracketSmokeParent.lean \
       (18 inputs, no poll in user code): 0 violations; lake exe bracketsmoke (200,000 random \
-      inputs and schedules, nopoll): 0 violations. Open: same state invariant as \
+      runs, nopoll; 847 distinct inputs): 0 violations. The class excludes user code that \
+      applies any poll, also in a body (review batch 21, C5). Middle class (poll applied in a \
+      body, never in the release): bracketsmoke bodypoll (100,000 runs, 528 distinct inputs, \
+      both g): 0 violations. Wrong functions of the harness: g = 2 (no release), g = 3 (no \
+      finalizer). Open: same state invariant as \
       core.IO.guarantee.finalizerOnce.noPoll." },
   -- Phase 6, track M (memoize)
   { id := "core.IO.memoize.noStuckGet"

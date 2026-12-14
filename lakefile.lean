@@ -64,7 +64,9 @@ lean_lib TwinChecks where
     -- CE-0121 fixed-twin check (Phase 7, track D; review batch 20, C2)
     `CatsEffectInLean.Proofs.Phase7.DequeueTakeNFixed,
     -- CE-0140 fixed twin (Phase 8, track E): spec mask model on a schedule family
-    `CatsEffectInLean.Proofs.Phase8.PollInFinalizerFixed]
+    `CatsEffectInLean.Proofs.Phase8.PollInFinalizerFixed,
+    -- CE-0141 fixed twin (Phase 8 batch 8.2, track G; review batch 21, C3): fixed scheduler step
+    `CatsEffectInLean.Proofs.Phase8.RacePairReportFixed]
 
 -- Leak smoke test of track R (Phase 6): exact bounded search (`exploreP`) of `race`, `both`,
 -- `raceOutcome`, `bothOutcome` and `timeout` over a small family of sides, with the leak
@@ -204,3 +206,28 @@ lean_exe bracketsmoke where
 lean_exe lawsmoke where
   srcDir := "tools"
   root := `LawSmoke.Main
+
+-- Phase 8 batch 8.2, track G: random search of two open EqvP twins of the bracket mirror
+-- (guaranteeIsGuaranteeCase, bracketFull pureUse; exact outcome sets of random closed programs).
+-- Not a default target.
+lean_exe twinsmoke where
+  srcDir := "tools"
+  root := `TwinSmoke.Main
+
+-- Phase 8 batch 8.2, track G: random search of the three open Resource statements (use,
+-- flatMap order, Resource.eval cancelable). Not a default target.
+lean_exe ressmoke where
+  srcDir := "tools"
+  root := `ResSmoke.Main
+
+-- Phase 8 batch 8.2, track G: random search of the two open MapRef statements (seqSpec,
+-- noLostUpdate; script generator, random schedules). Not a default target.
+lean_exe mrsmoke where
+  srcDir := "tools"
+  root := `MrSmoke.Main
+
+-- Phase 8 batch 8.2, track G: the checks of FatalRaise.v371_nonFatal over many error codes
+-- (SyncIO fatalTwin.nonFatal). Not a default target.
+lean_exe fatalsmoke where
+  srcDir := "tools"
+  root := `FatalSmoke.Main

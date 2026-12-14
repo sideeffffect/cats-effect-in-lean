@@ -6,7 +6,7 @@ kind: twin-divergence
 area: core
 files:
   - core/shared/src/main/scala/cats/effect/IOFiber.scala:1092-1126  # done(oc): callbacks(oc); report only when no callback received it
-  - core/shared/src/main/scala/cats/effect/IOFiber.scala:1099-1103  # if (!success && runtime.config.reportUnhandledFiberErrors) currentCtx.reportFailure(...)
+  - core/shared/src/main/scala/cats/effect/IOFiber.scala:1099-1103  # if (!callbacks(oc) && runtime.config.reportUnhandledFiberErrors) { oc match { case Outcome.Errored(e) => currentCtx.reportFailure(e) ... } }
   - core/shared/src/main/scala/cats/effect/IOFiber.scala:890-906    # Start: new fiber with no callback
   - core/shared/src/main/scala/cats/effect/IOFiber.scala:908-950    # RacePair: both fibers get a callback (setCallback :934-935) that only feeds the race
 functions:
@@ -27,11 +27,16 @@ likelihood: >
   `racePair` users who ignore the loser lose its error silently; nothing hangs and no resource
   leaks. The effect is only lost diagnostics.
 maybe_intended: >
-  Possible. The race callback is installed on purpose, and the reporting of unhandled fiber
-  errors is a best-effort diagnostic (issue #3151 asks to make it configurable). A maintainer may
-  answer that the caller of `racePair` owns the loser and must handle it. But the `start` fiber is
-  owned by its caller in the same way and is reported, and the issue #2962 fix (spurious report
-  from `timeout`) shows that the maintainers care about which failures are reported.
+  Likely. Three facts point to deliberate (or at least accepted) behaviour.
+  (1) The report comes from commit 1b503eeda7 (2022-03-03, "Implemented unhandled error reporting
+  for orphan fibers"). An orphan is a fiber with no listener. A race loser has a listener (the race
+  callback), so the authors did not target it. (2) The report is a best-effort diagnostic: issue
+  #3151 (closed 2022-09-24, "Allow configuration of unhandled fiber error messages") led to the
+  `reportUnhandledFiberErrors` flag (commit d4945c6a71, PR #3165). (3) The race callback is installed
+  on purpose, and a maintainer may answer that the caller of `racePair` owns the loser and must
+  handle it. Against: the `start` fiber is owned by its caller in the same way and is reported,
+  and the issue #2962 fix (spurious report from `timeout`) shows that the maintainers care about
+  which failures are reported. Review batch 21 (C2) corrected (1) and (2).
 reproducer: reproducers/CE-0141/Repro.scala
 output:
   # scripts/run_reproducers.sh CE-0141 (scala-cli), 2026-12-14
@@ -65,7 +70,7 @@ possible_fix: >
 duplicates:
   upstream: []
   related:
-    - "typelevel/cats-effect#3151 (open) Make unhandled fiber errors reporting configurable: the reporting feature, not this gap"
+    - "typelevel/cats-effect#3151 (closed 2022-09-24) Allow configuration of unhandled fiber error messages: led to reportUnhandledFiberErrors (d4945c6a71, PR #3165); the reporting feature, not this gap"
     - "typelevel/cats-effect#2962 (closed) timeout reports a spurious failure: fixed; shows the reported set is deliberate"
   queries:
     - "gh search issues/prs --repo typelevel/cats-effect (2026-12-14): 'racePair reportFailure', 'racePair loser error', 'racePair unhandled error', 'loser fiber error lost', 'reportUnhandledFiberErrors racePair', 'unjoined fiber error reported', 'reportFailure race', 'race loser exception', 'unhandled fiber errors', 'errors in fibers not joined'"
@@ -73,8 +78,8 @@ duplicates:
 lean:
   property: CatsEffectInLean.Props.Phase8.RacePairReport.racePairLoserReported
   theorem: CatsEffectInLean.Proofs.Phase8.RacePairReport.racePairLoserReported_refuted
-  registry: CatsEffectInLean/RegistryHeavy.lean (core.IO.racePair.loserReported, refuted; heavy: 158 s, 13.7 GB)
+  registry: "CatsEffectInLean/RegistryHeavy.lean (core.IO.racePair.loserReported, refuted; heavy: 158 s, 13.7 GB)"
   run: "Proofs/Phase8/RacePairReport.lean: fb = raiseError(E7), k = 10 (w = IO.unit). start side: schedule startCs (3 x pick 0, preempt, picks), fuel 400, kernel: E7 reported. racePair side: the exact outcome set (outcomesPList, fuel 20000, all PChoice schedules) has no report (kernel)."
-  fixed_twin: "Not kernel-checked: the fix changes Model/Step.lean (race callback returns 'not handled' once the race is decided); a config flag would rebuild every model module. Argued: with that change the loser's done takes the report branch, as the start fiber's done does in startRun. Reviewer flag."
+  fixed_twin: "Proofs/Phase8/RacePairReportFixed.lean (TwinChecks, kernel; review batch 21, C3). The fix is possible_fix form 2 (clear the loser's race callback when the race is decided). Model/Step.lean is not changed: the twin is a fixed scheduler step tickPFixed = clearDecided . tickP that, after each micro-step, removes the race callback (slot 0) of every fiber with no outcome whose race ContState holds a result. In v3.7.1 that callback is then a no-op (contCallback on a result state), so only the report branch of done changes. Checks: fixed_race (the fixed step reports E7 on raceCs = all picks of task 0), v371_race (the v3.7.1 step does not, same schedule), fixed_start (start side unchanged), fixed_noFalseReport (a succeeding loser is never reported, 93 schedules: wrong-function guard for 'always report'), fixed_joined (a joined failed loser can end with no report, as for start)."
   ordinary_inputs: "The input is ordinary (one failing effect, a caller that ignores the loser). No exotic input is needed."
   found_by: "Phase 8 candidate (decisions 24/25), source reading of IOFiber.done, then the model (start: 1 of 3 outcomes reports; racePair: 0 of 6) and the reproducer."
