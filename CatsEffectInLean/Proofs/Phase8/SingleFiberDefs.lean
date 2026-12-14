@@ -22,6 +22,11 @@ term (`IO`). A `Fam` is a state with the resume tag `rt` and the fiber-table ent
 parameters. `Param S` says that `S` uses them only in these two places (`setRG`). `Step s t`
 says that one run-loop iteration of `s` gives `t` for all counters. `RunF S T` is a chain of
 `Step`s of families from `S` to `T`.
+
+Track P3 (batch 8.4) adds the `cede` of the one fiber: `CStep s t` says that `s` is at `IO.cede`
+and that the resume with `CedeR` (`succeeded((), 0)` on the continuations) gives `t`. With one
+fiber the yield puts the fiber in the ready list and the next `pick` resumes it, so a cede is one
+more kind of step of a chain (`RunF.cede`).
 -/
 
 namespace CatsEffectInLean.Proofs.Phase8.SingleFiber
@@ -64,10 +69,17 @@ def Step (s t : LState M) : Prop :=
   chkRun s = true ∧
     ∀ c a nc na, ∃ k, dispatch cfg mm env ⟨s.1, s.2, c, a, false⟩ nc na = .continue ⟨t.1, t.2, k, na, false⟩
 
+/-- A `cede` (`FIB:885-888`) of `s` and the state `t` after the resume with `CedeR`
+(`FIB:1453-1455`: `succeeded((), 0)` on the current continuations). The fiber yields, and with one
+fiber the next `pick` resumes it (track P3). -/
+def CStep (s t : LState M) : Prop :=
+  chkRun s = true ∧ s.2 = .cede ∧ succeededK cfg mm env s.1 .unit 0 = (t.1, .io t.2)
+
 /-- A chain of steps of families. Each family on the way (not the last) has `Param`. -/
 inductive RunF : Fam M → Fam M → Prop
   | refl (S : Fam M) : RunF S S
   | step (S S' T : Fam M) : Param S → (∀ rt g, Step cfg mm env (S rt g) (S' rt g)) → RunF S' T → RunF S T
+  | cede (S S' T : Fam M) : Param S → (∀ rt g, CStep cfg mm env (S rt g) (S' rt g)) → RunF S' T → RunF S T
 
 /-- A nonempty chain of steps from `S` to `T`. -/
 def RunF1 (S T : Fam M) : Prop :=

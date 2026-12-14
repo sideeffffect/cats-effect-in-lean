@@ -720,3 +720,9 @@
 ## [2026-12-14] ingest | Phase 8 batch 8.4 start
 - Added: raw/project-decisions/2026-12-14-phase8-batch4-start.md (decisions 78–79)
 - Updated: methodology/project-plan.md (batch 8.3 gate PASS on C1; Phase 8 gate PASS on C1–C4; batch 8.4 = tracks S and P3)
+
+## [2026-12-15] ingest | Phase 8 batch 8.4 track P3: std.AtomicCell.seqSpec proven
+- Added: raw/project-decisions/2026-12-15-phase8-track-p3-atomiccell-proof-notes.md
+- Updated: methodology/phase8-proofs.md (track P3 section: cede steps, free function ids, cede loop by induction, profiles, layout; ranking 4a proven, 4b open; real-library check of acSeqSpec; limits: two-fiber lemma missing for the queue family)
+- Updated: lean/kernel-evaluation.md (new section: symbolic runs with user functions and cede)
+- Updated: index.md

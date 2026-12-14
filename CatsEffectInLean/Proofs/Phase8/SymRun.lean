@@ -31,6 +31,18 @@ The proof is built over `G`, `hG`, `hLib` and applied to `Mutex.dispatch.go seqU
 `go_lib` at the end, as in track P (the kernel does not unfold the decoding of a symbolic id).
 The kernel checks everything at `theorem`; the tactic only finds the term. No axiom, no
 `native_decide`.
+
+Track P3 (batch 8.4) generalizes the tactic:
+
+* `Profile`: the names of the dispatch family, its step function and its lemmas, so that one
+  tactic serves several harness environments (`sym_run`: `Mutex.dispatch.go seqU`;
+  `sym_run_ac`, `SymRunAC.lean`: `AtomicCell.dispatch.go behavedU`). An optional user-id rule
+  (`goUserP`, `hUser`) rewrites a call of a user id `2 * valToNat V`.
+* A free id in a call `G k id` is rewritten by an equation hypothesis of the goal (for example
+  `hf : BH.ofId? f = some h`), as a `Decidable` instance is decided by a hypothesis.
+* A state at `IO.cede` gives a `CStep` (`RunF.cede`): the step is `succeededK` of the resumed
+  fiber. `stopCede`: with a metavariable target, the run also stops at the first state at
+  `.flatMap .cede k` (the cede loop of a behaviour, `ACSeqDefs.CF`).
 -/
 
 namespace CatsEffectInLean.Proofs.Phase8.SymRun
@@ -100,7 +112,37 @@ def rewriteIn (e t r h : Expr) : MetaM (Expr × Expr) := do
     congrArgND α β (← mkLambdaFVars #[z] (replaceSub e t z)) t r h
   return (replaceSub e t r, pf)
 
+/-- The dispatcher of a harness environment `envOfG goE` and its rewrite lemmas (track P3: one
+tactic for several harnesses). `goStepP` takes `u decM decB (G k) id`, `goAtP` and `goUserP` take
+`decM decB (G k) V`. The lemmas: `succ : goE (k+1) id = goStepP u decM₀ decB₀ (goE k) id`,
+`lib : goE (k+1) (2 * valToNat V + 1) = goAtP decM₀ decB₀ (goE k) V`, and (if the harness has user
+closures with captured values) `user : goE (k+1) (2 * valToNat V) = goUserP decM₀ decB₀ (goE k) V`,
+with `decM₀ = Mutex.ML.ofId?`, `decB₀ = Bracket.BLam.ofId?`. -/
+structure Profile where
+  goE : Expr
+  u : Expr
+  goStepP : Name
+  goAtP : Name
+  goUserP : Option Name := none
+  succ : Name
+  lib : Name
+  user : Option Name := none
+  /-- more lemmas for the `simp` set (for example the script codec of the harness) -/
+  simpExtra : List Name := []
+
+/-- The profile of the `Semaphore`/`Mutex` harness (`seqEnv`, track P2). -/
+def mutexProfile : Profile where
+  goE := mkApp (mkConst ``Mutex.dispatch.go) (mkConst ``CatsEffectInLean.Props.Phase7.Semaphore.seqU)
+  u := mkConst ``CatsEffectInLean.Props.Phase7.Semaphore.seqU
+  goStepP := ``goStepP
+  goAtP := ``goAtP
+  succ := ``go_succP
+  lib := ``go_libP
+
 structure Ctx where
+  prof : Profile
+  /-- `∀ k V, G (k+1) (2 * valToNat V) = goUserP decM decB (G k) V` (if the profile has one) -/
+  hUser : Option Expr := none
   G : Expr
   envG : Expr
   hG : Expr
@@ -201,12 +243,16 @@ partial def unblock (c : Ctx) (e1 : Expr) (depth : Nat := 0) : MetaM (Option Rw)
     let Gk' := mkApp c.G k'
     let idU := (← unfoldToId id).getD id
     if let some cv := matchLibId? idU then
-      let r := mkApp4 (mkConst ``goAtP) c.decM c.decB Gk' cv
+      let r := mkApp4 (mkConst c.prof.goAtP) c.decM c.decB Gk' cv
       let h ← mkExpectedTypeHint (mkApp2 c.hLib k' cv) (← mkEq t r)
       return some ⟨e1, t, r, h⟩
+    else if let (some cv, some gu, some hU) := (matchUserId? idU, c.prof.goUserP, c.hUser) then
+      let r := mkApp4 (mkConst gu) c.decM c.decB Gk' cv
+      let h ← mkExpectedTypeHint (mkApp2 hU k' cv) (← mkEq t r)
+      return some ⟨e1, t, r, h⟩
     else
-      if id.hasFVar then throwError "unblock: dispatch of a symbolic id not in library form: {id}"
-      let r := mkApp5 (mkConst ``goStepP) c.u c.decM c.decB Gk' id
+      -- a closed id, or a free id that the hypotheses of the goal decode (track P3)
+      let r := mkApp5 (mkConst c.prof.goStepP) c.u c.decM c.decB Gk' id
       let h := mkApp2 c.hG k' id
       return some ⟨e1, t, r, h⟩
   -- the evaluation stops at a decoder call `decM id` / `decB id`
@@ -244,6 +290,12 @@ partial def unblock (c : Ctx) (e1 : Expr) (depth : Nat := 0) : MetaM (Option Rw)
       | _ => pure #[]
   for b in blockers do
     if b.hasLooseBVars then continue
+    -- a hypothesis `h : b = r` of the goal (track P3: a decoder call on a free id, `BH.ofId? f`)
+    for (hty, h) in c.hyps do
+      if let some (_, l, r) := hty.eq? then
+        if l.hasFVar && (l == b || (l.getAppFn.isConst && l.getAppFn == b.getAppFn &&
+            (← withNewMCtxDepth (isDefEq l b)))) then
+          return some ⟨e1, b, r, ← mkExpectedTypeHint h (← mkEq b r)⟩
     -- `decide (a = b)` or `decide ((a == b) = true)` with `a`, `b` equal up to unfolding
     if b.isAppOfArity ``Decidable.decide 2 then
       let P := b.getArg! 0
@@ -315,7 +367,7 @@ partial def explain (e1 : Expr) (n : Nat := 0) : MetaM String := do
   | none => return s!"[{hd}] {(← ppExpr e1).pretty.take 400}"
   | some b =>
     let b1 ← kwhnf b
-    return s!"[{hd}] -> " ++ (← explain b1 (n+1))
+    return s!"[{hd}] major «{(← ppExpr b).pretty.take 200}» -> " ++ (← explain b1 (n+1))
 
 abbrev SymM := StateRefT (Std.HashMap Expr (Expr × Option Expr)) (StateRefT Nat MetaM)
 
@@ -415,7 +467,20 @@ partial def natNorm' (c : Ctx) (e : Expr) : SymM (Expr × Option Expr) := do
     if e.nat?.isSome then return (e, none)
     match (← kwhnf e) with
     | .lit (.natVal n) => return (mkNatLit n, none)
-    | e' => throwError "natNorm: closed Nat not a literal: {e'}"
+    | e' =>
+      -- `Nat.zero`, `Nat.succ …` (a pattern match on a numeral can give these)
+      let rec lit? (x : Expr) (d : Nat) : MetaM (Option Nat) := do
+        if d > 64 then return none
+        let x ← kwhnf x
+        match x with
+        | .lit (.natVal n) => return some n
+        | _ =>
+          if x.isConstOf ``Nat.zero then return some 0
+          if x.isAppOfArity ``Nat.succ 1 then return (← lit? x.appArg! (d + 1)).map (· + 1)
+          return none
+      match ← lit? e' 0 with
+      | some n => return (mkNatLit n, none)
+      | none => throwError "natNorm: closed Nat not a literal: {e'}"
   if let some eu ← unfoldToId e then
     if let some v := matchLibId? eu then
       let (v', pv) ← symNorm c v
@@ -490,9 +555,9 @@ def simpNames : List Name :=
    ``Nat.lt_add_one, ``List.getElem?_map, ``Option.map_some, ``beq_self_eq_true, ``eq_self_iff_true,
    ``decide_true, ``Nat.le_refl]
 
-def mkSimpCtx : MetaM Simp.Context := do
+def mkSimpCtx (extra : List Name := []) : MetaM Simp.Context := do
   let mut s : SimpTheorems := {}
-  for n in simpNames do
+  for n in simpNames ++ extra do
     s ← s.addConst n
   s ← s.addDeclToUnfold ``View.deferred
   Simp.mkContext (config := { decide := false }) (simpTheorems := #[s])
@@ -508,11 +573,19 @@ def runFArgs? (ty : Expr) : Option (Array Expr × Bool) :=
 def atEnd (s : Expr) : Bool :=
   s.isAppOfArity ``Prod.mk 4 && (s.getArg! 3).isConstOf ``CatsEffectInLean.Model.IO.endFiber
 
-/-- `sym_run n`: prove `RunF cfg mm (envOfG (Mutex.dispatch.go seqU)) S T` (or `RunF1`, at least one
-step) by at most `n` symbolic steps. The run stops at the first state equal to `T` (after the
-normalization). If `T` is a metavariable, the run stops at the first state at `IO.endFiber`, and
-`T` becomes that family. -/
-elab "sym_run" n:num : tactic => do
+/-- The term of a state `(X, C)`, if it is `IO.cede`. -/
+def isCedeState (s : Expr) : Bool :=
+  s.isAppOfArity ``Prod.mk 4 && (s.getArg! 3).isConstOf ``CatsEffectInLean.Model.IO.cede
+
+/-- `true` if the state `s` is at `.flatMap .cede k` (the loop of a behaviour that cedes). -/
+def atCedeLoop (s : Expr) : Bool :=
+  s.isAppOfArity ``Prod.mk 4 &&
+    ((s.getArg! 3).isAppOfArity ``CatsEffectInLean.Model.IO.flatMap 2 &&
+      ((s.getArg! 3).getArg! 0).isConstOf ``CatsEffectInLean.Model.IO.cede)
+
+/-- The symbolic run with the dispatcher profile `prof` (at most `maxSteps` steps). A state at
+`IO.cede` gives a `CStep` (`RunF.cede`): the step is `succeededK` of the resumed fiber. -/
+def symRunWith (prof : Profile) (maxSteps : Nat) (stopCede : Bool := false) : TacticM Unit := do
   let goal ← getMainGoal
   let ty ← instantiateMVars (← goal.getType)
   let some (args, one) := runFArgs? ty | throwError "sym_run: goal is not RunF or RunF1: {ty}"
@@ -523,11 +596,10 @@ elab "sym_run" n:num : tactic => do
   let S0 := args[4]!
   let T := args[5]!
   let tMVar := T.isMVar
-  let goE := mkApp (mkConst ``Mutex.dispatch.go) (mkConst ``CatsEffectInLean.Props.Phase7.Semaphore.seqU)
-  let u := mkConst ``CatsEffectInLean.Props.Phase7.Semaphore.seqU
+  let goE := prof.goE
+  let u := prof.u
   let GT := mkConst ``GoT
-  let maxSteps := n.getNat
-  let simpCtx ← mkSimpCtx
+  let simpCtx ← mkSimpCtx prof.simpExtra
   -- the hypotheses of the goal that are propositions about data (no `∀`, no instance)
   let hyps ← goal.withContext do
     let mut hs : Array (Expr × Expr) := #[]
@@ -549,13 +621,21 @@ elab "sym_run" n:num : tactic => do
     withLocalDeclD `decB (← mkArrow natT (← mkAppM ``Option #[BLt])) fun decB => do
     let hGTy ← withLocalDeclD `k natT fun k => withLocalDeclD `id natT fun id => do
       mkForallFVars #[k, id] (← mkEq (mkApp2 G (← mkAdd k (mkNatLit 1)) id)
-        (mkApp5 (mkConst ``goStepP) u decM decB (mkApp G k) id))
+        (mkApp5 (mkConst prof.goStepP) u decM decB (mkApp G k) id))
     withLocalDeclD `hG hGTy fun hG => do
     let hLibTy ← withLocalDeclD `k natT fun k => withLocalDeclD `V (mkConst ``Val) fun V => do
       let idE ← mkAdd (← mkMul (mkNatLit 2) (mkApp (mkConst ``valToNat) V)) (mkNatLit 1)
       mkForallFVars #[k, V] (← mkEq (mkApp2 G (← mkAdd k (mkNatLit 1)) idE)
-        (mkApp4 (mkConst ``goAtP) decM decB (mkApp G k) V))
+        (mkApp4 (mkConst prof.goAtP) decM decB (mkApp G k) V))
     withLocalDeclD `hLib hLibTy fun hLib => do
+    -- the user-id lemma (a harness with user closures that capture values); else a dummy `True`
+    let hUserTy ← match prof.goUserP with
+      | some gu => withLocalDeclD `k natT fun k => withLocalDeclD `V (mkConst ``Val) fun V => do
+          let idE ← mkMul (mkNatLit 2) (mkApp (mkConst ``valToNat) V)
+          mkForallFVars #[k, V] (← mkEq (mkApp2 G (← mkAdd k (mkNatLit 1)) idE)
+            (mkApp4 (mkConst gu) decM decB (mkApp G k) V))
+      | none => pure (mkConst ``True)
+    withLocalDeclD `hUser hUserTy fun hUser => do
     let libTy (dec atF : Expr) : MetaM Expr := withLocalDeclD `V (mkConst ``Val) fun V => do
       let idE ← mkAdd (← mkMul (mkNatLit 2) (mkApp (mkConst ``valToNat) V)) (mkNatLit 1)
       mkForallFVars #[V] (← mkEq (mkApp dec idE) (mkApp atF V))
@@ -570,18 +650,20 @@ elab "sym_run" n:num : tactic => do
     withLocalDeclD `hBuser (← userTy decB BLt) fun hBuser => do
     withLocalDeclD `hB0 (← zeroTy decB (mkConst ``Bracket.BLam.ofId?)) fun hB0 => do
     let callVG ← kwhnf (mkApp (mkConst ``CatsEffectInLean.Model.UserEnv.callV) (mkApp (mkConst ``envOfG) G))
-    let c : Ctx := { G := G, envG := mkApp (mkConst ``envOfG) G, hG := hG, hLib := hLib, u := u, simpCtx := simpCtx, decM := decM, decB := decB, hMlib := hMlib, hMuser := hMuser, hM0 := hM0, hBlib := hBlib, hBuser := hBuser, hB0 := hB0, callVG := callVG, hyps := hyps }
+    let c : Ctx := { prof := prof, hUser := if prof.goUserP.isSome then some hUser else none, G := G, envG := mkApp (mkConst ``envOfG) G, hG := hG, hLib := hLib, u := u, simpCtx := simpCtx, decM := decM, decB := decB, hMlib := hMlib, hMuser := hMuser, hM0 := hM0, hBlib := hBlib, hBuser := hBuser, hB0 := hB0, callVG := callVG, hyps := hyps }
     let sub (e : Expr) : Expr := e.replace fun x => if x == goE then some G else none
     -- `env` may be a reducible abbreviation of `envOfG (Mutex.dispatch.go seqU)`: unfold it, else
     -- the kernel evaluates the real dispatcher (memory explodes)
     let envG := sub (← whnfR env)
     unless envG.containsFVar G.fvarId! do
-      throwError "sym_run: the environment is not envOfG (Mutex.dispatch.go seqU): {env}"
+      throwError "sym_run: the environment is not envOfG ({goE}): {env}"
     let TG := sub T
     -- the chain of families
     let mut fams : Array Expr := #[sub S0]
     let mut stepPfs : Array Expr := #[]
     let mut paramPfs : Array Expr := #[]
+    -- `true` at a `cede` step (`RunF.cede` with a `CStep`)
+    let mut cedes : Array Bool := #[]
     -- the normal form of the target, for the stop test
     let tNorm? : Option Expr ← if tMVar then pure none else
       withLocalDeclD `rt (mkConst ``ResumeTag) fun rt =>
@@ -595,7 +677,7 @@ elab "sym_run" n:num : tactic => do
           let a := (mkApp2 S rt g).headBeta
           match tNorm? with
           | some tn => return a == (mkApp2 tn rt g).headBeta
-          | none => return atEnd a
+          | none => return atEnd a || (stopCede && atCedeLoop a)
     let mut steps := 0
     let mut reached := false
     for i in [0:maxSteps+1] do
@@ -605,9 +687,34 @@ elab "sym_run" n:num : tactic => do
         break
       if i == maxSteps then break
       let S := fams[i]!
+      let isCede ← withLocalDeclD `rt (mkConst ``ResumeTag) fun rt =>
+          withLocalDeclD `g (mkApp (mkConst ``Fiber) M) fun g => pure (isCedeState (mkApp2 S rt g).headBeta)
       let (S', stepPf) ← withLocalDeclD `rt (mkConst ``ResumeTag) fun rt =>
           withLocalDeclD `g (mkApp (mkConst ``Fiber) M) fun g => do
         let s := (mkApp2 S rt g).headBeta
+        if isCede then
+          -- `CStep s s'`: `chkRun s`, `s.2 = .cede`, `succeededK cfg mm env s.1 () 0 = (s'.1, .io s'.2)`
+          let sx ← mkAppM ``Prod.fst #[s]
+          let lhs ← mkAppM ``succeededK #[cfg, mm, envG, sx, mkConst ``CatsEffectInLean.Model.Val.unit, mkNatLit 0]
+          let (nf, p) ← ((symNorm c lhs).run' {}).run' 0
+          unless nf.isAppOfArity ``Prod.mk 4 && (nf.getArg! 3).isAppOfArity ``CatsEffectInLean.Model.Flow.io 1 do
+            throwError "sym_run: cede step {i} does not continue: {← ppExpr nf}"
+          let X' := nf.getArg! 2
+          let C' := (nf.getArg! 3).appArg!
+          let s' ← mkAppM ``Prod.mk #[X', C']
+          let S' ← mkLambdaFVars #[rt, g] s'
+          let p ← match p with
+            | some p => pure p
+            | none => mkEqRefl lhs
+          let rhs ← mkAppM ``Prod.mk #[← mkAppM ``Prod.fst #[s'], ← mkAppM ``CatsEffectInLean.Model.Flow.io #[← mkAppM ``Prod.snd #[s']]]
+          let p ← mkExpectedTypeHint p (← mkEq lhs rhs)
+          let chkTy ← mkEq (← mkAppM ``chkRun #[s]) (mkConst ``Bool.true)
+          let chkPf ← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true)) chkTy
+          let curTy ← mkEq (← mkAppM ``Prod.snd #[s]) (mkConst ``CatsEffectInLean.Model.IO.cede)
+          let curPf ← mkExpectedTypeHint (← mkEqRefl (mkConst ``CatsEffectInLean.Model.IO.cede)) curTy
+          let stepTy ← mkAppM ``CStep #[cfg, mm, envG, s, s']
+          let stepPf ← mkExpectedTypeHint (← mkAppM ``And.intro #[chkPf, ← mkAppM ``And.intro #[curPf, p]]) stepTy
+          return (S', ← mkLambdaFVars #[rt, g] stepPf)
         let sx ← mkAppM ``Prod.fst #[s]
         let sc ← mkAppM ``Prod.snd #[s]
         withLocalDeclD `c (mkConst ``Nat) fun cc => withLocalDeclD `a (mkConst ``Nat) fun aa =>
@@ -660,6 +767,7 @@ elab "sym_run" n:num : tactic => do
       fams := fams.push S'
       stepPfs := stepPfs.push stepPf
       paramPfs := paramPfs.push paramPf
+      cedes := cedes.push isCede
     unless reached do
       let Sn := fams[fams.size - 1]!
       let msg ← withLocalDeclD `rt (mkConst ``ResumeTag) fun rt =>
@@ -679,13 +787,14 @@ elab "sym_run" n:num : tactic => do
     let mut acc := mkAppN (mkConst ``RunF.refl) #[M, cfg, mm, envG, TG]
     for j in [0:steps] do
       let i := steps - 1 - j
-      acc := mkAppN (mkConst ``RunF.step) #[M, cfg, mm, envG, fams[i]!, fams[i+1]!, TG, paramPfs[i]!, stepPfs[i]!, acc]
+      acc := mkAppN (mkConst (if cedes[i]! then ``RunF.cede else ``RunF.step)) #[M, cfg, mm, envG, fams[i]!, fams[i+1]!, TG, paramPfs[i]!, stepPfs[i]!, acc]
+    if one && cedes.size > 0 && cedes[0]! then throwError "sym_run: a RunF1 segment cannot start with a cede"
     let res ← if one then
         -- `RunF1`: `⟨S₁, Param S₀, Step S₀ S₁, RunF S₁ T⟩`; rebuild the chain from `S₁`
         let mut acc1 := mkAppN (mkConst ``RunF.refl) #[M, cfg, mm, envG, TG]
         for j in [0:steps-1] do
           let i := steps - 1 - j
-          acc1 := mkAppN (mkConst ``RunF.step) #[M, cfg, mm, envG, fams[i]!, fams[i+1]!, TG, paramPfs[i]!, stepPfs[i]!, acc1]
+          acc1 := mkAppN (mkConst (if cedes[i]! then ``RunF.cede else ``RunF.step)) #[M, cfg, mm, envG, fams[i]!, fams[i+1]!, TG, paramPfs[i]!, stepPfs[i]!, acc1]
         let pTy ← mkAppM ``Param #[fams[0]!]
         let sTy ← withLocalDeclD `rt (mkConst ``ResumeTag) fun rt =>
           withLocalDeclD `g (mkApp (mkConst ``Fiber) M) fun g => do
@@ -704,15 +813,24 @@ elab "sym_run" n:num : tactic => do
           mkLambdaFVars #[S'] b
         pure (mkApp4 (mkConst ``Exists.intro [Level.one]) (← inferType fams[0]!) exTy fams[1]! body)
       else pure acc
-    mkLambdaFVars #[G, decM, decB, hG, hLib, hMlib, hMuser, hM0, hBlib, hBuser, hB0] res
+    mkLambdaFVars #[G, decM, decB, hG, hLib, hUser, hMlib, hMuser, hM0, hBlib, hBuser, hB0] res
   let reflF (real : Expr) : MetaM Expr := withLocalDeclD `n (mkConst ``Nat) fun n => do
     mkLambdaFVars #[n] (← mkEqRefl (mkApp real n))
   let mlR := mkConst ``Mutex.ML.ofId?
   let blR := mkConst ``Bracket.BLam.ofId?
-  let pf' := mkAppN pf #[goE, mlR, blR, mkConst ``go_succP, mkConst ``go_libP,
+  let userPf := match prof.user with
+    | some n => mkConst n
+    | none => mkConst ``True.intro
+  let pf' := mkAppN pf #[goE, mlR, blR, mkConst prof.succ, mkConst prof.lib, userPf,
     mkConst ``ml_lib, mkConst ``ml_user, ← reflF mlR, mkConst ``blam_lib, mkConst ``blam_user, ← reflF blR]
   let pf' ← mkExpectedTypeHint pf' (← instantiateMVars ty)
   goal.assign pf'
   replaceMainGoal []
+
+/-- `sym_run n`: prove `RunF cfg mm (envOfG (Mutex.dispatch.go seqU)) S T` (or `RunF1`, at least one
+step) by at most `n` symbolic steps. The run stops at the first state equal to `T` (after the
+normalization). If `T` is a metavariable, the run stops at the first state at `IO.endFiber`, and
+`T` becomes that family. -/
+elab "sym_run" n:num : tactic => symRunWith mutexProfile n.getNat
 
 end CatsEffectInLean.Proofs.Phase8.SymRun

@@ -68,7 +68,11 @@ def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
   -- Phase 8, track E: CE-0141
   `CatsEffectInLean.Proofs.Phase8.RacePairReport,
   -- Phase 8, batch 8.3, track P2: std.Semaphore.seqSpec (14 symbolic segments, 4:40 min, 2.5 GB)
-  `CatsEffectInLean.Proofs.Phase8.SemSeqSpec]
+  `CatsEffectInLean.Proofs.Phase8.SemSeqSpec,
+  -- Phase 8, batch 8.4, track P3: std.AtomicCell.seqSpec (23 symbolic segments per implementation)
+  `CatsEffectInLean.Proofs.Phase8.ACSeqK0,
+  `CatsEffectInLean.Proofs.Phase8.ACSeqK1,
+  `CatsEffectInLean.Proofs.Phase8.ACSeqSpec]
 
 /-- The heavy registry. -/
 def registryHeavy : List Entry := [
@@ -184,7 +188,24 @@ def registryHeavy : List Entry := [
       blocked), each closed by sym_run (a hypothesis decides the Decidable instance of n <= permits) and \
       checked by the kernel. Real library (spikes/sem-seq): 5655 runs (k in 0..2, all scripts of \
       length <= 3 over 12 ops), FIFO, TestControl 2 seeds and the default runtime, all meet the statement \
-      on v3.7.1 and series/3.x 3.7.1-89-de84c01. Heavy (decision 69: 4:40 min, 2.5 GB)." }
+      on v3.7.1 and series/3.x 3.7.1-89-de84c01. Heavy (decision 69: 4:40 min, 2.5 GB)." },
+  { id := "std.AtomicCell.seqSpec"
+    rows := ["std.AtomicCell.get", "std.AtomicCell.set", "std.AtomicCell.modify", "std.AtomicCell.evalModify", "std.AtomicCell.update", "std.AtomicCell.evalUpdate", "std.AtomicCell.getAndUpdate", "std.AtomicCell.evalGetAndUpdate", "std.AtomicCell.updateAndGet", "std.AtomicCell.evalUpdateAndGet", "std.AtomicCell.getAndSet", "std.AtomicCell.apply", "std.AtomicCell.ApplyPartiallyApplied.of", "std.AtomicCell.ApplyPartiallyApplied.empty", "std.AtomicCell.CommonImpl.modify", "std.AtomicCell.CommonImpl.evalUpdate", "std.AtomicCell.CommonImpl.evalGetAndUpdate", "std.AtomicCell.CommonImpl.evalUpdateAndGet", "std.AtomicCell.ConcurrentImpl.get", "std.AtomicCell.ConcurrentImpl.set", "std.AtomicCell.ConcurrentImpl.evalModify", "std.AtomicCell.AsyncImpl.get", "std.AtomicCell.AsyncImpl.set", "std.AtomicCell.AsyncImpl.evalModify"]
+    prop := ``Props.Phase7.AtomicCell.acSeqSpec
+    status := .proven
+    thm := `CatsEffectInLean.Proofs.Phase8.ACSeq.acSeqSpec_proven
+    note := "Phase 7, track A. One fiber runs a script of every operation on a cell made by of or empty, either implementation (AsyncImpl, ConcurrentImpl), and records each answer (attempt) in the trace; update functions and effects are a behaviour table (pure +n, raise; effects that emit a marker, cede j times, then return or raise). Claim: every run that stops ends Succeeded(final value) with exactly the trace of seqSpec (AtomicCell.scala:50-112 method docs; one marker per effect: evalUpdate runs its function only once, :76-79). All scripts in the domain, fuel and PChoice schedules. Satisfiable (AtomicCellWitness.seq_sat; every operation alone: v0_*). Decision 63 battery: all 46 meaningful variants break it (AtomicCellBattery{A,B,C}.all_checks; table in AtomicCellWitness). Proven (Phase 8 batch 8.4, track P3) for both implementations, both \
+      factories, every init and every script in the domain, all fuel and PChoice schedules: the \
+      single-fiber schedule lemma, halt form (SingleFiber.halts_of_good; a cede of the one fiber is a \
+      CStep: the fiber yields and the next pick resumes it), the boundary families bnd k a rest ds out \
+      (ACSeqDefs) and 23 segments per implementation (ACSeqK0, ACSeqK1), each closed by sym_run_ac (the \
+      sym_run of track P2 with the dispatcher profile of envB; the function id f free with the \
+      hypothesis BH.ofId? f = some h) and checked by the kernel; an effect that cedes j times: the run to \
+      the cede loop, cfLoop (induction on j over cfStep), then the end of the behaviour; the case \
+      analysis of stepSpec in ACSeqStep.stepSeg. Real library (spikes/atomiccell-seq): 32288 runs (k in \
+      0..1, fac in 0..1, init in {0, 5}, scripts of length <= 3 over 15 ops and <= 2 over 25 ops), FIFO, \
+      TestControl 2 seeds and the default runtime, all meet the statement on v3.7.1 and series/3.x \
+      3.7.1-89-de84c01. Heavy (decision 69: ACSeqK0 20:44 min, ACSeqK1 20:18 min, 2.0 GB each; ACSeqSpec 1 s)." }
 ]
 
 end CatsEffectInLean
