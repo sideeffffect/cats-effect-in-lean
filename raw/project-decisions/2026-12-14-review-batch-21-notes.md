@@ -1,0 +1,17 @@
+# Review batch 21 notes (2026-12-14)
+
+Source: review/2026-12-14-review-batch-21.md (independent reviewer; reading only; ran only read-only `gh` on this repository (`gh run list`), on `typelevel/cats-effect` (#681 comments, #2962, #3151), on `typelevel/fs2` (`Stream.scala` contents), `gh search code tryTakeN --owner typelevel`, `git log -S`/`git show` in the Cats Effect checkout, `check_wiki.py`, `check_forbidden.py`). Reviewed commit `e37a72d` (Phase 8 batch 8.1: track F = batch 20 C2-C6, track E = search and candidates). Do not edit.
+
+- 10 entries: 10 FAITHFUL, 0 HOLLOW. 0 proven, 7 refuted (CE-0121 x3, CE-0130, CE-0140 x2, CE-0141), 3 open (`queueTwin` with variant, two `*.noPoll`).
+- Batch 20 C2-C6: all closed. Variant 70 does not clash with `vcode` (largest op index 13 → 56). `DqQueueTwinV` refutation is a sound closed-state certificate (1,085 states, non-vacuous).
+- `QueueAsync.notifyUpTo` wakes up to `back.length + 1` offerers, as `Queue.scala:733` does (the comment at :732 says `back.length`).
+- F1: `Queue.bounded` outside 2..65533 is affected (default loop); recorded in summary, not in title or verdict. Not dishonest.
+- F2: `doc` (deliberate, doc gap, not a bug) and `doc-mismatch` (code breaks a doc promise, a bug) are different kinds; both are valid. Meanings added to agent-workflow.
+- F3: fs2 `Stream.scala:3745-3746` calls `tryTakeN` with no mask (checked with `gh api`). New: Cats Effect `Dispatcher.scala:567` calls `tryTakeN(None)` on `Queue.unbounded` inside `Ref#flatModify` = `F.uncancelable(_ => ...)` (`Ref.scala:123-124`): the whole call is masked, no loss.
+- CE-0140: mechanism checked line by line (`IOFiber.scala:242-244, 532-536, 562-563, 593-594, 1132-1163, 1172-1176`). `git log -S`: masking code from `3fdc5ce00c` (2020-07-04), no later deliberate change. #681 quote verified (SystemFw, 2019-10-25). Priority medium honest. The hang (effect 2) is shown only by the reproducer.
+- E2: `UserNoPoll` excludes every applied `poll` in user code, also in a body. Acceptable as the ordinary-input companion (like `noLossNoTakeN`), not a documented precondition; the middle class (poll in a body only) needs smoke evidence (C5).
+- Candidate (b) deliberate: IOSuite `:1307-1312` and `:1192-1195` checked; PureConc `pure.scala:199-206` masked `canceled` = `self.cancel`, so PureConc gives `Canceled`.
+- CE-0141: refutation sound (exact racePair set, no report). E1: no Lean fixed twin; precedents CE-0003, CE-0121 allow reading with a condition (C3). E5: priority low honest; record errors: #3151 is closed (2022-09-24, "Allow configuration of unhandled fiber error messages"), not open; the report feature is commit `1b503eeda7` "Implemented unhandled error reporting for orphan fibers" (a race loser is not an orphan), which leans toward "likely intended"; `files` quotes `!success`, code is `!callbacks(oc)` (C2).
+- Search: numbers honest. Corrections: qsmoke and dqsmoke used smaller per-seed bounds than the owner (new seeds only); latchsmoke ran only in `v0` mode (no sensitivity line); memosmoke has no wrong function for its two entries; bracketsmoke has 847 distinct inputs (the rest is schedules). E3: no impact (qsmoke has no `tryTakeN` op). Logs only in session `/tmp`.
+- Gate batch 8.1: PASS on C1 (CI green on `e37a72d`, run `49321602532`, queued at review time). C2-C5 before the Phase 8 gate.
+- Rule: a search table states, per row, the per-seed bound next to the owner bound, the number of distinct inputs, and whether the run printed a wrong-function line; "larger bounds" only when each row is larger.
