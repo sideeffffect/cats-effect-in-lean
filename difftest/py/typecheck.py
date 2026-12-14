@@ -349,6 +349,13 @@ class Checker:
             a = f()
             u(self.atom(p['q'], env), ('queue2', a), op)
             return a if op == 'qTake' else (('either', ('unit',), a) if op == 'qTryTake' else ('nat',))
+        if op == 'qTryTakeN':
+            k = p.get('n')
+            if not isinstance(k, int) or isinstance(k, bool) or not 0 <= k <= 2**31 - 1:
+                raise TypeErr(f"qTryTakeN n {k!r}")
+            a = f()
+            u(self.atom(p['q'], env), ('queue2', a), op)
+            return ('list', a)
         # ---- format v2 (Phase 7, track S): `Semaphore`, `Mutex`
         if op in SEM_OPS:
             if op in ('semNew', 'semAcquireN', 'semReleaseN', 'semTryAcquireN'):

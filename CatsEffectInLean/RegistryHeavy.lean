@@ -60,6 +60,7 @@ def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
   `CatsEffectInLean.Proofs.Phase7.DequeueBatteryB,
   `CatsEffectInLean.Proofs.Phase7.DequeueBatteryC,
   `CatsEffectInLean.Proofs.Phase7.DequeueWitness,
+  `CatsEffectInLean.Proofs.Phase7.DequeueTwin,
   -- Phase 7, batch 7.4, track M (MapRef)
   `CatsEffectInLean.Proofs.Phase7.MapRefBatteryA,
   `CatsEffectInLean.Proofs.Phase7.MapRefBatteryB,

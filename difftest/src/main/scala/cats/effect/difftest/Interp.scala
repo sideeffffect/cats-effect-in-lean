@@ -499,6 +499,8 @@ final class Interp(h: Harness):
         case None => VLeft(VUnit)
       }
     case Prog.QSize(q) => queueOf(atom(q, env)).size.map(n => VNat(n.toLong))
+    case Prog.QTryTakeN(q, n) =>
+      queueOf(atom(q, env)).tryTakeN(if (n == 0) None else Some(n)).map(listVal)
     // ---- format v2 (Phase 7, track L): std.CountDownLatch (CountDownLatch.scala:57-82),
     // std.CyclicBarrier (CyclicBarrier.scala:58-91)
     case Prog.CdlNew(n) => CountDownLatch[IO](n).map(l => VLatch(h.newLatch(l)))

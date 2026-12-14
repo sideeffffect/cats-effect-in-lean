@@ -117,7 +117,7 @@ object Json:
   /** Ops of format v2 (a decode error in a v0 or v1 case). */
   val V2Ops: Set[String] = Set("race", "raceOutcome", "both", "bothOutcome", "guarantee", "bracket", "bracketCase",
     "bracketFull", "memoize", "memoGet", "rUse", "rAllocated", "rBoth",
-    "parTraverseN", "qNew", "qOffer", "qTryOffer", "qTake", "qTryTake", "qSize",
+    "parTraverseN", "qNew", "qOffer", "qTryOffer", "qTake", "qTryTake", "qSize", "qTryTakeN",
     // Phase 7, track S
     "semNew", "semAcquireN", "semReleaseN", "semTryAcquireN", "semAvailable", "semCount", "semPermit",
     "mutexNew", "mutexLock",
@@ -334,6 +334,11 @@ object Json:
       case "qTake" => only("q"); Prog.QTake(a("q"))
       case "qTryTake" => only("q"); Prog.QTryTake(a("q"))
       case "qSize" => only("q"); Prog.QSize(a("q"))
+      case "qTryTakeN" =>
+        only("q", "n")
+        val k = nat(field(o, "n", ctx), s"$ctx.n")
+        if k > Int.MaxValue then fail(s"$ctx.n: too large")
+        Prog.QTryTakeN(a("q"), k.toInt)
       // ---- format v2 (Phase 7, track S)
       case "semNew" => only("n"); Prog.SemNew(n("n"))
       case "semAcquireN" => only("s", "n"); Prog.SemAcquireN(a("s"), n("n"))

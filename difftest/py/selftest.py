@@ -67,7 +67,7 @@ V2L_OPS = ('cdlNew', 'cdlRelease', 'cdlAwait', 'cbNew', 'cbAwait')
 V2L_MIN = 0.015
 # Format v2 (Phase 7, track Q): the queue scenario appended with its own RNG (`p_queue2`, about
 # 8 %; it uses every queue op); opcount.py with `--boost tpl_queue2=11` gives the 50,000-case runs
-V2Q_OPS = ('qNew', 'qOffer', 'qTryOffer', 'qTake', 'qTryTake', 'qSize')
+V2Q_OPS = ('qNew', 'qOffer', 'qTryOffer', 'qTake', 'qTryTake', 'qSize', 'qTryTakeN')
 V2Q_MIN = 0.03
 # Format v2 (Phase 7, track V): the `Supervisor` scenario appended with its own RNG (`p_sup`, about
 # 8 %; it uses both ops); opcount.py with `--boost tpl_sup=12` gives the 50,000-case runs

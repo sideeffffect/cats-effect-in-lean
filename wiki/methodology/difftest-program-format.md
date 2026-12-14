@@ -173,6 +173,7 @@ New ops, each one `IO#` entry point. `"v":2`; a v2 op in a v0/v1 case is a decod
 | `qTake` | `q` | `queueOf(q).take` |
 | `qTryTake` | `q` | `queueOf(q).tryTake.map { case Some(v) => VRight(v); case None => VLeft(VUnit) }` |
 | `qSize` | `q` | `queueOf(q).size.map(n => VNat(n))` |
+| `qTryTakeN` | `q`, `n` | `queueOf(q).tryTakeN(if (n == 0) None else Some(n)).map(listVal)` (review batch 20, C6) |
 - Lean side: `Std/QueueFactory.lean` (`newIO`, `offerIO`, ...); a `qNew` queue is the object reference `Val.fn o`, printed as a queue handle through the `queueH o` event; lambdas `qHandle`, `qBool`, `qNat`. `typecheck.py` type `queue2` (the v1 ops take the v1 `queue`, whose Lean value is a buffer cell).
 - Fixed cases `cases/queue2.jsonl` (`cases/gen_v2_queue.py`). Generator: `tpl_queue2`, appended with its own RNG (`p_queue2`). See [Queue families model](../cats-effect/queue-families-model.md).
 

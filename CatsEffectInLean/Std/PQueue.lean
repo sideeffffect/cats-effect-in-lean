@@ -38,7 +38,9 @@ only on a non-empty list.
 
 As `Std/Dequeue.lean`: operation `i` (`POp.idx`) with `v = vcode i w` raises, never returns, drops
 (the honest drop: `offer` does nothing, `tryOffer` answers `false`, `take` answers `0`, `tryTake`
-answers `None`, `tryOfferN` answers the list, `tryTakeN` answers `[]`) or runs twice.
+answers `None`, `tryOfferN` answers the list, `tryTakeN` answers `[]`) or runs twice. Variant `70`
+(`vFixedTakeN`): the fixed twin of CE-0121 (`tryTakeN` runs the `QueueSource.tryTakeN` loop in
+`F.uncancelable(_ => ...)`, the `possible_fix` of `bugs/CE-0121.yaml`).
 -/
 
 namespace CatsEffectInLean.Std.PQueue
@@ -250,6 +252,9 @@ inductive PL where
   | sinkNK (o : Nat) (t l : Val)
   | neverK
   | again (o : Nat) (op : Val)
+  /-- Variant `70` only (fixed twin of CE-0121): `_ => loop(0, limit, Nil)` of
+  `F.uncancelable(_ => QueueSource.tryTakeN(maxN, tryTake))`. -/
+  | fixedTakeNBody (o n : Nat)
   deriving DecidableEq, Repr
 
 def PL.toVal : PL → Val
@@ -278,6 +283,7 @@ def PL.toVal : PL → Val
   | .sinkNK o t l => cloVal ns 28 [.fn o, t, l]
   | .neverK => cloVal ns 30 []
   | .again o op => cloVal ns 31 [.fn o, op]
+  | .fixedTakeNBody o n => cloVal ns 32 [.fn o, .nat n]
 
 def PL.ofFields : Nat → List Val → Option PL
   | 0, [x] => some (.newRef x)
@@ -305,6 +311,7 @@ def PL.ofFields : Nat → List Val → Option PL
   | 28, [.fn o, t, l] => some (.sinkNK o t l)
   | 30, [] => some .neverK
   | 31, [.fn o, op] => some (.again o op)
+  | 32, [.fn o, .nat n] => some (.fixedTakeNBody o n)
   | _, _ => none
 
 def PL.id (l : PL) : Nat := 2 * valToNat l.toVal + 1
@@ -398,6 +405,10 @@ def opIO (o : Nat) (op : POp) : IO :=
     else if v == vcode i 1 then neverIO
     else if v == vcode i 2 then dropIO o op
     else if v == vcode i 3 then .flatMap (opBase o op) (PL.again o op.toVal).fn
+    else if v == CatsEffectInLean.Std.Dequeue.vFixedTakeN then
+      match op with
+      | .tryTakeN n => .uncancelable (PL.fixedTakeNBody o n).fn
+      | _ => opBase o op
     else opBase o op
   | none => .error illErr
 
@@ -580,6 +591,7 @@ def call (le : Val → Val → Bool) (l : PL) (arg : Val) (v : View) : UserResul
     match POp.ofVal? op with
     | some op => prog (opBase o op)
     | none => illTyped
+  | .fixedTakeNBody o n => prog (tryTakeNIO o n)
 
 def call? (le : Val → Val → Bool) (id : Nat) (arg : Val) (v : View) : Option UserResult :=
   match PL.ofId? id with

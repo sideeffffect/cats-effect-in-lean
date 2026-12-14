@@ -17,7 +17,7 @@ fuel 3000): in lean_lib `HeavyProofs` (decision 69; not the default build).
 | `dqFifo` | producer + consumer, `bounded(2)`, both consumers | `offerBack` doubles |
 | `dqNoDeadlock` | front producer + back consumer | `bounded` hangs |
 | `dqTakerLiveness` | front producer + back consumer, joined | `offerBack` drops |
-| `dqQueueTwin` | one script of the `Queue` methods, `cap` 1, 2, unbounded | `takeFront` drops differs |
+| `dqQueueTwin` | one script of the `Queue` methods, `cap` 1, 2, unbounded | `takeFront` drops differs (one run); kernel refutation of a one-sided variant: `DequeueTwin.twin_oneSided` (review batch 20, C3) |
 | `pqSeqSpec` | `pqAllScript`; duplicates | battery C (30 rows) |
 | `pqNoLoss` | producer + consumer, `bounded(1)` | `take` doubles (refuted on v3.7.1: CE-0121, `DequeueTakeN`) |
 | `pqNoLossNoTakeN` | `pqNoLoss_sat` (no `tryTake*N`) | `take` doubles |

@@ -2899,8 +2899,8 @@ std.MapRef.ScalaConcurrentMapImpl.HandleRef.tryModifyState,std,method,std/shared
 std.MapRef.ScalaConcurrentMapImpl.HandleRef.tryUpdate,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,419,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
 std.MapRef.ScalaConcurrentMapImpl.HandleRef.update,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,422,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
 std.MapRef.ScalaConcurrentMapImpl.apply,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,434,todo,,std.MapRef.seqSpec;std.MapRef.noLostUpdate
-std.MapRef.mapRefInvariant,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,438,excluded,deferred: Invariant instance (imap of the values); no statement of track M uses it,
-std.MapRef.MapRefInvariant.imap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,442,excluded,deferred: Invariant instance (imap of the values); no statement of track M uses it,
+std.MapRef.mapRefInvariant,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,438,todo,,
+std.MapRef.MapRefInvariant.imap,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,442,todo,,
 std.MapRef.defaultedRef,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,457,todo,,std.MapRef.seqSpec
 std.MapRef.defaultedMapRef,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,460,todo,,std.MapRef.seqSpec
 std.MapRef.LiftedRefDefaultStorage.get,std,method,std/shared/src/main/scala/cats/effect/std/MapRef.scala,476,todo,,std.MapRef.seqSpec
@@ -2959,7 +2959,7 @@ std.Queue.droppingForConcurrent,std,method,std/shared/src/main/scala/cats/effect
 std.Queue.droppingForAsync,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,112,excluded,internal: private helper; modelled as part of its public caller,
 std.Queue.unsafeBounded,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,130,todo,,
 std.Queue.synchronous,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,149,todo,,std.Queue.Concurrent.noLoss;std.Queue.Concurrent.noDup;std.Queue.Concurrent.fifo;std.Queue.Concurrent.noDeadlock;std.Queue.Concurrent.takerLiveness;std.Queue.Concurrent.seqSpec;std.Queue.Synchronous.tryHandoff
-std.Queue.unbounded,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,160,modelled,,std.Queue.UnboundedAsyncQueue.take.timeout.noLostElement;std.Queue.Async.noLoss;std.Queue.Async.noDup;std.Queue.Async.fifo;std.Queue.Async.noDeadlock;std.Queue.Async.takerLiveness;std.Queue.twinSeq;std.Queue.Async.seqSpec
+std.Queue.unbounded,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,160,modelled,,std.Queue.UnboundedAsyncQueue.take.timeout.noLostElement;std.Queue.Async.noLoss;std.Queue.Async.noDup;std.Queue.Async.fifo;std.Queue.Async.noDeadlock;std.Queue.Async.takerLiveness;std.Queue.twinSeq;std.Queue.Async.seqSpec;std.Queue.noLossTakeN
 std.Queue.unsafeUnbounded,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,181,todo,,
 std.Queue.dropping,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,196,todo,,std.Queue.Async.noDup;std.Queue.Async.fifo;std.Queue.Async.noDeadlock;std.Queue.twinSeq;std.Queue.Async.seqSpec
 std.Queue.circularBuffer,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,224,todo,,std.Queue.Concurrent.noDup;std.Queue.Concurrent.fifo;std.Queue.Concurrent.noDeadlock;std.Queue.Concurrent.seqSpec
@@ -2968,7 +2968,7 @@ std.Queue.assertPositive,std,method,std/shared/src/main/scala/cats/effect/std/Qu
 std.Queue.Synchronous.offer,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,246,todo,,std.Queue.Concurrent.noLoss;std.Queue.Concurrent.noDup;std.Queue.Concurrent.fifo;std.Queue.Concurrent.noDeadlock;std.Queue.Concurrent.takerLiveness;std.Queue.Concurrent.seqSpec;std.Queue.Synchronous.tryHandoff
 std.Queue.Synchronous.tryOffer,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,274,todo,,std.Queue.Concurrent.noLoss;std.Queue.Concurrent.noDup;std.Queue.Concurrent.fifo;std.Queue.Concurrent.noDeadlock;std.Queue.Concurrent.seqSpec;std.Queue.Synchronous.tryHandoff
 std.Queue.Synchronous.take,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,292,todo,,std.Queue.Concurrent.noLoss;std.Queue.Concurrent.noDup;std.Queue.Concurrent.fifo;std.Queue.Concurrent.noDeadlock;std.Queue.Concurrent.takerLiveness;std.Queue.Concurrent.seqSpec;std.Queue.Synchronous.tryHandoff
-std.Queue.Synchronous.tryTake,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,347,todo,,std.Queue.Concurrent.noLoss;std.Queue.Concurrent.noDup;std.Queue.Concurrent.fifo;std.Queue.Concurrent.noDeadlock;std.Queue.Concurrent.seqSpec;std.Queue.Synchronous.tryHandoff
+std.Queue.Synchronous.tryTake,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,347,todo,,std.Queue.Concurrent.noLoss;std.Queue.Concurrent.noDup;std.Queue.Concurrent.fifo;std.Queue.Concurrent.noDeadlock;std.Queue.Concurrent.seqSpec;std.Queue.Synchronous.tryHandoff;std.Queue.noLossTakeN
 std.Queue.Synchronous.size,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,359,todo,,std.Queue.Concurrent.seqSpec
 std.Queue.SyncState.empty,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,379,todo,,
 std.Queue.AbstractQueue.onOfferNoCapacity,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,388,excluded,internal: private helper; modelled as part of its public caller,
@@ -2976,7 +2976,7 @@ std.Queue.AbstractQueue.onTryOfferNoCapacity,std,method,std/shared/src/main/scal
 std.Queue.AbstractQueue.offer,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,397,todo,,std.Queue.Concurrent.noLoss;std.Queue.Concurrent.noDup;std.Queue.Concurrent.fifo;std.Queue.Concurrent.noDeadlock;std.Queue.Concurrent.takerLiveness;std.Queue.twinSeq;std.Queue.Concurrent.seqSpec
 std.Queue.AbstractQueue.tryOffer,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,416,todo,,std.Queue.Concurrent.noLoss;std.Queue.Concurrent.noDup;std.Queue.Concurrent.fifo;std.Queue.Concurrent.noDeadlock;std.Queue.twinSeq;std.Queue.Concurrent.seqSpec
 std.Queue.AbstractQueue.take,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,429,todo,,std.Queue.Concurrent.noLoss;std.Queue.Concurrent.noDup;std.Queue.Concurrent.fifo;std.Queue.Concurrent.noDeadlock;std.Queue.Concurrent.takerLiveness;std.Queue.twinSeq;std.Queue.Concurrent.seqSpec
-std.Queue.AbstractQueue.tryTake,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,484,todo,,std.Queue.Concurrent.noLoss;std.Queue.Concurrent.noDup;std.Queue.Concurrent.fifo;std.Queue.Concurrent.noDeadlock;std.Queue.twinSeq;std.Queue.Concurrent.seqSpec
+std.Queue.AbstractQueue.tryTake,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,484,todo,,std.Queue.Concurrent.noLoss;std.Queue.Concurrent.noDup;std.Queue.Concurrent.fifo;std.Queue.Concurrent.noDeadlock;std.Queue.twinSeq;std.Queue.Concurrent.seqSpec;std.Queue.noLossTakeN
 std.Queue.AbstractQueue.size,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,499,todo,,std.Queue.twinSeq;std.Queue.Concurrent.seqSpec
 std.Queue.AbstractQueue.notifyNextTaker,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,501,excluded,internal: private helper; modelled as part of its public caller,
 std.Queue.BoundedQueue.onOfferNoCapacity,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,517,excluded,internal: private helper; modelled as part of its public caller,
@@ -2993,8 +2993,8 @@ std.Queue.BaseBoundedAsyncQueue.offerers,std,method,std/shared/src/main/scala/ca
 std.Queue.BaseBoundedAsyncQueue.FailureSignal,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,608,excluded,internal: private helper; modelled as part of its public caller,
 std.Queue.BaseBoundedAsyncQueue.size,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,613,todo,,std.Queue.twinSeq;std.Queue.Async.seqSpec
 std.Queue.BaseBoundedAsyncQueue.take,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,615,todo,,std.Queue.Async.noLoss;std.Queue.Async.noDup;std.Queue.Async.fifo;std.Queue.Async.noDeadlock;std.Queue.Async.takerLiveness;std.Queue.twinSeq;std.Queue.Async.seqSpec
-std.Queue.BaseBoundedAsyncQueue.tryTake,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,689,todo,,std.Queue.Async.noLoss;std.Queue.Async.noDup;std.Queue.Async.fifo;std.Queue.Async.noDeadlock;std.Queue.twinSeq;std.Queue.Async.seqSpec
-std.Queue.BaseBoundedAsyncQueue.tryTakeN,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,700,todo,,
+std.Queue.BaseBoundedAsyncQueue.tryTake,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,689,todo,,std.Queue.Async.noLoss;std.Queue.Async.noDup;std.Queue.Async.fifo;std.Queue.Async.noDeadlock;std.Queue.twinSeq;std.Queue.Async.seqSpec;std.Queue.noLossTakeN
+std.Queue.BaseBoundedAsyncQueue.tryTakeN,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,700,modelled,,std.Queue.noLossTakeN
 std.Queue.BaseBoundedAsyncQueue.debug,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,738,todo,,
 std.Queue.BaseBoundedAsyncQueue.notifyOne,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,746,excluded,internal: private helper; modelled as part of its public caller,
 std.Queue.BoundedAsyncQueue.offer,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,786,todo,,std.Queue.Async.noLoss;std.Queue.Async.noDup;std.Queue.Async.fifo;std.Queue.Async.noDeadlock;std.Queue.Async.takerLiveness;std.Queue.twinSeq;std.Queue.Async.seqSpec
@@ -3008,7 +3008,7 @@ std.Queue.UnboundedAsyncQueue.offer,std,method,std/shared/src/main/scala/cats/ef
 std.Queue.UnboundedAsyncQueue.tryOffer,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,886,todo,,std.Queue.Async.noLoss;std.Queue.Async.noDup;std.Queue.Async.fifo;std.Queue.Async.noDeadlock;std.Queue.twinSeq;std.Queue.Async.seqSpec
 std.Queue.UnboundedAsyncQueue.size,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,892,todo,,std.Queue.twinSeq;std.Queue.Async.seqSpec
 std.Queue.UnboundedAsyncQueue.take,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,894,modelled,,std.Queue.UnboundedAsyncQueue.take.timeout.noLostElement;std.Queue.Async.noLoss;std.Queue.Async.noDup;std.Queue.Async.fifo;std.Queue.Async.noDeadlock;std.Queue.Async.takerLiveness;std.Queue.twinSeq;std.Queue.Async.seqSpec
-std.Queue.UnboundedAsyncQueue.tryTake,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,949,modelled,,std.Queue.UnboundedAsyncQueue.take.timeout.noLostElement;std.Queue.Async.noLoss;std.Queue.Async.noDup;std.Queue.Async.fifo;std.Queue.Async.noDeadlock;std.Queue.twinSeq;std.Queue.Async.seqSpec
+std.Queue.UnboundedAsyncQueue.tryTake,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,949,modelled,,std.Queue.UnboundedAsyncQueue.take.timeout.noLostElement;std.Queue.Async.noLoss;std.Queue.Async.noDup;std.Queue.Async.fifo;std.Queue.Async.noDeadlock;std.Queue.twinSeq;std.Queue.Async.seqSpec;std.Queue.noLossTakeN
 std.Queue.UnboundedAsyncQueue.notifyOne,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,959,excluded,internal: private helper; modelled as part of its public caller,
 std.Queue.DroppingAsyncQueue.offer,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,993,todo,,std.Queue.Async.noDup;std.Queue.Async.fifo;std.Queue.Async.noDeadlock;std.Queue.twinSeq;std.Queue.Async.seqSpec
 std.Queue.DroppingAsyncQueue.tryOffer,std,method,std/shared/src/main/scala/cats/effect/std/Queue.scala,999,todo,,std.Queue.Async.noDup;std.Queue.Async.fifo;std.Queue.Async.noDeadlock;std.Queue.twinSeq;std.Queue.Async.seqSpec
@@ -3033,7 +3033,7 @@ std.QueueSink.tryOfferN#2,std,method,std/shared/src/main/scala/cats/effect/std/Q
 std.QueueSink.catsContravariantForQueueSink,std,method,std/shared/src/main/scala/cats/effect/std/QueueSink.scala,73,todo,,
 std.QueueSource.take,std,method,std/shared/src/main/scala/cats/effect/std/QueueSource.scala,29,todo,,
 std.QueueSource.tryTake,std,method,std/shared/src/main/scala/cats/effect/std/QueueSource.scala,39,todo,,
-std.QueueSource.tryTakeN,std,method,std/shared/src/main/scala/cats/effect/std/QueueSource.scala,53,todo,,
+std.QueueSource.tryTakeN,std,method,std/shared/src/main/scala/cats/effect/std/QueueSource.scala,53,modelled,,std.Queue.noLossTakeN
 std.QueueSource.size,std,method,std/shared/src/main/scala/cats/effect/std/QueueSource.scala,56,todo,,
 std.QueueSource.tryTakeN#2,std,method,std/shared/src/main/scala/cats/effect/std/QueueSource.scala,61,excluded,internal: private helper; modelled as part of its public caller,
 std.QueueSource.assertMaxNPositive,std,method,std/shared/src/main/scala/cats/effect/std/QueueSource.scala,80,excluded,internal: private helper; modelled as part of its public caller,

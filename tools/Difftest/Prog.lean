@@ -219,6 +219,8 @@ inductive Prog where
   | qTryTake (q : Atom)
   /-- `queueOf(q).size.map(n => VNat(n))`. -/
   | qSize (q : Atom)
+  /-- `queueOf(q).tryTakeN(if (n == 0) None else Some(n))` as a pair list (review batch 20, C6). -/
+  | qTryTakeN (q : Atom) (n : Nat)
   -- format v2 (Phase 7, track S): `std.Semaphore` and `std.Mutex`
   /-- `Semaphore[IO](n).map(s => VSem(h.newSem(s)))`. -/
   | semNew (n : Nat)
@@ -430,7 +432,7 @@ def Prog.opName : Prog → String
   | .rUse .. => "rUse" | .rAllocated .. => "rAllocated" | .rBoth .. => "rBoth"
   | .parTraverseN .. => "parTraverseN"
   | .qNew .. => "qNew" | .qOffer .. => "qOffer" | .qTryOffer .. => "qTryOffer" | .qTake .. => "qTake"
-  | .qTryTake .. => "qTryTake" | .qSize .. => "qSize"
+  | .qTryTake .. => "qTryTake" | .qSize .. => "qSize" | .qTryTakeN .. => "qTryTakeN"
   | .semNew .. => "semNew" | .semAcquireN .. => "semAcquireN" | .semReleaseN .. => "semReleaseN"
   | .semTryAcquireN .. => "semTryAcquireN" | .semAvailable .. => "semAvailable"
   | .semCount .. => "semCount" | .semPermit .. => "semPermit" | .mutexNew => "mutexNew"
@@ -567,7 +569,7 @@ def v1Ops : List String :=
 /-- Ops of format v2 (`Json.V2Ops`): a decode error in a v0 or v1 case. -/
 def v2Ops : List String := ["race", "raceOutcome", "both", "bothOutcome", "guarantee", "bracket",
   "bracketCase", "bracketFull", "memoize", "memoGet", "rUse", "rAllocated", "rBoth",
-  "parTraverseN", "qNew", "qOffer", "qTryOffer", "qTake", "qTryTake", "qSize",
+  "parTraverseN", "qNew", "qOffer", "qTryOffer", "qTake", "qTryTake", "qSize", "qTryTakeN",
   -- Phase 7, track S
   "semNew", "semAcquireN", "semReleaseN", "semTryAcquireN", "semAvailable", "semCount",
   "semPermit", "mutexNew", "mutexLock",
@@ -753,6 +755,10 @@ partial def decodeProgIn (j : Json) (scope : Scope) (ver : Nat) (pos : Pos := .i
   else if op == "qTake" then do only ["q"]; .qTake <$> a "q"
   else if op == "qTryTake" then do only ["q"]; .qTryTake <$> a "q"
   else if op == "qSize" then do only ["q"]; .qSize <$> a "q"
+  else if op == "qTryTakeN" then do
+    only ["q", "n"]
+    let k ← n "n"
+    if k > maxLimit then fail s!"{ctx}.n: too large" else pure (.qTryTakeN (← a "q") k)
   -- format v2 (Phase 7, track D)
   else if op == "dqNew" || op == "pqNew" then do
     only ["cap", "unb"]

@@ -131,6 +131,17 @@ def notifyAt (c : Nat) (t : Takers) : List UserEffect :=
      | some s => [.invokeCb s (.right .unit)]
      | none => [])
 
+/-- `loop(i)` of `BaseBoundedAsyncQueue#tryTakeN` (`Q:707-731`) with `k = i + 1` calls left:
+`offerers.take()` from the front; an empty list throws `FailureSignal`, so stop (`Q:716-718`,
+`Q:721`); a `null` cell (cleared) loops with the same `i` (`Q:725-727`); a live cell is called
+with `EitherUnit` and loops with `i - 1` (`Q:722-724`); stop when `i < 0` (`Q:709`). Gives the
+cells that are left and the `ContState`s to call, in order. -/
+def notifyUpTo : Nat → List (Nat × Option Nat) → List (Nat × Option Nat) × List Nat
+  | 0, cs => (cs, [])
+  | _ + 1, [] => ([], [])
+  | k + 1, (_, none) :: rest => notifyUpTo (k + 1) rest
+  | k + 1, (_, some s) :: rest => let r := notifyUpTo k rest; (r.1, s :: r.2)
+
 /-! ## Closures -/
 
 inductive QA where
@@ -166,6 +177,9 @@ inductive QA where
   | bTryTake (o : Nat)
   /-- The thunk of `size` (`Q:613`). -/
   | bSize (o : Nat)
+  /-- The thunk of `tryTakeN(limit)` (`Q:700-737`, `F delay {...}`), limit `lim` (`Int.MaxValue`
+  for `None`); review batch 20, C6. -/
+  | bTryTakeN (o lim : Nat)
   -- `BoundedAsyncQueue` (`Q:782-869`)
   /-- `poll => F defer {...}` of `offer` (`Q:787-788`). -/
   | bOfferBody (o : Nat) (a : Val)
@@ -235,6 +249,7 @@ def QA.toVal : QA → Val
   | .recvK o m p => cloVal ns 18 [.fn o, .poll m p]
   | .bTryTake o => cloVal ns 19 [.fn o]
   | .bSize o => cloVal ns 20 [.fn o]
+  | .bTryTakeN o lim => cloVal ns 33 [.fn o, .nat lim]
   | .bOfferBody o a => cloVal ns 21 [.fn o, a]
   | .bOfferThunk o a m p => cloVal ns 22 [.fn o, a, .poll m p]
   | .oWaitBody o a r => cloVal ns 23 [.fn o, a, .ref r]
@@ -276,6 +291,7 @@ def QA.ofFields : Nat → List Val → Option QA
   | 18, [.fn o, .poll m p] => some (.recvK o m p)
   | 19, [.fn o] => some (.bTryTake o)
   | 20, [.fn o] => some (.bSize o)
+  | 33, [.fn o, .nat lim] => some (.bTryTakeN o lim)
   | 21, [.fn o, a] => some (.bOfferBody o a)
   | 22, [.fn o, a, .poll m p] => some (.bOfferThunk o a m p)
   | 23, [.fn o, a, .ref r] => some (.oWaitBody o a r)
@@ -366,6 +382,10 @@ def tryTakeIO (o : Nat) : IO :=
   match Obj.ofId? o with
   | some (.unb _) => .delay (QA.uTryTake o).fn
   | _ => .delay (QA.bTryTake o).fn
+
+/-- `BaseBoundedAsyncQueue#tryTakeN(limit)` (`Q:700-737`) of a bounded object `o`, limit `lim`
+(`QueueSource.assertMaxNPositive`, `Q:701`, cannot fail for `lim ≥ 1`). -/
+def bTryTakeNIO (o lim : Nat) : IO := .delay (QA.bTryTakeN o lim).fn
 
 /-- `size` of object `o`. -/
 def sizeIO (o : Nat) : IO :=
@@ -501,6 +521,20 @@ def call (l : QA) (arg : Val) (v : View) : UserResult :=
   | .bSize o =>
     match Obj.ofId? o with
     | some (.bnd _ _ b) => ret (.nat (bufOf v b).length)
+    | _ => illTyped
+  -- `BaseBoundedAsyncQueue#tryTakeN` (`Q:700-737`): `back = buffer.drain(limit)` (`Q:705`,
+  -- `UnsafeBounded.drain`, `Q:1116`: up to `limit` elements from the front); then `loop(back.length)`
+  -- (`Q:734`: up to `back.length + 1` offerers); `back`
+  | .bTryTakeN o lim =>
+    match Obj.ofId? o with
+    | some (.bnd _ _ b) =>
+      let buf := bufOf v b
+      let back := buf.take lim
+      let t := waitersOf v (b + 2)
+      let r := notifyUpTo (back.length + 1) t.cells
+      ret (listV back)
+        (.writeRef b (listV (buf.drop lim)) :: .writeRef (b + 2) (Takers.toVal { t with cells := r.1 }) ::
+          r.2.map fun s => .invokeCb s (.right .unit))
     | _ => illTyped
   -- `BoundedAsyncQueue#offer` (`Q:786-854`)
   | .bOfferBody o a =>

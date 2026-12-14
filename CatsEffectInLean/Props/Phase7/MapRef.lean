@@ -8,7 +8,7 @@ Model: `CatsEffectInLean/Std/MapRef.lean` (`std/shared/src/main/scala/cats/effec
 `MR` below; `K/Ref.scala` = `kernel/shared/src/main/scala/cats/effect/kernel/Ref.scala`; at v3.7.1).
 Promises:
 
-* `MR:28-34`: "This is a total map from K to Ref[F, V]." Each key is a `Ref[F, Option[V]]`. The
+* `MR:27-35`: "This is a total map from K to Ref[F, V]." Each key is a `Ref[F, Option[V]]`. The
   `Ref` methods (`K/Ref.scala:35-150`): `get` "Obtains the current value"; `set` "Sets the current
   value to `a`"; `getAndSet` "Replaces the current value with `a`, returning the previous value";
   `update` "Modifies the current value using the supplied update function"; `modify` "Like

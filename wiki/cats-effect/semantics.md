@@ -48,6 +48,7 @@ The normative semantics of CE3 lives in three places: kernel scaladoc, the law f
 - **Masked-end `Succeeded` is deliberate.** `IO.uncancelable(_ => IO.canceled.onCancel(IO.unit))` in a fiber ends `Succeeded(())`: the cancel request is observed only at the next run-loop iteration after the region, and the root/fiber completes in the same `succeeded` chain. IOSuite asserts it (`tests/shared/src/test/scala/cats/effect/IOSuite.scala:1307-1312`); with a following `flatMap` the fiber self-cancels (`:1192-1195`). PureConc gives `Canceled` here (its masked `canceled` does `tryPut(Canceled)`): a PureConc divergence, not an `IO` bug. Model check: `test/Phase8/MaskedEndSucceeded.lean`. **Do not report it.**
 - The unhandled-error report of a `racePair` loser: CE-0141 (never reported, unlike a `start` fiber; low priority, maybe intended).
 - #4488 behaviour.
+- `MapRef` from one `Ref[Map]` (`ofSingleImmutableMap`, sharded): the `access` setter fails when another key changed in its window (CE-0130, kind `doc`). Deliberate: PR #2901 chose to "invalidate the B writes unconditionally"; commit `5d95d65ffa` removed the per-key check; PR #4116 relaxed `access` only in the concurrent-map implementations. A documentation gap and a twin mismatch, not a library bug ([MapRef model](mapref-model.md#ce-0130-2026-12-14)).
 
 ## See Also
 

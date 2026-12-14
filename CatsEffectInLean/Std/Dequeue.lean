@@ -67,8 +67,10 @@ As in `Std/QueueConcurrent.lean` (same `F = IO` facts):
 `tryOffer` answers `false`, `tryOfferN` answers the whole list, `take` answers `0` (never offered),
 `tryTake` answers `None`, `tryTakeN` answers `[]`; the honest drops of review batch 13 (a)), or runs
 twice (`w = 3`). The `N` operations and the inner calls use the real operations. Variant `50`: the
-fixed twin of CE-0120 (the recursion of `_tryOfferN` is `_tryOfferN(t)(_tryOffer)`). The variant is a
-field of the object.
+fixed twin of CE-0120 (the recursion of `_tryOfferN` is `_tryOfferN(t)(_tryOffer)`). Variant `70`
+(`vFixedTakeN`): the fixed twin of CE-0121 (the `possible_fix` of `bugs/CE-0121.yaml`: the
+`_tryTakeN` loop runs in `F.uncancelable(_ => loop(0, limit, Nil))`). `70` is above every `vcode`
+(at most `vcode 15 3 = 64`). The variant is a field of the object.
 -/
 
 namespace CatsEffectInLean.Std.Dequeue
@@ -270,6 +272,9 @@ def vcode (i w : Nat) : Nat := 4 * i + w + 1
 /-- The fixed twin of CE-0120. -/
 def vFixed : Nat := 50
 
+/-- The fixed twin of CE-0121: `tryTake*N` runs its loop in `uncancelable`. -/
+def vFixedTakeN : Nat := 70
+
 def DOp.toVal : DOp → Val
   | .offer fr a => .pair (.nat 0) (.pair (.bool fr) a)
   | .tryOffer fr a => .pair (.nat 1) (.pair (.bool fr) a)
@@ -358,6 +363,9 @@ inductive DL where
   | neverK
   /-- Variant only (doubles): `_ => <the operation again>`. -/
   | again (o : Nat) (op : Val)
+  /-- Variant `70` only (fixed twin of CE-0121): `_ => loop(0, limit, Nil)` of
+  `F.uncancelable(_ => _tryTakeN(_tryTake)(maxN))`. -/
+  | fixedTakeNBody (o : Nat) (bk : Bool) (n : Nat)
   deriving DecidableEq, Repr
 
 def DL.toVal : DL → Val
@@ -390,6 +398,7 @@ def DL.toVal : DL → Val
   | .fixedNK o fr t l => cloVal ns 29 [.fn o, .bool fr, t, l]
   | .neverK => cloVal ns 30 []
   | .again o op => cloVal ns 31 [.fn o, op]
+  | .fixedTakeNBody o bk n => cloVal ns 32 [.fn o, .bool bk, .nat n]
 
 def DL.ofFields : Nat → List Val → Option DL
   | 0, [x] => some (.newRef x)
@@ -421,6 +430,7 @@ def DL.ofFields : Nat → List Val → Option DL
   | 29, [.fn o, .bool fr, t, l] => some (.fixedNK o fr t l)
   | 30, [] => some .neverK
   | 31, [.fn o, op] => some (.again o op)
+  | 32, [.fn o, .bool bk, .nat n] => some (.fixedTakeNBody o bk n)
   | _, _ => none
 
 def DL.id (l : DL) : Nat := 2 * valToNat l.toVal + 1
@@ -543,6 +553,10 @@ def opIO (o : Nat) (op : DOp) : IO :=
     else if v == vcode i 1 then neverIO
     else if v == vcode i 2 then dropIO o op
     else if v == vcode i 3 then .flatMap (opBase o false op) (DL.again o op.toVal).fn
+    else if v == vFixedTakeN then
+      match op with
+      | .tryTakeN bk n => .uncancelable (DL.fixedTakeNBody o bk n).fn
+      | _ => opBase o false op
     else opBase o (v == vFixed) op
   | none => .error illErr
 
@@ -755,6 +769,7 @@ def call (l : DL) (arg : Val) (v : View) : UserResult :=
     match DOp.ofVal? op with
     | some op => prog (opBase o false op)
     | none => illTyped
+  | .fixedTakeNBody o bk n => prog (tryTakeNIO o bk n)
 
 /-- Run closure id `id`: a `DL` closure, or a dequeue object (`objCallErr`). -/
 def call? (id : Nat) (arg : Val) (v : View) : Option UserResult :=

@@ -39,4 +39,30 @@ set_option maxRecDepth 100000 in
 theorem pqNoLoss_refuted : ¬ pqNoLoss := fun H =>
   noLoss_breaks le 0 PqKind (.pq 10) takeNScripts [(0, 0)] takeNCs (.inl ⟨10, rfl⟩) (by decide +kernel) (H le)
 
+/-! ## `Queue.unbounded` (review batch 20, C6)
+
+`Props.Phase7.Dequeue.qNoLossTakeN` (track Q queues with `tryTakeN`) is false. `Queue.unbounded[IO]`
+is an `UnboundedAsyncQueue` (`Queue.scala:160-167`, `:871`), whose `tryTakeN` is the default
+`QueueSource.tryTakeN` loop (`QueueSource.scala:53-54`, `:61-77`). The same script and plan as
+above; the schedule has the two preemptions at steps 5 and 22 (the queue takes fewer steps). -/
+
+/-- The witness schedule of `Queue.unbounded`: `pick 0` steps with two preemptions. -/
+def takeNCsQ : List PChoice :=
+  List.replicate 4 (.pick 0) ++ [.preempt] ++ List.replicate 16 (.pick 0) ++ [.preempt]
+
+set_option maxRecDepth 100000 in
+theorem qNoLossTakeN_refuted : ¬ qNoLossTakeN :=
+  noLossOps_breaks le 0 QTakeNKind QTakeNOp (.q .unbounded) takeNScripts [(0, 0)] takeNCsQ
+    (.inr (.inr (.inr (.inr rfl))))
+    (by
+      intro s hs op hop
+      simp only [takeNScripts, List.mem_singleton] at hs
+      subst hs
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hop
+      rcases hop with rfl | rfl | rfl
+      · exact .inl trivial
+      · exact .inl trivial
+      · exact .inr ⟨2, rfl⟩)
+    (by decide +kernel)
+
 end CatsEffectInLean.Proofs.Phase7

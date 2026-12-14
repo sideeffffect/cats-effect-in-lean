@@ -129,7 +129,7 @@ Phase 5 gate caveat 3: `preempt` choices of `Model/SchedP.lean` had no difftest.
 
 ## Format v2 queue ops (Phase 7, track Q)
 
-Ops `qNew`, `qOffer`, `qTryOffer`, `qTake`, `qTryTake`, `qSize` on both queue families ([Queue families model](../cats-effect/queue-families-model.md)). Generator template `tpl_queue2` with its own RNG stream (as `parTraverseN`), so no other op's coverage changes; `selftest.py` passes. Fixed cases `queue2.jsonl`: 222 agree. Generated: seeds 71-73 × 22,000 (`--boost tpl_queue2=11`): 66,000 agree, 52,941 agreeing cases per op, 0 mismatch on the first run.
+Ops `qNew`, `qOffer`, `qTryOffer`, `qTake`, `qTryTake`, `qSize` (and since review batch 20 `qTryTakeN`: 63,000 of 63,000 agree, seeds 11-13) on both queue families ([Queue families model](../cats-effect/queue-families-model.md)). Generator template `tpl_queue2` with its own RNG stream (as `parTraverseN`), so no other op's coverage changes; `selftest.py` passes. Fixed cases `queue2.jsonl`: 222 agree. Generated: seeds 71-73 × 22,000 (`--boost tpl_queue2=11`): 66,000 agree, 52,941 agreeing cases per op, 0 mismatch on the first run.
 
 ## Triage bins for a mismatch
 

@@ -1768,7 +1768,7 @@ class Gen:
         self.q2_next += 1
         lit = {'t': 'nat', 'v': self.q2_next}
         k = self.pick([(4, 'offer'), (2, 'tryOffer'), (3 if child else 1, 'take'), (2, 'tryTake'),
-                       (1, 'size'), (2, 'cede')])
+                       (1, 'size'), (2, 'cede'), (1.5, 'tryTakeN')])
         if k == 'offer':
             return {'op': 'qOffer', 'q': qv, 'v': lit}
         if k == 'tryOffer':
@@ -1779,6 +1779,9 @@ class Gen:
             return self.q2_emit({'op': 'qTryTake', 'q': qv})
         if k == 'size':
             return self.q2_emit({'op': 'qSize', 'q': qv})
+        if k == 'tryTakeN':
+            # review batch 20, C6: `tryTakeN` (`None` = 0); in a child it can be canceled
+            return self.q2_emit({'op': 'qTryTakeN', 'q': qv, 'n': self.pick([(2, 0), (2, 1), (3, 2), (2, 3)])})
         return {'op': 'cede'}
 
     def tpl_queue2(self, t, env, size, ctx):
@@ -1825,6 +1828,7 @@ class Gen:
         steps.append({'op': 'map', 'e': {'op': 'attempt', 'e': {'op': 'timeout', 'e': self.q2_emit(
             {'op': 'qTake', 'q': qv}), 'ms': self.timeout_ms()}}, 'fn': 1})
         steps.append(self.q2_emit({'op': 'qSize', 'q': qv}))
+        steps.append(self.q2_emit({'op': 'qTryTakeN', 'q': qv, 'n': self.pick([(1, 1), (2, 2), (1, 3)])}))
         steps += [self.q2_emit({'op': 'qTryTake', 'q': qv}) for _ in range(self.pick([(1, 1), (2, 2), (1, 3)]))]
         body = {'op': 'seq', 'ps': steps}
         for f, e in reversed(binds):

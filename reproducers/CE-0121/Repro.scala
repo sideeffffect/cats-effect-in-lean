@@ -11,7 +11,10 @@
 // Twin: `Queue.bounded[IO](c)` with 1 < c < 65534 is a `BoundedAsyncQueue` (Queue.scala:74-90);
 // its `tryTakeN` is one `F.delay` (:700-705): no element is lost. Other `Queue`s use the same
 // unmasked loop (no override: `UnboundedAsyncQueue` :871, `BoundedQueue` for other capacities):
-// `Queue.unbounded[IO]` also loses elements (printed, not part of the verdict).
+// `Queue.unbounded[IO]` also loses elements (part of the verdict since review batch 20, C6: the
+// Lean refutation of std.Queue.noLossTakeN uses it); `Queue.bounded(70000)` (capacity >= 65534,
+// so the `Concurrent` `BoundedQueue`, Queue.scala:86-87) uses the same loop and is printed (it
+// loses elements too), not part of the verdict.
 // Promise: issue #2920 (maintainers, closed 2022): "`take` must have the property such that it
 // either does not remove the element, or it removes the element *and returns it*, even when
 // canceled ... Without this property, it is possible in rare race conditions to cancel a `take`
@@ -24,8 +27,8 @@
 // A baseline run without cancel checks the measure (N - got - size = 0).
 // Expected: lost = 0 in every trial. Got: lost > 0 for Dequeue, PQueue, Queue.unbounded; 0 for
 // Queue.bounded(N).
-// The last line is REPRODUCED CE-0121 if each Dequeue and PQueue loses elements in some trial and
-// Queue.bounded(N) never does.
+// The last line is REPRODUCED CE-0121 if each Dequeue, PQueue and Queue.unbounded loses elements in
+// some trial and Queue.bounded(N) never does.
 
 import cats.effect.{IO, IOApp, Ref}
 import cats.effect.std.{Dequeue, PQueue, Queue}
@@ -79,7 +82,8 @@ object Repro extends IOApp.Simple:
       c <- scenario("PQueue.unbounded", PQueue.unbounded[IO, Int].map(pq))
       d <- scenario("PQueue.bounded(N)", PQueue.bounded[IO, Int](N).map(pq))
       f <- scenario("Queue.bounded(N) (twin, BoundedAsyncQueue)", Queue.bounded[IO, Int](N).map(qu))
-      _ <- scenario("Queue.unbounded (also affected)", Queue.unbounded[IO, Int].map(qu))
-      ok = a > 0 && b > 0 && c > 0 && d > 0 && f == 0
+      e <- scenario("Queue.unbounded (also affected)", Queue.unbounded[IO, Int].map(qu))
+      _ <- scenario("Queue.bounded(70000) (BoundedQueue, Concurrent family)", Queue.bounded[IO, Int](70000).map(qu))
+      ok = a > 0 && b > 0 && c > 0 && d > 0 && e > 0 && f == 0
       _ <- IO.println(if ok then "REPRODUCED CE-0121" else "NOT REPRODUCED CE-0121")
     yield ()
