@@ -598,3 +598,7 @@
 - Updated: cats-effect/dequeue-pqueue-model.md (CE-0121 section, statements 3b, 10b), cats-effect/bug-history.md, index.md
 - Raw: raw/cats-effect/2026-12-14-track-d-ce0121-notes.md
 - Found by the smoke test `dqsmoke`. `dqNoLoss`, `pqNoLoss` refuted (`Proofs/Phase7/DequeueTakeN.lean`); restated without `tryTake*N`. Reproduced on v3.7.1 and series/3.x; `Queue.unbounded[IO]` also affected. Lesson: background runs stop at 2 h; `opcount.py` prints counts only at the end.
+
+## [2026-12-14] update | Track D difftest counts
+- Updated: methodology/differential-testing.md (section "Format v2, track D", raw links, See Also), cats-effect/dequeue-pqueue-model.md (counts table), index.md
+- 180,000 generated cases agree (seeds 1-3, model of commit 31e3366); minimum per op 62,707 (dqTakeFront).

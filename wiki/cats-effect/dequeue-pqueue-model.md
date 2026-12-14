@@ -75,7 +75,35 @@ Each row: `¬ DqSeqSpecV (vcode i w)` (or `PqSeqSpecV`) from one kernel run of `
 
 ## Difftest counts
 
-See the [Differential testing](../methodology/differential-testing.md) section "Format v2, track D".
+180,000 generated cases (`opcount.py --max-size 10 --boost tpl_dq=34 tpl_pq=34`; seeds 1 and 2: cases 0–67,499; seed 3: cases 0–44,999), model and harness of commit `31e3366`: 180,000 agree, 0 mismatches, 0 unsupported. Fixed cases `difftest/cases/dequeue.jsonl`: 30/30 agree (CE-0120 case included). Agreeing cases per op (a case counts for each op it uses; `dqNew`/`pqNew` count the cases with that template):
+
+| Op | Seed 1 | Seed 2 | Seed 3 | Total |
+|---|---|---|---|---|
+| `dqNew` | 59,545 | 59,617 | 39,717 | 158,879 |
+| `dqOfferBack` | 23,647 | 23,548 | 15,706 | 62,901 |
+| `dqOfferFront` | 23,604 | 23,620 | 15,537 | 62,761 |
+| `dqTryOfferBack` | 32,332 | 32,244 | 21,470 | 86,046 |
+| `dqTryOfferFront` | 32,047 | 32,046 | 21,378 | 85,471 |
+| `dqTakeBack` | 23,685 | 23,586 | 15,693 | 62,964 |
+| `dqTakeFront` | 23,537 | 23,724 | 15,446 | 62,707 |
+| `dqTryTakeBack` | 31,929 | 32,236 | 21,470 | 85,635 |
+| `dqTryTakeFront` | 31,942 | 32,182 | 21,476 | 85,600 |
+| `dqReverse` | 24,027 | 23,956 | 15,923 | 63,906 |
+| `dqSize` | 24,121 | 24,239 | 16,175 | 64,535 |
+| `dqTryOfferBackN` | 29,123 | 29,277 | 19,423 | 77,823 |
+| `dqTryOfferFrontN` | 32,092 | 32,107 | 21,435 | 85,634 |
+| `dqTryTakeBackN` | 35,649 | 35,714 | 23,742 | 95,105 |
+| `dqTryTakeFrontN` | 51,515 | 51,554 | 34,466 | 137,535 |
+| `pqNew` | 59,545 | 59,617 | 39,717 | 158,879 |
+| `pqOffer` | 36,512 | 36,675 | 24,543 | 97,730 |
+| `pqTryOffer` | 48,153 | 48,280 | 32,004 | 128,437 |
+| `pqTake` | 36,405 | 36,592 | 24,132 | 97,129 |
+| `pqTryTake` | 48,255 | 48,334 | 32,032 | 128,621 |
+| `pqSize` | 34,190 | 33,911 | 22,730 | 90,831 |
+| `pqTryOfferN` | 42,502 | 42,606 | 28,281 | 113,389 |
+| `pqTryTakeN` | 59,545 | 59,617 | 39,717 | 158,879 |
+
+Every op is above 50,000 over three seeds (minimum `dqTakeFront`, 62,707). Method notes: [Differential testing](../methodology/differential-testing.md), section "Format v2, track D".
 
 ## See Also
 
