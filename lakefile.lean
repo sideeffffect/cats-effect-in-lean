@@ -193,3 +193,9 @@ lean_exe memosmoke where
 lean_exe bracketsmoke where
   srcDir := "tools"
   root := `BracketSmoke.Main
+
+-- Phase 8, track E: random search of two open MonadCancel laws at IO (exact outcome sets of
+-- random closed programs). Not a default target.
+lean_exe lawsmoke where
+  srcDir := "tools"
+  root := `LawSmoke.Main
