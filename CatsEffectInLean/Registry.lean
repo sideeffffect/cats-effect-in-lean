@@ -31,6 +31,7 @@ import CatsEffectInLean.Proofs.Phase7.DequeueTakeN
 import CatsEffectInLean.Props.Phase7.MapRef
 import CatsEffectInLean.Proofs.Phase7.MapRefAccess
 import CatsEffectInLean.Proofs.Phase8.PollInFinalizer
+import CatsEffectInLean.Props.Phase8.RacePairReport
 
 /-!
 # Property registry

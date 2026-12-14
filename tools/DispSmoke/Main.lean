@@ -3,7 +3,7 @@ import CatsEffectInLean.Props.Phase7.Dispatcher
 /-!
 # `Dispatcher` smoke test (Phase 7, track P7D)
 
-`lake exe dispsmoke [runs]`: random inputs and `PChoice` schedules for the statements of
+`lake exe dispsmoke [runs] [base] [v0]` (Phase 8 search: seeds `base..`, `v0` = v3.7.1 and twins only): random inputs and `PChoice` schedules for the statements of
 `Props/Phase7/Dispatcher.lean`, for v3.7.1 (`v = 0`) and the wrong variants. Safety statements are
 checked in every state of a run. The hypotheses are evaluated: `WF.progOK` of every user program
 (the closed programs below), modes ≤ 1, submitters 0, 1 or `late`. Printed: per statement and
@@ -118,9 +118,9 @@ def bad8 (cs : Case) (s : Sched CounterMask) : Bool := isDone s && (List.range (
 
 /-- Run `runs` random cases of statement `st` with variant `v`: (runs, hypothesis failures,
 done runs, violating runs). -/
-def stat (st v runs : Nat) : Array Nat := Id.run do
+def stat (st v runs : Nat) (b : Nat := 0) : Array Nat := Id.run do
   let mut c : Array Nat := #[0, 0, 0, 0]
-  for i in [0:runs] do
+  for i in [b:b+runs] do
     let base := mk (i + 1000 * st) (st == 2 || st == 3 || st == 7) (st == 2 || st == 5 || st == 7)
     let x := base.x
     let sl : List CatsEffectInLean.Model.IO := x.ws.map (fun _ => CatsEffectInLean.Model.IO.sleep 1)
@@ -154,11 +154,15 @@ def stat (st v runs : Nat) : Array Nat := Id.run do
 
 def main (args : List String) : IO Unit := do
   let runs := (args.head?.bind String.toNat?).getD 40
+  -- Phase 8 search: `dispsmoke n b v0`: seeds b..b+n-1, v3.7.1 (and the fixed twins) only
+  let b := (args[1]? >>= String.toNat?).getD 0
+  let v0 := args[2]? == some "v0"
   let plan : List (Nat × String × List Nat) :=
     [(1, "runsOnce", [0, 4, 12]), (2, "awaitDrains", [0, 31, 1, 3, 9, 11, 13, 16]),
      (3, "noLostSubmission", [0, 32]), (4, "closedRejects", [0, 19, 15]), (5, "seqFifo", [0, 18]),
      (6, "cancels", [0, 20]), (7, "noDeadlock", [0, 2, 6, 10, 14, 15]), (8, "cancelStops", [0, 5, 7])]
   for (st, name, vs) in plan do
-    for v in vs do
-      let c := stat st v runs
+    for v in (if v0 then vs.filter (fun v => v == 0 || v == 31 || v == 32) else vs) do
+      let c := stat st v runs b
       IO.println s!"{name} v{v}: runs {c[0]!} hypFail {c[1]!} done {c[2]!} violations {c[3]!}"
+      (← IO.getStdout).flush

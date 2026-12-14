@@ -14,7 +14,8 @@ never; fiber scripts, cancels, late ops) for statements 1, 2, 3; pure (every use
 (decision 53): `WF.progOK hsLib` with `H0 = []` for every user program, `IsPure` by shape, no
 `clear` and no cancels for statement 5, one script and no late ops for statement 6.
 
-`lake exe hssmoke [runs]` (default 200). Exit code 1 if v3.7.1 violates statement 1, 2, 3, 5 or 6,
+`lake exe hssmoke [runs] [base] [v0]` (default 200 runs, base 0; `v0`: v3.7.1 only, for the Phase 8
+search). Exit code 1 if v3.7.1 violates statement 1, 2, 3, 5 or 6,
 a hypothesis fails, the fixed twin violates statement 4, or a battery variant breaks none of its
 statements. Statement 4 violations of v3.7.1 are CE-0100 (counted, expected).
 -/
@@ -111,9 +112,9 @@ def s6 (i : Inp) (s : Sched CounterMask) : Bool :=
   | none => true
 
 /-- Violations of statements 1..6 and hypothesis failures over `n` runs of each family. -/
-def stats (n v : Nat) : Array Nat := Id.run do
+def stats (n v : Nat) (b : Nat := 0) : Array Nat := Id.run do
   let mut c : Array Nat := Array.replicate 7 0
-  for k in [0:n] do
+  for k in [b:b+n] do
     let g := gen (3 * k) false false false
     if !wfOk g then c := c.modify 6 (· + 1)
     let sg := runI g k 3000 v
@@ -134,10 +135,14 @@ end HsSmoke
 open HsSmoke in
 def main (args : List String) : IO UInt32 := do
   let n := (args.head?.bind String.toNat?).getD 200
+  let b := (args[1]? >>= String.toNat?).getD 0
   let mut fail := false
-  let s0 := stats n 0
+  let s0 := stats n 0 b
   IO.println s!"v3.7.1: violations 1..6 = {s0.extract 0 6} (statement 4 = CE-0100), hypothesis failures {s0[6]!} (of {n} per family)"
+  (← IO.getStdout).flush
   if s0[0]! + s0[1]! + s0[2]! + s0[4]! + s0[5]! + s0[6]! != 0 then fail := true
+  -- Phase 8 search mode (`hssmoke n b v0`): v3.7.1 only, seeds b..b+n-1
+  if args[2]? == some "v0" then return if fail then 1 else 0
   let t := stats n 50
   IO.println s!"fixed twin 50: violations 1..6 = {t.extract 0 6}"
   if t[3]! != 0 then fail := true

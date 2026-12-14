@@ -1,0 +1,80 @@
+id: CE-0141
+title: "An unhandled failure of the racePair loser is never reported, unlike the same failure of an unjoined start fiber"
+status: draft  # found in Phase 8 batch 8.1, track E (2026-12-14): Phase 8 twin candidate of decisions 24/25; reproduced on v3.7.1 and series/3.x; refuted in Lean (2026-12-14)
+priority: low
+kind: twin-divergence
+area: core
+files:
+  - core/shared/src/main/scala/cats/effect/IOFiber.scala:1092-1126  # done(oc): callbacks(oc); report only when no callback received it
+  - core/shared/src/main/scala/cats/effect/IOFiber.scala:1099-1103  # if (!success && runtime.config.reportUnhandledFiberErrors) currentCtx.reportFailure(...)
+  - core/shared/src/main/scala/cats/effect/IOFiber.scala:890-906    # Start: new fiber with no callback
+  - core/shared/src/main/scala/cats/effect/IOFiber.scala:908-950    # RacePair: both fibers get a callback (setCallback :934-935) that only feeds the race
+functions:
+  - IO.racePair, IOFiber.runLoop (RacePair, Start), IOFiber.done
+  - derived combinators that return or drop the loser fiber: GenSpawn.racePair users, IO.race (cancels the loser, so not affected), IO.both (joins both)
+summary: >
+  `IOFiber.done` reports an `Errored` outcome to `ExecutionContext#reportFailure` when no callback
+  received it and `reportUnhandledFiberErrors` is on (the default). A fiber from `start` has no
+  callback, so its failure is reported when nobody joins it. The fibers of `racePair` both get a
+  callback that only completes the race. After the winner completes, `racePair` gives the caller
+  the loser as a `Fiber`, exactly like `start` does, but the loser still has its race callback.
+  When the loser then fails and nobody joins it, the callback "receives" the outcome, so the
+  failure is never reported. The same failure is reported or lost depending on whether the fiber
+  came from `start` or from `racePair`.
+likelihood: >
+  Low. It needs a caller that drops the loser fiber of `racePair` (does not join or cancel it).
+  The derived `race`, `both`, `timeout` cancel or join the loser, so they are not affected. Direct
+  `racePair` users who ignore the loser lose its error silently; nothing hangs and no resource
+  leaks. The effect is only lost diagnostics.
+maybe_intended: >
+  Possible. The race callback is installed on purpose, and the reporting of unhandled fiber
+  errors is a best-effort diagnostic (issue #3151 asks to make it configurable). A maintainer may
+  answer that the caller of `racePair` owns the loser and must handle it. But the `start` fiber is
+  owned by its caller in the same way and is reported, and the issue #2962 fix (spurious report
+  from `timeout`) shows that the maintainers care about which failures are reported.
+reproducer: reproducers/CE-0141/Repro.scala
+output:
+  # scripts/run_reproducers.sh CE-0141 (scala-cli), 2026-12-14
+  v3.7.1: |
+    (A) start, never joined:         reported=List(boom) loser=Errored(cats.effect.repro0141.Repro$Boom$: boom)
+    (B) racePair loser, never joined: reported=List() loser=Errored(cats.effect.repro0141.Repro$Boom$: boom)
+    A=true B=true
+    REPRODUCED CE-0141
+  # series/3.x = 3.7.1-89-de84c01 (publishLocal snapshot of origin/series/3.x head de84c01f76,
+  # fetched 2026-12-14; IOFiber.scala unchanged since v3.7.1)
+  series/3.x: |
+    (A) start, never joined:         reported=List(boom) loser=Errored(cats.effect.repro0141.Repro$Boom$: boom)
+    (B) racePair loser, never joined: reported=List() loser=Errored(cats.effect.repro0141.Repro$Boom$: boom)
+    A=true B=true
+    REPRODUCED CE-0141
+expected: |
+  (B) reports Boom as (A) does (the loser is unhandled once the race is decided). The last line
+  is then NOT REPRODUCED CE-0141.
+promised_by:
+  - "IORuntimeConfig.reportUnhandledFiberErrors (default true) and IOFiber.done (:1099-1103): an Errored outcome that no callback receives is reported."
+  - "IOSuite 'report unhandled failure to the execution context' (start, never joined) and 'not report failures in timeout' (issue #2962): the reported set is deliberate behaviour."
+  - "Twin (AGENTS.md, properties (a)): after the race the loser is a Fiber that the caller holds, like a start fiber; the two disagree."
+cause: >
+  The race callback stays registered on the loser after the race is decided. `done` counts it as
+  a receiver of the outcome (`callbacks(oc)` returns true), so the report branch is skipped.
+possible_fix: >
+  In the race callback, when the race is already decided (the loser completes second), return
+  "not handled", so that `done` reports an `Errored` loser outcome. Or clear the loser's callback
+  when the winner completes and the caller gets the loser fiber; a later `join` registers its own
+  callback as for `start`.
+duplicates:
+  upstream: []
+  related:
+    - "typelevel/cats-effect#3151 (open) Make unhandled fiber errors reporting configurable: the reporting feature, not this gap"
+    - "typelevel/cats-effect#2962 (closed) timeout reports a spurious failure: fixed; shows the reported set is deliberate"
+  queries:
+    - "gh search issues/prs --repo typelevel/cats-effect (2026-12-14): 'racePair reportFailure', 'racePair loser error', 'racePair unhandled error', 'loser fiber error lost', 'reportUnhandledFiberErrors racePair', 'unjoined fiber error reported', 'reportFailure race', 'race loser exception', 'unhandled fiber errors', 'errors in fibers not joined'"
+    - "Results: #3151 and #2962 (related). No report of this gap."
+lean:
+  property: CatsEffectInLean.Props.Phase8.RacePairReport.racePairLoserReported
+  theorem: CatsEffectInLean.Proofs.Phase8.RacePairReport.racePairLoserReported_refuted
+  registry: CatsEffectInLean/RegistryHeavy.lean (core.IO.racePair.loserReported, refuted; heavy: 158 s, 13.7 GB)
+  run: "Proofs/Phase8/RacePairReport.lean: fb = raiseError(E7), k = 10 (w = IO.unit). start side: schedule startCs (3 x pick 0, preempt, picks), fuel 400, kernel: E7 reported. racePair side: the exact outcome set (outcomesPList, fuel 20000, all PChoice schedules) has no report (kernel)."
+  fixed_twin: "Not kernel-checked: the fix changes Model/Step.lean (race callback returns 'not handled' once the race is decided); a config flag would rebuild every model module. Argued: with that change the loser's done takes the report branch, as the start fiber's done does in startRun. Reviewer flag."
+  ordinary_inputs: "The input is ordinary (one failing effect, a caller that ignores the loser). No exotic input is needed."
+  found_by: "Phase 8 candidate (decisions 24/25), source reading of IOFiber.done, then the model (start: 1 of 3 outcomes reports; racePair: 0 of 6) and the reproducer."

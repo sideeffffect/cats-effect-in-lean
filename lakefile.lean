@@ -121,7 +121,9 @@ lean_lib HeavyProofs where
     -- Phase 7, batch 7.4, track M: MapRef decision 63 battery and witnesses (kernel runs; decision 69)
     `CatsEffectInLean.Proofs.Phase7.MapRefBatteryA,
     `CatsEffectInLean.Proofs.Phase7.MapRefBatteryB,
-    `CatsEffectInLean.Proofs.Phase7.MapRefWitness]
+    `CatsEffectInLean.Proofs.Phase7.MapRefWitness,
+    -- Phase 8, track E: CE-0141 refutation (exact racePair outcome set: 158 s, 13.7 GB; decision 69)
+    `CatsEffectInLean.Proofs.Phase8.RacePairReport]
 
 lean_exe audit_heavy where
   srcDir := "tools"

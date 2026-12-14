@@ -63,7 +63,9 @@ def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
   -- Phase 7, batch 7.4, track M (MapRef)
   `CatsEffectInLean.Proofs.Phase7.MapRefBatteryA,
   `CatsEffectInLean.Proofs.Phase7.MapRefBatteryB,
-  `CatsEffectInLean.Proofs.Phase7.MapRefWitness]
+  `CatsEffectInLean.Proofs.Phase7.MapRefWitness,
+  -- Phase 8, track E: CE-0141
+  `CatsEffectInLean.Proofs.Phase8.RacePairReport]
 
 /-- The heavy registry. -/
 def registryHeavy : List Entry := [
@@ -123,7 +125,14 @@ def registryHeavy : List Entry := [
     status := .refuted
     thm := `CatsEffectInLean.Proofs.Phase7.HotswapBattery.hsNoDeadlock_refuted
     bug := some "bugs/CE-0100.yaml"
-    note := "Phase 7, track H: all user programs pure, any kind, fiber scripts, cancels and late ops: every stopped run is Succeeded(()), every late op gives the documented IllegalStateException (swap/clear: 'Cannot swap after finalization', NH:69-70, HS:83-86; get/getOpt: 'Hotswap already finalized'), every fiber op succeeds (a Hotswap#swap may give NoSuchElementException under a concurrent clear). Refuted (CE-0100): NonEmptyHotswap(res 0), empty body, late get then late swap, FIFO schedule (run ref, 156 micro-steps): get raises but keeps its semaphore permit, swap acquires resource 1 and waits for acquireN(Long.MaxValue) forever: blocked (CatsEffectInLean.Proofs.Phase7.HotswapBattery.ce0100_blocked). Fixed twin 50 (get gives the permit back before it raises): the conclusion holds on the same input (noDeadlock_twin50). Satisfiable (noDeadlock_sat, run w4). Heavy (decision 55: runs checked in chunks of 70 micro-steps, about 35 s and 4.4 GB each)." }
+    note := "Phase 7, track H: all user programs pure, any kind, fiber scripts, cancels and late ops: every stopped run is Succeeded(()), every late op gives the documented IllegalStateException (swap/clear: 'Cannot swap after finalization', NH:69-70, HS:83-86; get/getOpt: 'Hotswap already finalized'), every fiber op succeeds (a Hotswap#swap may give NoSuchElementException under a concurrent clear). Refuted (CE-0100): NonEmptyHotswap(res 0), empty body, late get then late swap, FIFO schedule (run ref, 156 micro-steps): get raises but keeps its semaphore permit, swap acquires resource 1 and waits for acquireN(Long.MaxValue) forever: blocked (CatsEffectInLean.Proofs.Phase7.HotswapBattery.ce0100_blocked). Fixed twin 50 (get gives the permit back before it raises): the conclusion holds on the same input (noDeadlock_twin50). Satisfiable (noDeadlock_sat, run w4). Heavy (decision 55: runs checked in chunks of 70 micro-steps, about 35 s and 4.4 GB each)." },
+  { id := "core.IO.racePair.loserReported"
+    rows := ["core.IO.racePair", "core.IO.start", "core.IOFiber.done", "core.IOFiber.runLoop.Start", "core.IOFiber.runLoop.RacePair"]
+    prop := ``Props.Phase8.RacePairReport.racePairLoserReported
+    status := .refuted
+    thm := `CatsEffectInLean.Proofs.Phase8.RacePairReport.racePairLoserReported_refuted
+    bug := some "bugs/CE-0141.yaml"
+    note := "Phase 8, track E (twin candidate of decisions 24/25): for every WellFormedIO user code, program fb and continuation w that ignores the fiber handle, an error that start(fb) >> w can report (IOFiber.done :1099-1103, reportUnhandledFiberErrors on) can also be reported by racePair(IO.unit, fb) >> w (the loser is a Fiber the caller holds, like a start fiber). Refuted (CE-0141): fb = raiseError(E7), w = IO.unit: the start side reports E7 (schedule startCs, kernel run), the exact racePair outcome set (outcomesPList, all PChoice schedules) has no report: the race callback stays on the loser and counts as a receiver. Fixed twin argued, not kernel-checked (the fix changes Model/Step.lean; reviewer flag). Heavy (decision 69: 158 s, 13.7 GB)." }
 ]
 
 end CatsEffectInLean

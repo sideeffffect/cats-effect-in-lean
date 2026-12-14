@@ -20,7 +20,8 @@ Effect code).
 * `acTwin`: the same programs on `AsyncImpl` and `ConcurrentImpl`, FIFO schedule: printed only
   (a sampled difference is not a counterexample: the other side may reach it with another schedule).
 
-`lake exe acsmoke [runs]` (default 300). Exit code 1 if Cats Effect v3.7.1 violates a statement or a
+`lake exe acsmoke [runs] [base] [v0]` (default 300 runs, base 0; `v0`: v3.7.1 only, for the Phase 8
+search). Exit code 1 if Cats Effect v3.7.1 violates a statement or a
 wrong variant of the battery breaks none of the sampled runs.
 -/
 
@@ -176,23 +177,28 @@ def runMany {α : Type} (n : Nat) (seed : Nat) (g : Rng → α × Rng) : List α
 
 def main (args : List String) : IO UInt32 := do
   let runs := (args.head? >>= String.toNat?).getD 300
+  -- Phase 8 search: `acsmoke n b v0` uses the LCG seeds 1 + 10 b, 2 + 10 b, ... and skips the variants
+  let b := (args[1]? >>= String.toNat?).getD 0
+  let v0 := args[2]? == some "v0"
   let mut bad := false
   -- statement 1
-  let s0 := runMany runs 1 (seqSample 0)
+  let s0 := runMany runs (1 + 10 * b) (seqSample 0)
   let inDom := (s0.filterMap id).length
   let fails := (s0.filter (· == some false)).length
   IO.println s!"acSeqSpec v0: {runs} samples, {inDom} in the domain, {fails} violations"
   if fails > 0 then bad := true
   -- statement 3
-  let n0 := runMany runs 2 (nluSample 0)
+  let n0 := runMany runs (2 + 10 * b) (nluSample 0)
   let nf := (n0.filter (!·)).length
   IO.println s!"acNoLostUpdate v0: {runs} samples, {nf} violations"
   if nf > 0 then bad := true
   -- statement 2
-  let e0 := runMany runs 3 (exclSample 0)
+  let e0 := runMany runs (3 + 10 * b) (exclSample 0)
   let ef := (e0.filter (!·)).length
   IO.println s!"acExclusive v0: {runs} samples, {ef} violations"
   if ef > 0 then bad := true
+  (← IO.getStdout).flush
+  if v0 then return (if bad then 1 else 0)
   let e100 := runMany runs 3 (exclSample 100)
   let eb := (e100.filter (!·)).length
   IO.println s!"acExclusive variant 100 (no lock): {eb} of {runs} samples break it"

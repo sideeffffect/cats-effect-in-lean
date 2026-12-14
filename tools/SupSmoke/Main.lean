@@ -12,7 +12,8 @@ the final state. Two map orders: insertion order and its reverse.
 The hypotheses are evaluated (decision 53): every user program passes `WF.progOK supLib` with
 `H0 = []`; the user environment `u` returns closed programs that hold no handle.
 
-`lake exe supsmoke [runs]` (default 600). Exit code 1 if Cats Effect v3.7.1 violates a statement
+`lake exe supsmoke [runs] [base] [v0]` (default 600 runs, base 0; `v0`: v3.7.1 only, for the Phase 8
+search). Exit code 1 if Cats Effect v3.7.1 violates a statement
 or a hypothesis fails, or a wrong variant breaks none of its statements.
 -/
 
@@ -122,9 +123,9 @@ def bad6 (s : Sched CounterMask) : Bool := s.halt == some .blocked && (mapFibers
 
 /-- Violations of statements 1..6 over `n` runs of variant `v`; also hypothesis failures, done
 runs, blocked runs. -/
-def stats (n v : Nat) : Array Nat := Id.run do
+def stats (n v : Nat) (b : Nat := 0) : Array Nat := Id.run do
   let mut c : Array Nat := Array.replicate 10 0
-  for i in [0:n] do
+  for i in [b:b+n] do
     -- statements 1, 2: any input (restart allowed)
     let x := inp i false false true
     if !hypOK x then c := c.modify 6 (· + 1)
@@ -162,10 +163,14 @@ end SupSmoke
 open SupSmoke in
 def main (args : List String) : IO UInt32 := do
   let n := (args.head?.bind String.toNat?).getD 600
+  let b := (args[1]? >>= String.toNat?).getD 0
   let mut fail := false
-  let s0 := stats n 0
+  let s0 := stats n 0 b
   IO.println s!"v3.7.1: violations 1..6 = {s0.extract 0 6}, 7 = {s0[9]!}, hypothesis failures {s0[6]!}, done {s0[7]!}, blocked {s0[8]!} (of {n})"
   if (s0.extract 0 7).any (· != 0) || s0[9]! != 0 then fail := true
+  (← IO.getStdout).flush
+  -- Phase 8 search mode (`supsmoke n b v0`): v3.7.1 only, seeds b..b+n-1
+  if args[2]? == some "v0" then return if fail then 1 else 0
   -- wrong variants: the statements each must break
   let expect : List (Nat × List Nat) :=
     [(1, [3]), (2, [4]), (3, [3]), (4, [2]), (5, [3]), (6, [4]), (7, [0]), (8, [9]), (9, [1]), (10, [5]),

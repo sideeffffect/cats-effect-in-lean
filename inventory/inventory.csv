@@ -1051,7 +1051,7 @@ core.IO.parReplicateA,core,method,core/shared/src/main/scala/cats/effect/IO.scal
 core.IO.parReplicateA_,core,method,core/shared/src/main/scala/cats/effect/IO.scala,635,todo,,
 core.IO.race,core,method,core/shared/src/main/scala/cats/effect/IO.scala,638,todo,,core.IO.race.combNoLeak;core.IO.race.combCanceledNoLeak;laws.GenSpawnLaws.uncancelableRaceNotInherited.IO
 core.IO.raceOutcome,core,method,core/shared/src/main/scala/cats/effect/IO.scala,641,todo,,core.IO.race.combNoLeak;core.IO.race.combCanceledNoLeak;core.IO.raceOutcome.isWinnerOutcome
-core.IO.racePair,core,method,core/shared/src/main/scala/cats/effect/IO.scala,644,modelled,,std.Queue.UnboundedAsyncQueue.take.timeout.noLostElement
+core.IO.racePair,core,method,core/shared/src/main/scala/cats/effect/IO.scala,644,modelled,,std.Queue.UnboundedAsyncQueue.take.timeout.noLostElement;core.IO.racePair.loserReported
 core.IO.rethrow,core,method,core/shared/src/main/scala/cats/effect/IO.scala,667,todo,,
 core.IO.redeem,core,method,core/shared/src/main/scala/cats/effect/IO.scala,692,todo,,
 core.IO.redeemWith,core,method,core/shared/src/main/scala/cats/effect/IO.scala,724,todo,,
@@ -1074,7 +1074,7 @@ core.IO.toResource,core,method,core/shared/src/main/scala/cats/effect/IO.scala,8
 core.IO.product,core,method,core/shared/src/main/scala/cats/effect/IO.scala,897,todo,,
 core.IO.productL,core,method,core/shared/src/main/scala/cats/effect/IO.scala,900,todo,,
 core.IO.productR,core,method,core/shared/src/main/scala/cats/effect/IO.scala,903,todo,,
-core.IO.start,core,method,core/shared/src/main/scala/cats/effect/IO.scala,929,todo,,
+core.IO.start,core,method,core/shared/src/main/scala/cats/effect/IO.scala,929,modelled,,core.IO.racePair.loserReported
 core.IO.background,core,method,core/shared/src/main/scala/cats/effect/IO.scala,941,todo,,
 core.IO.memoize,core,method,core/shared/src/main/scala/cats/effect/IO.scala,944,modelled,,core.IO.memoize.noStuckGet;core.IO.memoize.getsAgree;core.IO.memoize.atMostOnce
 core.IO.uncancelable,core,method,core/shared/src/main/scala/cats/effect/IO.scala,955,modelled,,core.IO.guarantee.finalizerOnce
@@ -1288,7 +1288,7 @@ core.IOFiber.cancel,core,method,core/shared/src/main/scala/cats/effect/IOFiber.s
 core.IOFiber.join,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,203,todo,,
 core.IOFiber.runLoop,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,211,todo,,
 core.IOFiber.blockingFallback,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,1075,todo,,
-core.IOFiber.done,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,1092,todo,,
+core.IOFiber.done,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,1092,modelled,,core.IO.racePair.loserReported
 core.IOFiber.prepareFiberForCancelation,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,1132,modelled,,core.IO.guarantee.finalizerOnce
 core.IOFiber.shouldFinalize,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,1172,todo,,
 core.IOFiber.isUnmasked,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,1175,todo,,
@@ -1366,8 +1366,8 @@ core.IOFiber.runLoop.Uncancelable.UnmaskRunLoop,core,runloop-branch,core/shared/
 core.IOFiber.runLoop.IOCont,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,604,todo,,
 core.IOFiber.runLoop.IOCont.Get,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,771,todo,,
 core.IOFiber.runLoop.Cede,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,886,todo,,
-core.IOFiber.runLoop.Start,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,890,todo,,
-core.IOFiber.runLoop.RacePair,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,908,modelled,,std.Queue.UnboundedAsyncQueue.take.timeout.noLostElement
+core.IOFiber.runLoop.Start,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,890,modelled,,core.IO.racePair.loserReported
+core.IOFiber.runLoop.RacePair,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,908,modelled,,std.Queue.UnboundedAsyncQueue.take.timeout.noLostElement;core.IO.racePair.loserReported
 core.IOFiber.runLoop.Sleep,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,954,todo,,
 core.IOFiber.runLoop.EvalOn,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,983,todo,,
 core.IOFiber.runLoop.Blocking,core,runloop-branch,core/shared/src/main/scala/cats/effect/IOFiber.scala,1005,todo,,
