@@ -15,6 +15,7 @@ How this project works: synthesis, agent loop, difftest design. Start here.
 | [Phase 7 batch 7.2 gate report](methodology/phase7-batch2-gate-report.md) | Gate PASSED 2026-11-25 (review batch 18; C5 closed, CI green on `2d5ec73`); B2 closed (`std.Dispatcher.noLostSubmission` FAITHFUL: accepted ⇒ ran); 15/15 entries FAITHFUL; both batteries complete | 2026-11-25 |
 | [Phase 7 batch 7.3 gate report](methodology/phase7-batch3-gate-report.md) | Gate PASSED 2026-12-14 (review batch 19; C1 closed, CI green on `e9ee862`); 10/10 entries FAITHFUL; CE-0100 refutes `std.Hotswap.noDeadlock`; conditions C2–C5 open (track M) | 2026-12-14 |
 | [Phase 7 batch 7.4 gate report and Phase 7 gate](methodology/phase7-batch4-gate-report.md) | Batch 7.4 gate PASSED 2026-12-14 (review batch 20; CI green on `bf2e4a7`); 18/18 FAITHFUL; Phase 7 gate PASSED: 78/78 FAITHFUL (0 proven, 8 refuted, 70 open); conditions C2–C6 open (track F) | 2026-12-14 |
+| [Phase 8 search (track E)](methodology/phase8-search.md) | Batch 8.1 track E: CE-0140 (poll in a finalizer skips finalizers, cancel hangs), CE-0141 (racePair loser error not reported), masked-end Succeeded deliberate; search of all 94 open entries (no new violation); new tools latchsmoke, memosmoke, bracketsmoke, lawsmoke | 2026-12-14 |
 | [Differential testing](methodology/differential-testing.md) | Lean-vs-CE difftest harness, generator, driver, results; v1 ops ≥ 65,960 agreeing cases each; preempt coverage via small runtime thresholds; triage bins | 2026-12-14 |
 | [Difftest program format v0](methodology/difftest-program-format.md) | JSON AST v0 (values, ops → exact IO terms, user-fn table, trace events); Scala runner modes replay/testcontrol; commands, limits; v2 ops of the Phase 7 tracks (track H: `hs*`) | 2026-12-14 |
 | [Inventory](methodology/inventory.md) | inventory/inventory.csv: columns, scope, exclusion rules, how to regenerate, counts (3,255 rows) | 2026-11-10 |
@@ -28,7 +29,7 @@ Facts about the pinned Cats Effect version, its code, semantics and bugs.
 |---------|---------|---------|
 | [Pinned version: v3.7.1](cats-effect/pinned-version.md) | v3.7.1 (2026-08-23, eb0cc25) is the latest stable; pinned | 2026-11-10 |
 | [Source layout](cats-effect/source-layout.md) | kernel, laws, IO ADT, IOFiber, runtime, std, PureConc, TestControl | 2026-11-10 |
-| [Semantics of CE3](cats-effect/semantics.md) | Cancellation, masking, finalizers, laws; IOFiber vs PureConc | 2026-12-14 |
+| [Semantics of CE3](cats-effect/semantics.md) | Cancellation, masking, finalizers, laws; IOFiber vs PureConc; CE-0140, masked-end Succeeded (deliberate), CE-0141 | 2026-12-14 |
 | [Bug history](cats-effect/bug-history.md) | Bug classes, open bugs (status on series/3.x checked), recommended first targets | 2026-11-10 |
 | [TestControl and schedule replay](cats-effect/testcontrol.md) | TestControl is seed-random only; a scripted EC in IORuntime replays and logs chosen schedules; difftest = replay first, refinement second | 2026-11-10 |
 | [IO ADT and fiber state (model data)](cats-effect/io-adt-and-fiber-state.md) | 26 IO constructors in tag order, UserFn/UserEnv, IOFiber fields, conts/resume tags, ContState, counter vs fresh-id mask models, NonFatal facts | 2026-11-10 |

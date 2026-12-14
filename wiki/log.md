@@ -650,3 +650,10 @@
 - Added: raw/cats-effect/2026-12-14-queue-trytaken-difftest.md
 - Updated: cats-effect/queue-families-model.md (counts), methodology/differential-testing.md, methodology/difftest-program-format.md (op `qTryTakeN`), index.md
 - 63,000 of 63,000 cases agree (seeds 11-13); `qTryTakeN` in 50,469 agreeing cases.
+
+## [2026-12-14] update | Phase 8 batch 8.1, track E: search and candidates
+- Created: methodology/phase8-search.md
+- Updated: cats-effect/semantics.md (CE-0140, masked-end Succeeded deliberate, CE-0141), methodology/project-plan.md, index.md
+- Raw: raw/project-decisions/2026-12-14-phase8-track-e-notes.md
+- CE-0140 (poll in a finalizer: remaining finalizers skipped, outside cancel hangs) and CE-0141 (racePair loser error never reported) refuted and reproduced (v3.7.1, series/3.x). Candidate (b) deliberate.
+- Search of all 94 open entries with 14 tools (4 new: latchsmoke, memosmoke, bracketsmoke, lawsmoke): no new violation; 8 entries without a tool (gap).

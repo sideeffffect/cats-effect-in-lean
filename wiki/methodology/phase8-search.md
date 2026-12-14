@@ -37,11 +37,35 @@ Result: two new bugs, **CE-0140** (medium) and **CE-0141** (low). Candidate (b) 
 
 ## Search
 
-TABLE
+All 94 open entries (89 in `Registry.lean`, 5 in `RegistryHeavy.lean`) on 2026-12-14. "Owner" = the bound of the owning track (from the wiki and registry notes). Each tool checks the decidable hypotheses per input; a run counts only when they hold. Logs: `/tmp` of the session (not kept); the numbers below are copied from them.
+
+| Entries (count) | Tool | Owner bound | This search (runs, seeds) | Result |
+|---|---|---|---|---|
+| `core.IO.race.combNoLeak`, `combCanceledNoLeak`, `timeout.noLeak`, `raceOutcome.isWinnerOutcome` (4) | `leaksmoke` | 200 (140,400 runs) | 4000 × 2 seeds (1001, 50001): 2 × 2,808,000 runs | 0 violations; wrong function breaks 4000/4000 |
+| `core.IO.parTraverseN.*` (8) | `ptsmoke` | 100 (55,980 runs) | 300 (seed 1001) + 150 (seed 5001): 186,432 + 93,216 stopped runs | 0 violations; 8 wrong functions break |
+| `std.Queue.*` (14) | `qsmoke` | 600 × 20 (seed 11), 1500 × 30 (seed 7) | 600 × 30 (seed 101, pre-merge mirror), 300 × 30 (seed 202, merged mirror with `tryTakeN`): 90,000 + 45,000 stopped runs | 0 violations |
+| `std.Semaphore.*`, `std.Mutex.*` (9) | `semsmoke` | 40 (13,920 runs) | 100 (seed 1001): 34,800 stopped runs | 0 violations; statement 6 no counterexample; 8 wrong functions break |
+| `std.CountDownLatch.*` (5), `std.CyclicBarrier.*` (6) | `latchsmoke` (new) | test file: 1,500 runs (600/800 for the shapes) | 30,000 (base 0) + 15,000 (base 1,000,000), v3.7.1 only | 0 violations; 0 hypothesis failures; 10,993 blocked and 2,625 canceled-removal runs reached |
+| `std.Supervisor.*` (7) | `supsmoke` | 100 | 6000 (base 1000), v3.7.1 only | 0 violations (5,191 done, 335 blocked) |
+| `std.Dispatcher.*` open (6) | `dispsmoke` | 30 | 1000 (base 1000), v3.7.1 + twins 31/32 | 0 violations of the open entries; CE-0090/CE-0091 again (fixed twins 0) |
+| `std.AtomicCell.*` (4) | `acsmoke` | 100 | 1000 (seeds 1–3 + 10b, b = 1) v3.7.1 only; 200 (b = 7) with variants and `acTwin` | 0 violations; `acTwin` FIFO 200/200 equal (printed only) |
+| `std.Dequeue.*` (7), `std.PQueue.*` (5) | `dqsmoke` | 3 × 6000 cases | 3000 (seed 101) + 1500 (seed 202) cases × 10 runs: 67,360 + 33,600 stopped runs | 0 failures; CE-0120 (`atFront`), CE-0121 (`noLoss` with `tryTake*N`) again |
+| `std.Hotswap.*` (5, heavy registry) | `hssmoke` | 200 | 400 (base 1000), v3.7.1 only | 0 violations of the open entries; statement 4 = CE-0100 (29 runs) |
+| `core.IO.memoize.getsAgree`, `atMostOnce` (2) | `memosmoke` (new) | 9 `fa` × 400 schedules | 9 `fa` × 40,000 (len 150) + 9 × 20,000 (len 400, base 1,000,000) | 0 violations; counter ≤ 1; stuck only CE-0030 `fa`; fixed twin never stuck |
+| `core.IO.guarantee.finalizerOnce.noPoll`, `core.IO.bracket.releaseOnce.noPoll` (2, new) | `bracketsmoke` (new) | 18 + 12 fixed inputs (exact sets) | 200,000 random inputs and schedules (`nopoll`) | 0 violations; wrong functions break 1,727 runs; `poll` mode finds CE-0140 |
+| `laws.MonadCancelLaws.onCancelAssociatesOverUncancelableBoundary.IO`, `uncancelablePollIsIdentity.IO` (2) | `lawsmoke` (new) | 11 `fa` (law 1); n = 0..9 (law 2) | exact sets of random closed programs: 2000 (depth 3) + 800 (depth 4) per law | 0 differences (law 1: 1970 + 764 equal, 30 + 36 inconclusive; law 2: 1975 + 764 equal, 25 + 36 inconclusive); wrong function `uncancelable(_ => fa)` vs `fa` differs in 41 + 18 samples |
+| `core.SyncIO.runLoop.Error.fatalTwin.nonFatal`, `core.IO.bracketFull.kernelDefaultTwin.pureUse`, `laws.MonadCancelLaws.guaranteeIsGuaranteeCase.IO`, `kernel.Resource.*` (3), `std.MapRef.seqSpec`, `std.MapRef.noLostUpdate` (8) | none | owner smoke tests (see the registry notes) | not searched | gap (below) |
+
+Total 94 = 4 + 8 + 14 + 9 + 11 + 7 + 6 + 4 + 12 + 5 + 2 + 2 + 2 + 8.
+
 
 ## Gaps
 
-GAPS
+- 8 entries have no random-search tool: SyncIO `fatalTwin` (a free error code, settled by argument), `bracketFull` pureUse and `guaranteeIsGuaranteeCase` (`EqvP` twins with the `Bracket.LibEnv` hypotheses), the three `Resource` entries (`test/Phase6/ResourceSmoke.lean`, 900 schedules), and the two `MapRef` entries (`#eval` only). A tool in the style of `lawsmoke` (exact sets of random programs) fits the `EqvP` ones; MapRef needs a script generator.
+- `qsmoke` seed 101 ran the pre-merge binary (the Queue mirror without the `tryTakeN` loop of track F, batch 20 C6). Seed 202 ran after the merge.
+- The `v0` runs skip the wrong-function variants (the owner runs cover them); `latchsmoke`, `memosmoke`, `bracketsmoke` and `lawsmoke` print their own sensitivity checks.
+- `lawsmoke` counts a sample "inconclusive" when an outcome set exceeds 3000 states (1–5 %).
+
 
 ## Gotchas
 
