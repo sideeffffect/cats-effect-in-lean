@@ -662,3 +662,7 @@
 - Added: review/2026-12-14-review-batch-21.md, raw/project-decisions/2026-12-14-review-batch-21-notes.md
 - Updated: methodology/phase8-search.md (factual corrections: per-seed bounds of qsmoke/dqsmoke, sensitivity of latchsmoke/memosmoke, bracketsmoke distinct inputs, qsmoke pre-merge run has no effect, #3151 closed), methodology/agent-workflow.md (review log; bug kinds `doc` vs `doc-mismatch`), index.md
 - 10/10 FAITHFUL (0 proven, 7 refuted, 3 open). Batch 20 C2-C6 closed. Gate batch 8.1: PASS on C1 (CI green on `e37a72d`). C2-C5 (CE-0141 record and fixed twin, search sensitivity runs, `*.noPoll` middle class) before the Phase 8 gate.
+
+## [2026-12-14] ingest | Phase 8 batch 8.2 start
+- Added: raw/project-decisions/2026-12-14-phase8-batch2-start.md (decisions 74–75)
+- Updated: methodology/project-plan.md (Phase 8 status: batch 8.1 gate PASS on C1; batch 8.2 = tracks G and P), index.md
