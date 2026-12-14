@@ -572,3 +572,11 @@
 ## [2026-11-30] update | Decision 69 closed (CI evidence)
 - Raw: raw/project-decisions/2026-11-30-decision-69-closed.md
 - Main Lean job: 10.9 min (run 46352887847). Heavy paranoid run 46395044722 on `9a3bbcc`: all 6 kernels pass. The gate-relaxing scope fix was rejected; the strict root-export fix and the partial-constant fix were applied.
+
+## [2026-12-14] review | Review batch 19: Phase 7 batch 7.3 (tracks H, A); gate PASS on C1
+- Updated: cats-effect/hotswap-model.md, cats-effect/atomiccell-model.md (Raw link to the review notes), index.md
+- Raw: raw/project-decisions/2026-12-14-review-batch-19-notes.md
+- Review: review/2026-12-14-review-batch-19.md (commit `e9ee862`)
+- 10 of 10 entries FAITHFUL (Hotswap: 5 open, `noDeadlock` refuted by CE-0100; AtomicCell: 4 open); `swapOrder` and `implTwin` low strength. Batteries complete (20 and 46 rows). No blockers.
+- Default mix of `tpl_hs`: no violation (cases agreed; removed for the unchanged self-test bound). Scenario D of CE-0100: Scala evidence only, the harness cannot express it. `Hotswap.apply`/`create` modelled: justified. `implTwin`: companion not named, no one-sided wrong-function row (C2).
+- Conditions: C1 CI green on `e9ee862` incl. heavy-proofs (track A); C2 `implTwin` companion and one-sided refutation; C3 CE-0100 yaml text and 0/40 control; C4 golden case for scenario D; C5 wiki priority text and `swapOrder` note.

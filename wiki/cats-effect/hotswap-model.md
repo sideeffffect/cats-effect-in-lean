@@ -1,7 +1,7 @@
 # Hotswap model and CE-0100
 
 > Sources: Cats Effect v3.7.1 (`std/.../NonEmptyHotswap.scala:23-182`, `std/.../Hotswap.scala:22-120`, `kernel/.../Resource.scala:156-208`, `:388-416`, `:464-531`, `:550-552`, `:572-591`, `:826-944`, `std/.../Semaphore.scala:76`, `:103`, `kernel/jvm-native/.../SyncRef.scala:30-95`, `kernel/.../Ref.scala:123-124`); own Lean, difftest and scala-cli runs; `gh search` (read only), 2026-11-30
-> Raw: [Track H notes](../../raw/cats-effect/2026-11-30-track-h-hotswap-notes.md)
+> Raw: [Track H notes](../../raw/cats-effect/2026-11-30-track-h-hotswap-notes.md); [Review batch 19 notes](../../raw/project-decisions/2026-12-14-review-batch-19-notes.md) (2026-12-14: all entries FAITHFUL, gate PASS on C1; conditions C1-C5 in `review/2026-12-14-review-batch-19.md`)
 
 ## Overview
 

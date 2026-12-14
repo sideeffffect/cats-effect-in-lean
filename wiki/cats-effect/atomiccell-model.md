@@ -1,7 +1,7 @@
 # AtomicCell model
 
 > Sources: Cats Effect v3.7.1 (`std/.../AtomicCell.scala`, `std/.../Mutex.scala`, `kernel/.../Ref.scala`, `kernel/jvm-native/.../SyncRef.scala`, `kernel/.../Resource.scala:572-573`, `core/.../IO.scala`); cats-core 2.13.0 (`FlatMap.scala:107-108`, `SemigroupalArityFunctions.scala:29-30`, `TupleSemigroupalSyntax.scala:40`); own Lean, difftest, kernel and smoke runs, 2026-11-30
-> Raw: [Track A notes](../../raw/cats-effect/2026-11-30-track-a-atomiccell-notes.md)
+> Raw: [Track A notes](../../raw/cats-effect/2026-11-30-track-a-atomiccell-notes.md); [Review batch 19 notes](../../raw/project-decisions/2026-12-14-review-batch-19-notes.md) (2026-12-14: all entries FAITHFUL, gate PASS on C1; conditions C1-C5 in `review/2026-12-14-review-batch-19.md`)
 
 ## Overview
 
