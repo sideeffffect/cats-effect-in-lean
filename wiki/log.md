@@ -716,3 +716,7 @@
 - Added: review/2026-12-14-review-batch-23.md, raw/project-decisions/2026-12-14-review-batch-23-notes.md
 - Updated: methodology/phase8-search.md (dispsmoke and hssmoke draw limits), methodology/phase8-proofs.md (review verdict), cats-effect/supervisor-model.md (closedNoRun verdict: registered prop uses per-index cells, HOLLOW until restated), methodology/agent-workflow.md (review log), index.md
 - 4 FAITHFUL (2 proven: Mutex.lock.seqSpec, Semaphore.seqSpec; 2 open), 1 HOLLOW (Supervisor.closedNoRun). Review 22 C2-C3 closed. Batch 8.3 gate PASS on C1 (CI on b559317). Phase 8 gate PASS on C1-C4 (closedNoRun restatement; dispsmoke fix and rerun; paranoid runs recorded).
+
+## [2026-12-14] ingest | Phase 8 batch 8.4 start
+- Added: raw/project-decisions/2026-12-14-phase8-batch4-start.md (decisions 78–79)
+- Updated: methodology/project-plan.md (batch 8.3 gate PASS on C1; Phase 8 gate PASS on C1–C4; batch 8.4 = tracks S and P3)
