@@ -1,21 +1,22 @@
 name: Paranoid kernel check (heavy proofs)
 
-# Decisions 55 and 57: the heavy proofs (lean_lib HeavyProofs) are not in the default target, so
-# the weekly `paranoid.yml` (`lake check --paranoid`) does not see them.
-# 1. paranoid-heavy-export builds them in the bwrap sandbox (scripts/check_heavy_proofs.sh,
-#    SKIP_REPLAY=1) and exports every heavy module with one sandboxed `leanexport` call.
-#    `scripts/check_export_scope.py` then checks that the export declares every constant of
-#    every heavy module (list from tools/HeavyDecls.lean), so the scope is checked on each run,
-#    not assumed (review batch 8, gap 4).
-#    Decision 69 (run 46262731904): without explicit roots, lean4export 3.1.0 exports only the
-#    non-internal constants of the environment (`dumpEnv`), so realized internal constants of the
-#    heavy modules (`match_N.eq_N`, `splitter`, `_sunfold`, `_simp_N_M`) that no other
-#    declaration uses were missing. The export now takes the HeavyDecls list as explicit roots
-#    (`leanexport <modules> -- <constants>`): it declares every heavy constant and the closure
-#    of its dependencies, and the scope check stays unchanged.
-# 2. paranoid-heavy-kernel runs one kernel per job (scripts/run_kernel.sh, the same commands as
-#    `lake check --paranoid`), so each job has its own 360 min budget. The default kernel took
-#    33 min on the full-environment export locally (2026-11-14).
+# Decisions 55, 57 and 86: the heavy proofs (lean_lib HeavyProofs) are not in the default target,
+# so the weekly `paranoid.yml` (`lake check --paranoid`) does not see them.
+# Decision 86 (runs 49405971454 and 49453187738): one serial build plus one export took more than
+# 180 min (the sandboxed build of about 180 modules; `leanexport` took 11 s), and con-ron did not
+# check the one export in 350 min. A hosted job cannot run longer than 360 min. So:
+# 1. heavy-plan / heavy-module / paranoid-heavy-export build the heavy modules as ci.yml does
+#    (matrix of sandboxed builds, then the audit job installs their artifacts, builds the roots,
+#    runs audit_heavy and the axiom checks; scripts/check_heavy_proofs.sh). SKIP_REPLAY=1: the
+#    kernels below replay the exports instead of leanchecker.
+# 2. paranoid-heavy-export exports the heavy modules in shards (scripts/export_heavy_shards.sh,
+#    plan scripts/heavy_shards.py). Each shard export takes every constant of its modules as
+#    explicit roots (decision 69) and passes scripts/check_export_scope.py. `heavy_shards.py
+#    check` proves that the shard module lists cover the full heavy module list and that the
+#    shard roots cover the full tools/HeavyDecls.lean list, so no module or constant drops out.
+# 3. paranoid-heavy-kernel runs each of the six kernels on each shard, one job each
+#    (scripts/run_kernel.sh, the same commands as `lake check --paranoid`).
+# 4. paranoid-heavy fails unless every job above succeeded.
 on:
   schedule:
     - cron: "41 3 * * 0" # Sundays 03:41 UTC
@@ -25,8 +26,62 @@ permissions:
   contents: read
 
 jobs:
+  heavy-plan:
+    name: Heavy proofs plan
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      modules: ${{ steps.plan.outputs.modules }}
+      has_modules: ${{ steps.plan.outputs.has_modules }}
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: plan
+        run: |
+          modules=$(python3 scripts/heavy_closure.py --from-lakefile --matrix --groups 8)
+          echo "$modules"
+          echo "modules=$modules" >> "$GITHUB_OUTPUT"
+          if [ "$modules" = "[]" ]; then echo "has_modules=false"; else echo "has_modules=true"; fi >> "$GITHUB_OUTPUT"
+          python3 scripts/heavy_shards.py plan | awk '{print "shard " $1 ": cost " $2 " s, " NF - 2 " modules"}'
+          shards=$(python3 scripts/heavy_shards.py ids)
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+
+  heavy-module:
+    name: Heavy modules (${{ matrix.entry.name }})
+    needs: heavy-plan
+    if: needs.heavy-plan.outputs.has_modules == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        entry: ${{ fromJSON(needs.heavy-plan.outputs.modules) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
+        with:
+          auto-config: "false"
+      - name: Allow bwrap user namespaces
+        run: |
+          sudo apt-get update -qq || echo "::warning::apt-get update failed for some repository (for example a 403 from packages.microsoft.com); the install below must still succeed"
+          sudo apt-get install -y -qq bubblewrap
+          sudo scripts/setup-bwrap-apparmor.sh
+      - name: Build in the sandbox
+        run: SKIP_REPLAY=1 HEAVY_ARTIFACT_OUT="$RUNNER_TEMP/heavy-artifacts" scripts/check_heavy_module.sh ${{ matrix.entry.modules }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: heavy-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/heavy-artifacts
+          if-no-files-found: error
+          retention-days: 3
+
   paranoid-heavy-export:
-    name: Heavy proofs export
+    name: Heavy proofs audit and shard export
+    needs: [heavy-plan, heavy-module]
+    if: >-
+      always() && needs.heavy-plan.result == 'success' &&
+      (needs.heavy-module.result == 'success' ||
+       (needs.heavy-module.result == 'skipped' && needs.heavy-plan.outputs.has_modules == 'false'))
     runs-on: ubuntu-26.04
     timeout-minutes: 180
     steps:
@@ -39,36 +94,32 @@ jobs:
           sudo apt-get update -qq || echo "::warning::apt-get update failed for some repository (for example a 403 from packages.microsoft.com); the install below must still succeed"
           sudo apt-get install -y -qq bubblewrap
           sudo scripts/setup-bwrap-apparmor.sh
-      - name: Build heavy proofs in the sandbox and audit
-        run: SKIP_REPLAY=1 HEAVY_MODULES_OUT="$RUNNER_TEMP/heavy-modules.txt" scripts/check_heavy_proofs.sh
-      - name: Export every heavy module
-        run: |
-          export PATH="$HOME/.elan/bin:$PATH"
-          mapfile -t mods < "$RUNNER_TEMP/heavy-modules.txt"
-          mkdir -p "$RUNNER_TEMP/export"
-          # every constant of every heavy module (tools/HeavyDecls.lean, in the sandbox): the
-          # export roots, and the evidence for the export scope (review batch 8)
-          scripts/sandbox.sh "$(command -v lake)" env lean --run tools/HeavyDecls.lean "${mods[@]}" > "$RUNNER_TEMP/heavy-decls.txt"
-          mapfile -t roots < "$RUNNER_TEMP/heavy-decls.txt"
-          echo "export roots: ${#roots[@]} constants, $(wc -c < "$RUNNER_TEMP/heavy-decls.txt") bytes"
-          scripts/sandbox.sh "$(command -v lake)" env leanexport "${mods[@]}" -- "${roots[@]}" > "$RUNNER_TEMP/export/heavy.ndjson"
-          ls -l "$RUNNER_TEMP/export/heavy.ndjson"
-          python3 scripts/check_export_scope.py "$RUNNER_TEMP/export/heavy.ndjson" "$RUNNER_TEMP/heavy-decls.txt"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.heavy-plan.outputs.has_modules == 'true'
+        with:
+          pattern: heavy-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/heavy-artifacts
+      - name: Install module artifacts, build the roots, audit both registries, axioms
+        run: SKIP_REPLAY=1 HEAVY_ARTIFACTS_IN="$RUNNER_TEMP/heavy-artifacts" HEAVY_MODULES_OUT="$RUNNER_TEMP/heavy-modules.txt" scripts/check_heavy_proofs.sh
+      - name: Export the shards, check the scope of each and the coverage of all
+        run: scripts/export_heavy_shards.sh "$RUNNER_TEMP/heavy-modules.txt" "$RUNNER_TEMP/export" '${{ needs.heavy-plan.outputs.shards }}'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: heavy-export
-          path: ${{ runner.temp }}/export/heavy.ndjson
+          path: ${{ runner.temp }}/export
           if-no-files-found: error
           retention-days: 3
 
   paranoid-heavy-kernel:
-    name: Kernel ${{ matrix.kernel }} (heavy proofs)
-    needs: paranoid-heavy-export
+    name: Kernel ${{ matrix.kernel }}, shard ${{ matrix.shard }} (heavy proofs)
+    needs: [heavy-plan, paranoid-heavy-export]
     runs-on: ubuntu-26.04
     timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
+        shard: ${{ fromJSON(needs.heavy-plan.outputs.shards) }}
         kernel: [default, lean-paranoid, lean4lean, nanoda, con-leche, con-ron]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,5 +135,27 @@ jobs:
         with:
           name: heavy-export
           path: ${{ runner.temp }}/export
-      - name: Replay the export
-        run: scripts/run_kernel.sh "${{ matrix.kernel }}" "$RUNNER_TEMP/export/heavy.ndjson"
+      - name: Replay the shard export
+        run: |
+          f="$RUNNER_TEMP/export/shard-${{ matrix.shard }}.ndjson"
+          test -s "$f" || { echo "FAIL: no export for shard ${{ matrix.shard }}"; exit 1; }
+          scripts/run_kernel.sh "${{ matrix.kernel }}" "$f"
+
+  paranoid-heavy:
+    name: Paranoid heavy (all shards, all kernels)
+    needs: [heavy-plan, heavy-module, paranoid-heavy-export, paranoid-heavy-kernel]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: All jobs succeeded
+        run: |
+          echo "plan=${{ needs.heavy-plan.result }} module=${{ needs.heavy-module.result }} export=${{ needs.paranoid-heavy-export.result }} kernel=${{ needs.paranoid-heavy-kernel.result }} has_modules=${{ needs.heavy-plan.outputs.has_modules }}"
+          test "${{ needs.heavy-plan.result }}" = success
+          test "${{ needs.paranoid-heavy-export.result }}" = success
+          test "${{ needs.paranoid-heavy-kernel.result }}" = success
+          if [ "${{ needs.heavy-plan.outputs.has_modules }}" = true ]; then
+            test "${{ needs.heavy-module.result }}" = success
+          else
+            test "${{ needs.heavy-module.result }}" = skipped
+          fi

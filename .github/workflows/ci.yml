@@ -244,6 +244,8 @@ jobs:
         run: |
           modules=$(python3 scripts/heavy_closure.py --from-lakefile --matrix)
           echo "$modules"
+          # decision 86: the paranoid-heavy.yml shard plan must cover every heavy module
+          python3 scripts/heavy_shards.py plan > /dev/null
           echo "modules=$modules" >> "$GITHUB_OUTPUT"
           # an empty matrix is an error in GitHub Actions; skip the module jobs then (review
           # batch 8), and let heavy-audit and heavy-proofs accept that skip only in this case
