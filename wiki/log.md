@@ -850,3 +850,7 @@
 ## [2026-12-15] ingest | Phase 8 batch 8.10, track N5: user-code call audit, CE-0145
 - Added: raw/project-decisions/2026-12-15-phase8-track-n5-audit.md, raw/project-decisions/2026-12-15-phase8-track-n5-notes.md
 - Updated: cats-effect/resource-use-both-model.md (CE-0145 section, `rThrow` difftest counts), methodology/phase8-search.md (batch 8.10 track N5 section, strict-argument gotcha), methodology/difftest-program-format.md (`rThrow`), cats-effect/iolocal-model.md and cats-effect/resource-model.md (See Also), index.md
+
+## [2026-12-15] ingest | Review batch 30: Phase 8 batch 8.10 gate (tracks N5 and Q5)
+- Added: raw/project-decisions/2026-12-15-review-batch-30-notes.md, review/2026-12-15-review-batch-30.md
+- Updated: cats-effect/resource-use-both-model.md (review verdict; corrected: the PR #4630 twin uses `poll(F.unit) >>`, not `F.defer`; site `:507-510`), methodology/phase8-search.md (verdict, gate, lesson on narrow antecedents), methodology/phase8-proofs.md (Q5 verdict, superseded Q4 chains), methodology/agent-workflow.md (review log line), index.md

@@ -1,7 +1,7 @@
 # Phase 8 search: batch 8.1 track E (open entries, three candidates), batch 8.2 track G (follow-ups, gap search), batch 8.3 track R (search repair), batch 8.6 track N and batch 8.7 track N2 (new candidates) (2026-12-15)
 
 > Sources: Cats Effect v3.7.1 source (`IOFiber.scala`, `IOSuite.scala`, `MonadCancel.scala`), the Lean model, the search tools in `tools/`, reproducers `reproducers/CE-0140`, `reproducers/CE-0141`, read-only `gh search` on typelevel/cats-effect
-> Raw: [Review batch 29 notes](../../raw/project-decisions/2026-12-15-review-batch-29-notes.md), [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md), [Review batch 27 notes](../../raw/project-decisions/2026-12-15-review-batch-27-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [Phase 8 track R logs](../../raw/project-decisions/2026-12-14-phase8-track-r-logs.md)
+> Raw: [Review batch 30 notes](../../raw/project-decisions/2026-12-15-review-batch-30-notes.md), [Review batch 29 notes](../../raw/project-decisions/2026-12-15-review-batch-29-notes.md), [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md), [Review batch 27 notes](../../raw/project-decisions/2026-12-15-review-batch-27-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [Phase 8 track R logs](../../raw/project-decisions/2026-12-14-phase8-track-r-logs.md)
 
 ## Overview
 
@@ -219,6 +219,8 @@ Raw: [track N5 audit](../../raw/project-decisions/2026-12-15-phase8-track-n5-aud
 
 A3 details: [Resource use model, CE-0145](../cats-effect/resource-use-both-model.md). Format: [rThrow](difftest-program-format.md).
 
+Review batch 30 ([review](../../review/2026-12-15-review-batch-30.md)): `kernel.Resource.allocated.releaseOnError` **FAITHFUL** (refuted, CE-0145; fixed twin, three kernel wrong functions). The unfiled candidates X1–X3 have valid reasons; X3 should also list `Resource.scala:509` (`rel(ExitCase.Canceled)` of a `makeCase` release) and the eager `FunctionK` of `Resource#mapK` (N2). `res_make_done` does not hide mismatches. Batch 8.10 gate PASS on C1 (CI on `67b463b`, difftest self-test within 60 s: the run on `7fce046` failed at 60.2 s) and C2 (paranoid runs on a commit with `67b463b`).
+
 ## Gotchas
 
 - A kernel `decide` over an exact outcome set grows fast with `cede`s: the first CE-0141 witness (`cede >> raise`, a 3-`cede` continuation) went over 25 GB. A failing effect with no `cede` gave 430 states.
@@ -244,6 +246,7 @@ Review batch 29 ([review](../../review/2026-12-15-review-batch-29.md)): `.pos` *
 - A comparison that skips some summary kinds (`fatal`, `uncaught`, `aborted`) for an observation-cut reason leaves a wrong function that always ends in a skipped kind: check the wrong-function test once per skipped kind (review batch 28).
 - A free fuel variable in a run lemma (`f + 7`) needs one more fuel step than the halt (`runSchedState` matches on the fuel before it checks `halt`), and the elaborator's `rfl` on a long run needs a higher `maxHeartbeats` (track N3, `src7_nil`).
 
+- For a refuted row, a narrower antecedent (a simpler witness class, for example a pure acquire) is acceptable and makes the refutation stronger; for a proven row it would weaken the claim (review batch 30).
 - A strict argument in Scala (`continue(head(b), ...).onError(...)`) runs user code before the handler exists, even when the run loop catches the throw. Look for user calls in the arguments of a call that adds a handler (track N5, CE-0145).
 - An uncaught exception that stops the whole model run is a convention, not the real behaviour (the real runtime drops one fiber). A one-fiber refutation transfers; a claim about other fibers after the escape does not (review batch 29).
 
