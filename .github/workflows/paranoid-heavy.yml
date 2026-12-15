@@ -13,7 +13,7 @@ name: Paranoid kernel check (heavy proofs)
 #    plan scripts/heavy_shards.py). Each shard export takes every constant of its modules as
 #    explicit roots (decision 69) and passes scripts/check_export_scope.py. `heavy_shards.py
 #    check` proves that the shard module lists cover the full heavy module list and that the
-#    shard roots cover the full tools/HeavyDecls.lean list, so no module or constant drops out.
+#    shard roots contain the full tools/HeavyDecls.lean list, so no module or constant drops out.
 # 3. paranoid-heavy-kernel runs each of the six kernels on each shard, one job each
 #    (scripts/run_kernel.sh, the same commands as `lake check --paranoid`).
 # 4. paranoid-heavy fails unless every job above succeeded.

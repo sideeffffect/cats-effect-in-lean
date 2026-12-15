@@ -23,8 +23,12 @@ and `scripts/check_export_scope.py` accepted each export with its own `shard-i.d
 - the shard ids in the directory are exactly the planned ids (the kernel matrix);
 - each `shard-i.modules` is the planned module list of shard i;
 - the union of the shard module lists is the full heavy module list;
-- the union of the shard root lists is the full HeavyDecls list of all heavy modules.
-So no heavy module and no heavy constant can drop out of the paranoid run.
+- the union of the shard root lists contains the full HeavyDecls list of all heavy modules.
+So no heavy module and no heavy constant can drop out of the paranoid run. The union can hold
+more roots than the full list: a realized constant (`f.eq_1`) belongs to the first module in
+import order that realized it, so in a shard import a heavy module can own a constant that a
+default-target module owns in the full import. The script prints these extra roots; they are
+checked in addition.
 
 Usage (from the repository root):
   scripts/heavy_shards.py ids                      JSON array of the shard ids (kernel matrix)
@@ -134,9 +138,15 @@ def check(args: list[str], errors: list[str]) -> None:
     if union_mods != set(all_mods):
         errors.append(f"module union differs from the full list: missing {sorted(set(all_mods) - union_mods)[:5]}, "
                       f"extra {sorted(union_mods - set(all_mods))[:5]}")
-    if union_decls != set(all_decls):
-        errors.append(f"root union differs from HeavyDecls: missing {sorted(set(all_decls) - union_decls)[:5]}, "
-                      f"extra {sorted(union_decls - set(all_decls))[:5]}")
+    missing = sorted(set(all_decls) - union_decls)
+    if missing:
+        errors.append(f"root union lacks {len(missing)} HeavyDecls constants: {missing[:5]}")
+    # A shard root that the full list lacks is checked in addition, not dropped: a realized
+    # constant (for example `f.eq_1`) belongs to the first module in import order that realized
+    # it. The full import also holds a default-target module that realized it first; the shard
+    # import does not, so there a heavy module owns it (run 49538334680: two `ofId?.eq_1`).
+    for e in sorted(union_decls - set(all_decls)):
+        print(f"extra root (owned by a default-target module in the full import): {e}")
     print(f"union: {len(union_mods)} of {len(all_mods)} modules, {len(union_decls)} of {len(all_decls)} constants")
 
 

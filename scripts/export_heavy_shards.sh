@@ -10,7 +10,7 @@
 #      closure of their dependencies;
 #   4. scripts/check_export_scope.py: the export declares every root (review batch 8, gap 4).
 # Then `heavy_shards.py check`: the shard ids are the planned ids, the union of the shard module
-# lists is the full heavy module list, and the union of the shard roots is the HeavyDecls list
+# lists is the full heavy module list, and the union of the shard roots contains the HeavyDecls list
 # of all heavy modules (heavy-decls.txt). So no module and no constant drops out.
 #
 # Usage: scripts/export_heavy_shards.sh <heavy-modules.txt> <out-dir> <ids-json>
