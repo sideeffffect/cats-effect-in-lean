@@ -720,3 +720,8 @@
 ## [2026-12-14] ingest | Phase 8 batch 8.4 start
 - Added: raw/project-decisions/2026-12-14-phase8-batch4-start.md (decisions 78–79)
 - Updated: methodology/project-plan.md (batch 8.3 gate PASS on C1; Phase 8 gate PASS on C1–C4; batch 8.4 = tracks S and P3)
+
+## [2026-12-15] ingest | Phase 8 batch 8.4, track S (review batch 23 C2, C3; hssmoke draw)
+- Added: raw/project-decisions/2026-12-15-phase8-track-s-notes.md, raw/project-decisions/2026-12-15-phase8-track-s-logs.md
+- Updated: cats-effect/supervisor-model.md (closedNoRun restated with one key per supervise call), cats-effect/dispatcher-model.md (dispsmoke repaired draws, rerun), methodology/phase8-search.md (track S section, limits marked fixed, seed-multiplier gotcha), index.md
+- C2: keyed program progK; kernel closedNoRun_sat, closedNoRun_sat_accepted, closedNoRun_v9; supsmoke 6000 11000000 v0: 0 violations (old per-index form 13). C3: dispsmoke 1000 13000000 v0: all (par, aw, n) triples, 0 violations of open entries. hssmoke 400 13000000 v0: 0; variant 19 1/200, variant 11 0/200. No new bug.

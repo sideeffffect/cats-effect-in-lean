@@ -16,7 +16,7 @@ insertion order (`id`). Schedules: the default (`pick 0` at each step).
 | Statement | Witness (`v = 0`) | Wrong variants (theorems) |
 |---|---|---|
 | `supNoLeak` | `aw = false`, a child that never ends: done, the child canceled (status 3) | 7 finalizer drops (11 restart ignores its flags: `SupervisorRestartWitness.lean`, separate CI job) |
-| `supClosedNoRun` | a late `supervise`: done, flagged, never ran | 9 `add` ignores the close |
+| `supClosedNoRun` (keyed, `runK`) | a late `supervise`: done, call 0 flagged, never ran; an accepted call: one start | 9 `add` ignores the close |
 | `supRunsOnce` | a child canceled by the close: one start, one finalizer run | 4 `supervise` doubles |
 | `supAwaitJoins` | `aw = true`, two children: done `Succeeded(())`, both status 2 | 1 raises, 3 drops, 5 factory raises, 12 cancels |
 | `supNoDeadlock` | a child that supervises a grandchild: done | 2 `supervise` hangs, 6 factory hangs |
@@ -123,20 +123,33 @@ theorem noLeak_v7 : ¬ supNoLeakV 7 := by
 
 /-! ## Statement 2: `supClosedNoRun` -/
 
+/-- Keyed mode (review batch 23, C2): one late `supervise` call (call 0). The root is done
+`Succeeded(())`; call 0 raised (`rejectedC 0 = 1`) and its child never started (`runsC 0 = 0`);
+the per-index flag of part 2 is set. Both parts of the conclusion are reached. -/
 theorem closedNoRun_sat :
     AllWF id [p] [late] p u ∧
-      (run id false false 0 [p] [late] p u 600 []).halt = some (.done (.succeeded .unit)) ∧
-      rejected (run id false false 0 [p] [late] p u 600 []) 0 = 1 ∧
-      runs (run id false false 0 [p] [late] p u 600 []) 0 = 0 :=
-  ⟨allWF_of id _ _ _ ok_p, by decide +kernel, by decide +kernel, by decide +kernel⟩
+      (runK id false false 0 [p] [late] p u 600 []).halt = some (.done (.succeeded .unit)) ∧
+      rejectedC (runK id false false 0 [p] [late] p u 600 []) 0 = 1 ∧
+      runsC (runK id false false 0 [p] [late] p u 600 []) 0 = 0 ∧
+      rejected (runK id false false 0 [p] [late] p u 600 []) 0 = 1 :=
+  ⟨allWF_of id _ _ _ ok_p, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
 
-/-- Variant 9 (`add` ignores the close): a late `supervise` succeeds (no flag). -/
+/-- Keyed mode, a call that is accepted: a root child (call 0) starts once and is not
+flagged. Part 1 is not vacuous on this run: `runsC` counts the start of call 0. -/
+theorem closedNoRun_sat_accepted :
+    (runK id true false 0 [p] [0] p u 600 []).halt = some (.done (.succeeded .unit)) ∧
+      rejectedC (runK id true false 0 [p] [0] p u 600 []) 0 = 0 ∧
+      runsC (runK id true false 0 [p] [0] p u 600 []) 0 = 1 :=
+  ⟨by decide +kernel, by decide +kernel, by decide +kernel⟩
+
+/-- Variant 9 (`add` ignores the close): a late `supervise` succeeds (no flag). Breaks part 2
+of the keyed statement. -/
 theorem closedNoRun_v9 : ¬ supClosedNoRunV 9 := by
   intro h
-  have hd : (run id false false 0 [p] [late] p u 600 [] 9).halt = some (.done (.succeeded .unit)) := by
+  have hd : (runK id false false 0 [p] [late] p u 600 [] 9).halt = some (.done (.succeeded .unit)) := by
     decide +kernel
-  have hr : rejected (run id false false 0 [p] [late] p u 600 [] 9) 0 = 0 := by decide +kernel
-  have := (h u id false false 0 [p] [late] p isOrder_id (by decide) (allWF_of id _ _ _ ok_p) 600 [] 0).2
+  have hr : rejected (runK id false false 0 [p] [late] p u 600 [] 9) 0 = 0 := by decide +kernel
+  have := (h u id false false 0 [p] [late] p isOrder_id (by decide) (allWF_of id _ _ _ ok_p) 600 [] 0 0).2
     hd rfl (by decide)
   omega
 

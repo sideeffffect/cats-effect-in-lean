@@ -8,7 +8,9 @@ Random inputs and random `PChoice` schedules (a fixed LCG; `preempt` with probab
 micro-step) for the six statements of `Props/Phase7/Supervisor.lean`, on Cats Effect v3.7.1
 (variant 0) and on the wrong variants of the mirror (`Std/Supervisor.lean`, `v ≠ 0`, not Cats
 Effect code). Statements 2 and 3 are checked in every state of a run (each prefix), the others in
-the final state. Two map orders: insertion order and its reverse.
+the final state. Statement 2 is checked on its own run of the keyed program `progK` (one key per
+`supervise` call, review batch 23 C2), with the same input and schedule; the tool also prints, for
+the record, how often the superseded per-index form fails. Two map orders: insertion order and its reverse.
 
 The hypotheses are evaluated (decision 53): every user program passes `WF.progOK supLib` with
 `H0 = []`; the user environment `u` returns closed programs that hold no handle.
@@ -123,10 +125,20 @@ def hypOK (x : Inp) : Bool :=
 def runOf (x : Inp) (i v : Nat) : List (Sched CounterMask) :=
   states (env (hoOf x.rev) x.ws x.ps x.b u) (prog x.aw x.r x.cv x.ws.length v) (sched i 400)
 
+/-- The states of the keyed program (statement 2, review batch 23 C2). -/
+def runKOf (x : Inp) (i v : Nat) : List (Sched CounterMask) :=
+  states (env (hoOf x.rev) x.ws x.ps x.b u) (progK x.aw x.r x.cv x.ws.length v) (sched i 400)
+
+/-- The number of `supervise` calls so far (keyed mode: length of `Ref` 5). -/
+def calls (s : Sched CounterMask) : Nat := (lst (s.liveHeap.refs.getD 5 .unit)).length
+
 def isDone (s : Sched CounterMask) : Bool := match s.halt with | some (.done _) => true | _ => false
 
 def bad1 (k : Nat) (s : Sched CounterMask) : Bool := isDone s && (List.range k).any (fun j => status s j == 1)
+/-- The first form of part 1 (per child index; superseded, review batch 23 C2). -/
 def bad2 (k : Nat) (s : Sched CounterMask) : Bool := (List.range k).any (fun j => rejected s j == 1 && runs s j != 0)
+/-- Part 1, keyed form (the registered statement): a rejected call whose child started. -/
+def bad2K (s : Sched CounterMask) : Bool := (List.range (calls s)).any (fun n => rejectedC s n == 1 && runsC s n != 0)
 def bad2b (ps : List Nat) (s : Sched CounterMask) : Bool :=
   s.halt == some (.done (.succeeded .unit)) &&
     (List.range ps.length).any (fun j => ps.getD j 0 == late && rejected s j != 1)
@@ -142,7 +154,7 @@ def bad6 (s : Sched CounterMask) : Bool := s.halt == some .blocked && (mapFibers
 /-- Violations of statements 1..6 over `n` runs of variant `v`; also hypothesis failures, done
 runs, blocked runs. -/
 def stats (n v : Nat) (b : Nat := 0) : Array Nat := Id.run do
-  let mut c : Array Nat := Array.replicate 10 0
+  let mut c : Array Nat := Array.replicate 12 0
   for i in [b:b+n] do
     -- statements 1, 2: any input (restart allowed)
     let x := inp i false false true
@@ -151,7 +163,13 @@ def stats (n v : Nat) (b : Nat := 0) : Array Nat := Id.run do
     let last := ss.getLastD (Sched.init counterMaskModel (.pure .unit))
     let k := x.ws.length
     if bad1 k last then c := c.modify 0 (· + 1)
-    if ss.any (bad2 k) || bad2b x.ps last then c := c.modify 1 (· + 1)
+    -- statement 2 (keyed, review batch 23 C2): its own run of `progK`, same input and schedule
+    let ssK := runKOf x i v
+    let lastK := ssK.getLastD (Sched.init counterMaskModel (.pure .unit))
+    if ssK.any bad2K || bad2b x.ps lastK then c := c.modify 1 (· + 1)
+    -- for the record: the first form (per index) on the plain run, and on the keyed run
+    if ss.any (bad2 k) || bad2b x.ps last then c := c.modify 10 (· + 1)
+    if ssK.any (bad2 k) then c := c.modify 11 (· + 1)
     if isDone last then c := c.modify 7 (· + 1)
     if last.halt == some .blocked then c := c.modify 8 (· + 1)
     -- statements 3, 6: no restart
@@ -185,12 +203,15 @@ def find12 (n b : Nat) : List String := Id.run do
     let x := inp i false false true
     let ss := runOf x i 0
     let last := ss.getLastD (Sched.init counterMaskModel (.pure .unit))
+    let ssK := runKOf x i 0
+    let lastK := ssK.getLastD (Sched.init counterMaskModel (.pure .unit))
     let k := x.ws.length
-    let a := ss.findIdx? (bad2 k)
+    let a := ssK.findIdx? bad2K
+    let aOld := ss.findIdx? (bad2 k)
     let p1 := bad1 k last
-    let p2b := bad2b x.ps last
-    if p1 || a.isSome || p2b then
-      out := out ++ [s!"seed {i}: s1 {p1}, 2a at state {a}, 2b {p2b}; halt {repr last.halt}; aw {x.aw} r {x.r} cv {x.cv} rev {x.rev} ps {x.ps} ws {repr x.ws} b {repr x.b}; status/runs/fins/rejected {(List.range k).map fun j => (status last j, runs last j, fins last j, rejected last j)}"]
+    let p2b := bad2b x.ps lastK
+    if p1 || a.isSome || p2b || aOld.isSome then
+      out := out ++ [s!"seed {i}: s1 {p1}, 2a (keyed) at state {a}, 2b {p2b}, old per-index 2a at state {aOld}; halt {repr last.halt}; aw {x.aw} r {x.r} cv {x.cv} rev {x.rev} ps {x.ps} ws {repr x.ws} b {repr x.b}; status/runs/fins/rejected {(List.range k).map fun j => (status last j, runs last j, fins last j, rejected last j)}; keyed calls (runsC, rejectedC) {(List.range (calls lastK)).map fun n => (runsC lastK n, rejectedC lastK n)}"]
   return out
 
 end SupSmoke
@@ -210,6 +231,7 @@ def main (args : List String) : IO UInt32 := do
     return 0
   let s0 := stats n 0 b
   IO.println s!"v3.7.1: violations 1..6 = {s0.extract 0 6}, 7 = {s0[9]!}, hypothesis failures {s0[6]!}, done {s0[7]!}, blocked {s0[8]!} (of {n})"
+  IO.println s!"statement 2, first form (per child index, superseded; not a check): plain runs {s0[10]!}, keyed runs (part 1) {s0[11]!}"
   if (s0.extract 0 7).any (· != 0) || s0[9]! != 0 then fail := true
   (← IO.getStdout).flush
   -- Phase 8 search mode (`supsmoke n b v0`): v3.7.1 only, seeds b..b+n-1
