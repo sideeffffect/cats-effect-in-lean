@@ -805,3 +805,7 @@
 - Verdicts: `core.IO.timeoutTo.uncancelableNoFallback` FAITHFUL (refuted, CE-0143); `core.IO.timeoutTo.uncancelableNoFallback.pos` HOLLOW (open; "always error" meets "token 0"); queue `seqSpec` notes accurate, last verdicts stand
 - Gate batch 8.7: PASS on C1 (CI on a1af71d), C2 (fix the `.pos` statement before a proof), C3 (paranoid runs on a commit with a1af71d); review 26 C1, C2 closed
 - Updated: methodology/phase8-search.md (verdicts, citations `IO.scala:840`, `GenTemporal.scala:86`, `:121`, safety-claim gotcha), methodology/phase8-proofs.md (Q2 frame limits), methodology/agent-workflow.md (review log), cats-effect/queue-model.md (CE-0143 verdicts, citations), index.md
+
+## [2026-12-15] ingest | Phase 8 batch 8.7 gate and batch 8.8 start
+- Added: raw/project-decisions/2026-12-15-phase8-batch8-start.md (decisions 87–88)
+- Updated: methodology/project-plan.md (review 27: batch 8.7 gate PASS on C1–C3; batch 8.8 = tracks N3 and Q3; K2 continues)
