@@ -784,3 +784,7 @@
 ## [2026-12-15] ingest | Phase 8 batch 8.7 start
 - Added: raw/project-decisions/2026-12-15-phase8-batch7-start.md (decisions 84–85)
 - Updated: methodology/project-plan.md (batch 8.6 gate PASS on C1; Phase 8 gate PASS on C1–C3; batch 8.7 = tracks Q2 and N2; hard memory cap)
+
+## [2026-12-15] ingest | Phase 8 batch 8.7, track Q2: queue decoder and child segments
+- Added: raw/project-decisions/2026-12-15-phase8-track-q2-notes.md
+- Updated: methodology/phase8-proofs.md (track Q2 section), lean/kernel-evaluation.md (queue decoder and child segments), index.md

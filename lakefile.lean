@@ -152,7 +152,10 @@ lean_lib HeavyProofs where
     -- root side of the Queue harness join protocol (no registry `thm` yet)
     `CatsEffectInLean.Proofs.Phase8.MChain,
     `CatsEffectInLean.Proofs.Phase8.MSymRun,
-    `CatsEffectInLean.Proofs.Phase8.JoinRoot]
+    `CatsEffectInLean.Proofs.Phase8.JoinRoot,
+    -- batch 8.7, track Q2: child-side queue script segments with a free capacity (msym_run_q,
+    -- import Lean; no registry `thm` yet)
+    `CatsEffectInLean.Proofs.Phase8.QueueChild]
 
 lean_exe audit_heavy where
   srcDir := "tools"
