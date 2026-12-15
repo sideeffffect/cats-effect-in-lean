@@ -62,3 +62,19 @@ thread). Our own declarations are not the problem.
 No kernel is dropped and no gate changed: the moved modules get the heavy checks (sandboxed build,
 axioms and no partial constant, `leanchecker`, and all six kernels in `paranoid-heavy.yml` with the
 heavy constants as export roots).
+
+## Verification (local, 16 hardware threads)
+
+- `lake check --paranoid` on the merged branch (contains `6ec2b33` and `2c07df1`): exit 0, 19:52 min,
+  all six kernels accept (lean4lean 78,791 declarations, con-leche and con-ron 78,794). Peak RSS per
+  process (sampled every 5 s): con-leche 11.5 GB, con-ron 7.7 GB, leanchecker-paranoid 3.5 GB,
+  nanoda 3.0 GB, leanchecker 2.9 GB, lean4lean 2.9 GB. Before the merge: same result, 17:37 min.
+- con-leche starts one worker per hardware thread. With `--jobs=4` (a GitHub runner has 4 vCPUs) on
+  the same export: 6.0 GB, 127 s.
+- `scripts/check_heavy_module.sh` on the 14 moved modules: OK (sandboxed builds, 1,248 constants, no
+  forbidden axiom, no partial or unsafe constant, `leanchecker`), 6 min. On `SemSeqSpec`, `ACSeqK0`,
+  `ACSeqK1`, `ACSeqSpec` (rebuilt with the new `sym_run`): OK, 54 min; build times 323 s, 1,427 s,
+  1,401 s, 1 s (before: 280 s, 1,244 s, 1,218 s on a less loaded machine).
+- Export of the 14 moved modules with their constants as roots (85 MB, 16,743 declarations;
+  `check_export_scope.py` OK): all six kernels accept (`scripts/run_kernel.sh`); nanoda 6.5 s,
+  0.5 GB.
