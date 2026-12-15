@@ -818,3 +818,7 @@
 ## [2026-12-15] ingest | Phase 8 batch 8.8, track Q3: exact blocking states, queue segments, frame problem
 - Added: raw/project-decisions/2026-12-15-phase8-track-q3-notes.md
 - Updated: methodology/phase8-proofs.md (Track Q3 section, See Also), lean/kernel-evaluation.md (autoImplicit trap, `intMax` evaluation, `¬ P` for stuck `decide`), index.md
+
+## [2026-12-15] ingest | Review batch 28: Phase 8 batch 8.8 gate (tracks N3 and Q3)
+- Added: raw/project-decisions/2026-12-15-review-batch-28-notes.md, review/2026-12-15-review-batch-28.md
+- Updated: cats-effect/queue-model.md (`.pos` still HOLLOW: always-fatal wrong function), cats-effect/deferred-model.md (Review section: D1 FAITHFUL), cats-effect/bracket-model.md (G1 FAITHFUL), methodology/phase8-search.md (verdicts, gotcha on skipped summary kinds), methodology/phase8-proofs.md (Q3 verdict, fixed parts, plan additions), methodology/agent-workflow.md (review log line), index.md

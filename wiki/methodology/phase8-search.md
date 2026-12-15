@@ -1,7 +1,7 @@
 # Phase 8 search: batch 8.1 track E (open entries, three candidates), batch 8.2 track G (follow-ups, gap search), batch 8.3 track R (search repair), batch 8.6 track N and batch 8.7 track N2 (new candidates) (2026-12-15)
 
 > Sources: Cats Effect v3.7.1 source (`IOFiber.scala`, `IOSuite.scala`, `MonadCancel.scala`), the Lean model, the search tools in `tools/`, reproducers `reproducers/CE-0140`, `reproducers/CE-0141`, read-only `gh search` on typelevel/cats-effect
-> Raw: [Review batch 27 notes](../../raw/project-decisions/2026-12-15-review-batch-27-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [Phase 8 track R logs](../../raw/project-decisions/2026-12-14-phase8-track-r-logs.md)
+> Raw: [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md), [Review batch 27 notes](../../raw/project-decisions/2026-12-15-review-batch-27-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [Phase 8 track R logs](../../raw/project-decisions/2026-12-14-phase8-track-r-logs.md)
 
 ## Overview
 
@@ -190,6 +190,8 @@ Raw: [track N3 notes](../../raw/project-decisions/2026-12-15-phase8-track-n3-not
 
 Details: [Queue and timeout model](../cats-effect/queue-model.md) (C2), [Deferred model](../cats-effect/deferred-model.md) (D1), [guarantee and bracket model](../cats-effect/bracket-model.md) (G1). Smoke and real-library counts: the raw note.
 
+Review batch 28 ([review](../../review/2026-12-15-review-batch-28.md)): `.pos` (restated) HOLLOW, narrow: a `timeoutTo` that always throws a fatal error meets it (`fatal`/`uncaught`/`aborted` summaries are not compared); fix before any proof (C2). `core.IODeferred.completeOnceWakesAll` FAITHFUL (open; citation `Deferred.scala:33-41`). `core.IO.guarantee.unitBracket` FAITHFUL (open; `WellFormed f` is a type invariant). Review 27 C2 closed in its letter, N1/N2 fixed. Batch 8.8 gate PASS on C1–C3.
+
 ## Gotchas
 
 - A kernel `decide` over an exact outcome set grows fast with `cede`s: the first CE-0141 witness (`cede >> raise`, a 3-`cede` continuation) went over 25 GB. A failing effect with no `cede` gave 430 states.
@@ -208,6 +210,7 @@ Details: [Queue and timeout model](../cats-effect/queue-model.md) (C2), [Deferre
 - An exact-set tool (`twinsmoke`) is slow: about 7 min per 100 law samples at depth 3 (bound 3000).
 - Comparing two programs' results needs the names of runtime objects erased: a fiber handle in a result has another id when the other program allocates more fibers (track N3, `resultKey`).
 - A sampled existential check ("some run of the other program has this result") gives false misses for rare schedules: escalate (many more schedules) before reporting a miss (track N3: 4 false misses in 83,000 seeds without escalation).
+- A comparison that skips some summary kinds (`fatal`, `uncaught`, `aborted`) for an observation-cut reason leaves a wrong function that always ends in a skipped kind: check the wrong-function test once per skipped kind (review batch 28).
 - A free fuel variable in a run lemma (`f + 7`) needs one more fuel step than the halt (`runSchedState` matches on the fuel before it checks `halt`), and the elaborator's `rfl` on a long run needs a higher `maxHeartbeats` (track N3, `src7_nil`).
 
 ## See Also

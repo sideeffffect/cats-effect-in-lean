@@ -1,7 +1,7 @@
 # Deferred model (complete once, no lost wake-up)
 
 > Sources: Cats Effect source at v3.7.1 (`core/shared/src/main/scala/cats/effect/IODeferred.scala:21-80`, `IO.scala:1824`, `kernel/shared/src/main/scala/cats/effect/kernel/Deferred.scala:29-48`, `:90-190`, `:243-254`); own Lean work and scala-cli runs, 2026-12-15
-> Raw: [Phase 8 track N3 notes](../../raw/project-decisions/2026-12-15-phase8-track-n3-notes.md)
+> Raw: [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md), [Phase 8 track N3 notes](../../raw/project-decisions/2026-12-15-phase8-track-n3-notes.md)
 
 ## Overview
 
@@ -28,6 +28,10 @@
 
 - `AsyncDeferred` (`Deferred.scala:90-190`, a `Ref` of a state with a `LongMap` of readers): used by `Deferred.unsafe[F: Async]`, `Deferred.in` and by `Deferred[F]` for an `F` whose `deferred` is the kernel default. No Lean mirror. The real-library smoke runs the same harness on both implementations.
 - Wake order: `IODeferred` calls the callback stack newest first; `AsyncDeferred` calls the readers in id order. No order is promised, and the claim does not depend on it.
+
+## Review
+
+Review batch 28 ([review](../../review/2026-12-15-review-batch-28.md)): `core.IODeferred.completeOnceWakesAll` FAITHFUL (statement; open). The `get`/`complete` mirror is the reviewed `IODeferred` runtime mirror (`IO.deferredGetOf` = `cell.get()` at call time, `IODeferred.scala:71`); `HasCompleter` is a documented precondition (`get` on an empty `Deferred` blocks); cancel of a waiting getter is in the schedule space; kernel wrong functions pass. Citation slip: the class-doc sentences are at `Deferred.scala:33-41`, not `:32-40`.
 
 ## Gotchas
 
