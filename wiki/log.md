@@ -752,3 +752,9 @@
 - Updated: methodology/phase8-proofs.md (track P4 section: `MultiFiber.outcomes_of_spec`, non-vacuity `outcomes_of_good_via_spec`, `MStep` toolkit; limits: start-then-join `Spec` instance missing, `twinSeq` unbounded pair at 2^31 - 1 offers), cats-effect/supervisor-model.md (variant 13, `closedNoRun_v13`, SupervisorWitness 6:11)
 - Index: phase8-proofs and supervisor-model entries updated
 - Merged track K (8e5ffce) early; MultiFiber moved to HeavyProofs and heavyModules (imports SingleFiber, heavy since track K)
+
+## [2026-12-15] review | Review batch 25: Phase 8 batch 8.5 gate (tracks K, P4) and Phase 8 gate
+- Added: review/2026-12-15-review-batch-25.md, raw/project-decisions/2026-12-15-review-batch-25-notes.md
+- Updated: methodology/phase8-proofs.md (MultiFiber timer limit, N1; twinSeq unbounded pair is a Scala code-level difference, candidate note, N2), methodology/agent-workflow.md (review log line)
+- Index: phase8-proofs entry updated
+- Verdicts: 4 rows FAITHFUL; track K not a gate weakening; batch 8.5 PASS on C1; Phase 8 gate PASS on C1-C3
