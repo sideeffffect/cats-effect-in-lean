@@ -180,6 +180,17 @@ Not proven; both queue `seqSpec` rows stay open. The frame problem of track Q3 i
 - `Proofs/Phase8/QueueFam.lean` (heavy, about 60 s): 11 non-blocking child ops; `take` on empty (`takeA_F`, `takeB_F`, `takeC_F`); `offer` on a full bounded queue (`offerA_F`, `offerB_F`, `offerC_F`); root join `jp1` → `jp8` (`jpA_F`, `jpB_F`, `jpC_F`).
 - **Still missing**: frame forms of the Synchronous ops, `cede`, child start/end, done-during-join, drain and root start; the coupling invariant (root view ∧ child view, `ready.Nodup`, ready entries = fibers at ready positions, join-protocol state, spec bookkeeping); the `Spec` instance. Lean findings: [kernel evaluation](../lean/kernel-evaluation.md#family-chains-and-fsym_run-track-q4-phase-8).
 
+## Track Q5: remaining frame forms and the coupling design (batch 8.10)
+
+Not proven; both queue `seqSpec` rows stay open. Step 1 (all segments in frame form) is complete; step 2 has its reusable parts and a design; step 3 (the `Spec` instance) is not started.
+
+- `Proofs/Phase8/QueueFam2.lean` (heavy, 24 s): `cede`, the `Synchronous` ops (blocking `offer`/`take` cut at the two allocations), the three end-of-script steps, the root while the child is live (`RFr`), the root after the child is done (`PFr`: done-during-join, drain), the root start (`AFr`, 5 kinds), `run()` of the new child and of the woken root at any frame. Tactic `fsym_step` (one symbolic `MStep`).
+- `Proofs/Phase8/FamFrame.lean` (heavy): a transparent family's shared fields are the frame's (`trC_eq`, `trR_heap`); `pauseEntry` (the entry after a preemption or an auto-yield) and its `run()` at any later world gives the same family at the new frame (`trC_resume`, `trR_resume`, `trP_resume`, `trA_resume`).
+- `Proofs/Phase8/QueueSpecSteps.lean` (light): spec bookkeeping `BK` and its moves (`bk_step`, `bk_block`, `bk_end`).
+- **The root reads the child at three positions only**: `j0` (outcome), `jp4` (`joinReg`: outcome and registration in one step), `jp7` (`contGet`: CAS, `suspended`, `IO.endFiber` in one step). Every root chain has no precondition or starts at one of them, so a child step never breaks a precondition in the middle of a chain (review 29 N7). The 4th root start step forks the child and lands at `j0`.
+- **Cells are owned**: child cells have `fiber = 1`, the root's has `fiber = 0`; only the child's `done` writes the root's cell. So `HasCell c` and `conts[ci] = cell0` survive the other fiber, and `c ≠ ci`.
+- Coupling design (child states new / at a family / ceded / blocked / done; root states A / R / wait / woken / P / done; join protocol pre / cell / reg / wait / res / post), the lemma for each `Spec` obligation, and the precise gap: [track Q5 notes](../../raw/project-decisions/2026-12-15-phase8-track-q5-notes.md). Estimate: 1500–3000 lines of case analysis, no new tactic. Lean findings: [kernel evaluation](../lean/kernel-evaluation.md#frame-forms-and-fsym_step-track-q5-phase-8).
+
 ## Limits
 
 - The fixed-run method needs one closed run. The track P2/P3 method covers scripts of any length over all schedules, but only for one fiber (user code as a behaviour table is fine, track P3).

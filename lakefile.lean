@@ -163,7 +163,10 @@ lean_lib HeavyProofs where
     -- tactic (import Lean), child ops as family chains (no registry `thm` yet)
     `CatsEffectInLean.Proofs.Phase8.FamChain,
     `CatsEffectInLean.Proofs.Phase8.FamSymRun,
-    `CatsEffectInLean.Proofs.Phase8.QueueFam]
+    `CatsEffectInLean.Proofs.Phase8.QueueFam,
+    -- batch 8.10, track Q5: the remaining segments as family chains (import Lean)
+    `CatsEffectInLean.Proofs.Phase8.QueueFam2,
+    `CatsEffectInLean.Proofs.Phase8.FamFrame]
 
 lean_exe audit_heavy where
   srcDir := "tools"

@@ -843,6 +843,10 @@
 - Added: raw/project-decisions/2026-12-15-phase8-batch10-start.md (decisions 91–92)
 - Updated: methodology/project-plan.md (review 29: batch 8.9 gate PASS on C1–C2; batch 8.10 = tracks N5 and Q5); bugs/CE-0144.yaml (review 29 N1 citation: `IOLocalLens` at `IOLocal.scala:315-343`)
 
+## [2026-12-15] ingest | Phase 8 batch 8.10, track Q5 (queue seqSpec: frame forms, coupling design)
+- Added: raw/project-decisions/2026-12-15-phase8-track-q5-notes.md
+- Updated: methodology/phase8-proofs.md (Track Q5 section), lean/kernel-evaluation.md (frame forms and `fsym_step`), index.md
+
 ## [2026-12-15] ingest | Phase 8 batch 8.10, track N5: user-code call audit, CE-0145
 - Added: raw/project-decisions/2026-12-15-phase8-track-n5-audit.md, raw/project-decisions/2026-12-15-phase8-track-n5-notes.md
 - Updated: cats-effect/resource-use-both-model.md (CE-0145 section, `rThrow` difftest counts), methodology/phase8-search.md (batch 8.10 track N5 section, strict-argument gotcha), methodology/difftest-program-format.md (`rThrow`), cats-effect/iolocal-model.md and cats-effect/resource-model.md (See Also), index.md
