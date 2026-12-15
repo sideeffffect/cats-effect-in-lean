@@ -766,3 +766,7 @@
 ## [2026-12-15] ingest | Phase 8 batch 8.6 track Q (root side of start-then-join)
 - Added: raw/project-decisions/2026-12-15-phase8-track-q-notes.md
 - Updated: methodology/phase8-proofs.md (track Q section: JoinRoot theorems, tools, open parts, twinSeq reproducer memory), lean/kernel-evaluation.md (msym_run, msym_eq, projection blockers, parse workaround), index.md
+
+## [2026-12-15] ingest | Phase 8 batch 8.6 track Q continuation (child side probe)
+- Added: raw/project-decisions/2026-12-15-phase8-track-q-continuation-notes.md
+- Updated: methodology/phase8-proofs.md (child offer with free frame works for cap 1; free capacity blocks the decoder: blocker), index.md
