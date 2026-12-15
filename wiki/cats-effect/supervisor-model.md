@@ -1,7 +1,7 @@
 # Supervisor model
 
 > Sources: Cats Effect v3.7.1 (`std/.../Supervisor.scala`, `kernel/.../Resource.scala:156-208`, `:849-920`, `kernel/.../Sync.scala:38-39`, `std/.../Dispatcher.scala:254`); cats-core 2.13.0 (`list.scala`, `Chain.scala:1190-1234`, `Parallel.scala:296-299`, `Foldable.scala:603-604`, `Traverse.scala:299-309`); own Lean, difftest and smoke runs, 2026-11-25
-> Raw: [Track V notes](../../raw/cats-effect/2026-11-25-track-v-supervisor-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track S notes](../../raw/project-decisions/2026-12-15-phase8-track-s-notes.md)
+> Raw: [Track V notes](../../raw/cats-effect/2026-11-25-track-v-supervisor-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track S notes](../../raw/project-decisions/2026-12-15-phase8-track-s-notes.md), [review batch 24 notes](../../raw/project-decisions/2026-12-15-review-batch-24-notes.md)
 
 ## Overview
 
@@ -95,6 +95,7 @@ Review batch 23, C2. The harness has a keyed mode, used only by statement 2.
 - Kernel (`SupervisorWitness`, 4:50, 2.5 GB): `closedNoRun_sat` (a late call is rejected and never runs), `closedNoRun_sat_accepted` (an accepted call: `runsC 0 = 1`), `closedNoRun_v9` (breaks part 2).
 - `supsmoke 6000 11000000 v0`: 0 violations of all 7 statements. The old form fails in 13 runs, the same 13 seeds as track R. On each of the 13 seeds the keyed form holds.
 - Status: `open`. It counts as HOLLOW until the next review judges the new statement.
+- Review batch 24: the keyed statement is FAITHFUL (open). The keyed arms equal the plain arms plus the cells 5 and 6; a restart keeps the key (it is a field of `srcK s j n`). Part 2 breaks by kernel (`closedNoRun_v9`). Part 1 breaks only by reading: a `supervise` that runs `fa` without the `insertResult` gate (`SV:304-311`) starts the child, then raises. No mirror variant does this yet (review 24 N2).
 - N7 (`supNoLeak` shares the status cell of child `j` between calls) is not changed. The keyed mode can serve a restatement later.
 
 ## See Also
@@ -107,4 +108,5 @@ Review batch 23, C2. The harness has a keyed mode, used only by statement 2.
 - [Agent workflow and review protocol](../methodology/agent-workflow.md)
 - [Phase 8 search](../methodology/phase8-search.md) (track R reruns with the repaired schedules)
 - [Review batch 23](../../review/2026-12-14-review-batch-23.md) (`closedNoRun` HOLLOW until restated)
+- [Review batch 24](../../review/2026-12-15-review-batch-24.md) (keyed `closedNoRun` FAITHFUL; part 1 wrong function by reading only)
 - [Phase 7 batch 7.2 gate report](../methodology/phase7-batch2-gate-report.md) (review batch 16: gate FAIL, B1)
