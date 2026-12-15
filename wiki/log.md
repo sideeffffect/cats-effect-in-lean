@@ -736,3 +736,7 @@
 - Added: review/2026-12-15-review-batch-24.md, raw/project-decisions/2026-12-15-review-batch-24-notes.md
 - Updated: methodology/phase8-proofs.md (twinSeq plan needs a halting run per side; review verdict), cats-effect/supervisor-model.md (keyed closedNoRun FAITHFUL; part 1 wrong function by reading only), methodology/agent-workflow.md (review log), index.md
 - 2 FAITHFUL (proven: AtomicCell.seqSpec; open: Supervisor.closedNoRun restated). Review 23 C1-C3 closed, C4 open and tightened. Batch 8.4 gate PASS on C1 (CI on 6ec2b33). Phase 8 gate PASS on C1 and C4.
+
+## [2026-12-15] ingest | Paranoid default failures; Phase 8 batch 8.5 start
+- Added: raw/project-decisions/2026-12-15-paranoid-default-failures.md, raw/project-decisions/2026-12-15-phase8-batch5-start.md (decisions 80–81)
+- Updated: methodology/project-plan.md (batch 8.4 gate PASS on C1; Phase 8 gate PASS on C1, C4; batch 8.5 = tracks K and P4)
