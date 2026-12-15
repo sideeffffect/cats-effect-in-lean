@@ -795,3 +795,7 @@
 
 ## [2026-12-15] lint | after track N2
 - check_wiki.py run; see the commit
+
+## [2026-12-15] ingest | Phase 8 batch 8.7, track Q2: queue decoder and child segments
+- Added: raw/project-decisions/2026-12-15-phase8-track-q2-notes.md
+- Updated: methodology/phase8-proofs.md (track Q2 section), lean/kernel-evaluation.md (queue decoder and child segments), index.md

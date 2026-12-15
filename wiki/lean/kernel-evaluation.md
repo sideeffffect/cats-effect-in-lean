@@ -102,6 +102,12 @@ Found while proving `acSeqSpec` (2026-12-14, [Phase 8 proofs](../methodology/pha
 - Hypothesis rewrites match only the exact blocker. A projection of a free structure (`c.outcome`) does not match: write the value as an update (`{ c with outcome := some oc }`).
 - A multi-line structure literal in a `do` block `let`, or `{ x with a := .., b := .. }` over two lines in a theorem statement, can fail to parse ("expected '}'"). Put it on one line or in a `def`.
 
+## Queue decoder and child segments (track Q2, Phase 8)
+
+- Keep a decoded object id free. With `o = objId k cap s` and a free `cap`, the kernel evaluates `Obj.ofId? o` by the pairing arithmetic of `valToNat` (33 GB in a symbolic run; more than 13 GB even for a `rw` proof of `famOf (objId k cap s) = some .abs`, because the kernel compares the unfolded match with the goal by lazy delta). Use a free `o` with the decoder equations as hypotheses, and prove the equations once for the real id (`QueueDec`), with `famOf` derived from `Obj.ofId?` on a free id.
+- An explicit target that holds `scriptIO o 0 rest` (free `rest`) does not match the run: the run has the kernel form `List.rec ... rest`. Run to a metavariable for the exact step count, then `cases rest <;> rfl` (`QueueChild.chain_eq`); plain `rfl` fails because the `brecOn` form and the plain `List.rec` are not definitionally equal for a free list.
+- A value `listV (a :: q)` in the state blocks: the kernel unfolds `unlistV` by structural recursion before `unlistV_listV` can match. Use a free state value with a decoder hypothesis (`St.ofVal? sv = some ...`).
+
 ## Open points
 
 - `decide_cbv` memory grows with state size (7 GB at 48,000 three-fiber states). Large real states may need a compact state encoding or symmetry reduction.

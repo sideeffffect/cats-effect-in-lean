@@ -105,7 +105,24 @@ Tools: `MChain` (chains of `MStep`), `msym_run n` (the `sym_run` driver for the 
 
 Still open: the child side (each queue kind's script as `MStep` chains with a free frame for `conts`, `handles`, `ready`), the coupling invariant (callback registered, cell state, ready list), the `Spec` instance, and decoder copies with equality proofs for a free capacity. The rows `std.Queue.{Concurrent,Async}.seqSpec`, `std.Dequeue.seqSpec`, `std.PQueue.seqSpec`, `std.Queue.twinSeq` stay open. The `twinSeq` unbounded pair stays a candidate: a reproducer needs about 2^31 list cells (about 48 GB), above the 20 GB memory rule.
 
-Continuation (child side probe, scratch files only: not in the repository and not checked by CI; review batch 26): a child `offer` on `boundedConc 1` runs by `msym_run` with a free frame (9 steps; needs `unlistV_listV` in the profile). With a free capacity the run does not finish (33 GB after 6 min): the queue object id with a free `cap` blocks `Obj.ofId?` and `famOf`. **Blocker** for the rows over all capacities: an abstract queue-object decoder in the symbolic run (as `decM` / `decB` for Mutex and Bracket), with an equality proof for the real decoder. A single concrete instance (one `k`, one `s`) is cheaper with the certificate method (`outcomesP_iff_of_cert`) than with a `Spec`.
+Continuation (child side probe, scratch files only: not in the repository and not checked by CI; review batch 26): a child `offer` on `boundedConc 1` runs by `msym_run` with a free frame (9 steps; needs `unlistV_listV` in the profile). With a free capacity the run does not finish (33 GB after 6 min): the queue object id with a free `cap` blocks `Obj.ofId?` and `famOf`. **Blocker** (solved in batch 8.7, track Q2, see below) for the rows over all capacities: an abstract queue-object decoder in the symbolic run (as `decM` / `decB` for Mutex and Bracket), with an equality proof for the real decoder. A single concrete instance (one `k`, one `s`) is cheaper with the certificate method (`outcomesP_iff_of_cert`) than with a `Spec`.
+
+## Track Q2: the queue decoder and child segments (batch 8.7)
+
+The free-capacity blocker of track Q is solved without a change of the tactic. The queue object is a free id `o`; its two decoder equations (`QueueDec.DecQ`: `Obj.ofId? o = some (.abs k cap 0)`, `famOf o = some .abs`) are hypotheses of the goal, and `msym_run` rewrites each decoder call with them. `QueueDec.decQ_objId` proves the equations for the real object `objId k cap s` for every `k`, `cap`, `s` (light module; also `decS_syncObjId` for `Synchronous`). No decoder copy.
+
+`Proofs/Phase8/QueueChild.lean` (heavy, 48 s, 1.7 GB) proves child op segments with a free frame (resume tag, callbacks, fiber table, heap except `refs`), free `cap` and free contents:
+
+| Theorem | Op and branch |
+|---|---|
+| `probe_offer_cap1`, `probe_offer_cap` | review 26 probe, committed: `offer` on `boundedConc 1` and on `boundedConc cap` (`0 < cap`), real object id |
+| `offer_room`, `tryOffer_room` | room (`n < cap`), any kind |
+| `tryOffer_full_bounded`, `offer_full_dropping`, `tryOffer_full_dropping` | full, contents unchanged |
+| `offer_full_circular`, `tryOffer_full_circular` | full circular buffer: head dropped, element appended |
+| `take_some`, `tryTake_some`, `tryTake_none`, `size_op` | take side |
+| `offer_full_bounded_blocks`, `take_empty_blocks` | the child suspends; no task enqueued |
+
+Still open for `std.Queue.Concurrent.seqSpec`: the end of the script (the child `done` runs the join callback), `cede`, the `Synchronous` segments, the root join paths where the child finishes during the join, the root drain loop, the coupling invariant and the `Spec` instance. Lean findings: [kernel evaluation](../lean/kernel-evaluation.md#queue-decoder-and-child-segments-track-q2-phase-8).
 
 ## Real-library check
 
@@ -151,4 +168,5 @@ Continuation (child side probe, scratch files only: not in the repository and no
 - [Review batch 22](../../review/2026-12-14-review-batch-22.md)
 - [Review batch 23](../../review/2026-12-14-review-batch-23.md): both track P2 rows FAITHFUL (proven; one fiber, no user code); the `SeqEnv` decoder copies have equality proofs (`BP.callP_eq`, `MP.callP_eq`, `go_succP`, `go_libP`), so they are not a second model
 - [Supervisor model](../cats-effect/supervisor-model.md) (track P4: variant 13)
+- Raw notes of track Q2: `raw/project-decisions/2026-12-15-phase8-track-q2-notes.md`
 - [Review batch 24](../../review/2026-12-15-review-batch-24.md): `std.AtomicCell.seqSpec` FAITHFUL (proven; one fiber, user code = behaviour table); segment hypotheses come from the split of `stepSpec`; the `twinSeq` plan needs a halting run per side (N3)
