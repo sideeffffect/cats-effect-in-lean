@@ -809,3 +809,7 @@
 ## [2026-12-15] ingest | Phase 8 batch 8.7 gate and batch 8.8 start
 - Added: raw/project-decisions/2026-12-15-phase8-batch8-start.md (decisions 87–88)
 - Updated: methodology/project-plan.md (review 27: batch 8.7 gate PASS on C1–C3; batch 8.8 = tracks N3 and Q3; K2 continues)
+
+## [2026-12-15] ingest | Phase 8 batch 8.8, track Q3: exact blocking states, queue segments, frame problem
+- Added: raw/project-decisions/2026-12-15-phase8-track-q3-notes.md
+- Updated: methodology/phase8-proofs.md (Track Q3 section, See Also), lean/kernel-evaluation.md (autoImplicit trap, `intMax` evaluation, `¬ P` for stuck `decide`), index.md
