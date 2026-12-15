@@ -859,6 +859,14 @@
 - Added: raw/project-decisions/2026-12-15-phase8-batch11-start.md (decisions 93–94)
 - Updated: methodology/project-plan.md (review 30: batch 8.10 gate PASS on C1–C2; batch 8.11 = tracks Q6, N6, T1), methodology/phase8-search.md (audit X3 also at `Resource.scala:509` and `mapK`)
 
+## [2026-12-15] ingest | Track T1: faster difftest self-test
+- Added: raw/project-decisions/2026-12-15-track-t1-selftest-speed.md (profile, changes, hash evidence, timings)
+- Updated: methodology/differential-testing.md (self-test time; section "Self-test speed, track T1"), index.md
+
+## [2026-12-15] ingest | Track T1 gate check (decision 94)
+- Added: raw/project-decisions/2026-12-15-track-t1-gate-check.md (PASS; residual risk: hang timeout under load fails loudly)
+- Updated: .github/workflows/ci.yml comment (self-test about 30 s)
+
 ## [2026-12-15] ingest | Phase 8 track Q6: std.Queue.Concurrent.seqSpec proven
 - Added: raw/project-decisions/2026-12-15-phase8-track-q6-notes.md
 - Updated: methodology/phase8-proofs.md (Track Q6 section), lean/kernel-evaluation.md (coupling proof findings), cats-effect/queue-families-model.md (status), index.md

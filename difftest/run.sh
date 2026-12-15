@@ -20,4 +20,6 @@ fi
 # `Supervisor` state) then follows insertion order, the same in every batch and JVM; with the
 # default (a per-thread sequence) it depended on the earlier cases of the batch (track P7D,
 # 2026-11-25: self-test prefix violations, CasesSuite failures of supervisor.jsonl on main)
-exec java -XX:+UnlockExperimentalVMOptions -XX:hashCode=2 -cp "$(cat "$cp_file")" cats.effect.difftest.Main "${args[@]}"
+# DIFFTEST_JAVA_OPTS: extra JVM options (selftest.py: C1 only, for short runs)
+# shellcheck disable=SC2086
+exec java ${DIFFTEST_JAVA_OPTS:-} -XX:+UnlockExperimentalVMOptions -XX:hashCode=2 -cp "$(cat "$cp_file")" cats.effect.difftest.Main "${args[@]}"
