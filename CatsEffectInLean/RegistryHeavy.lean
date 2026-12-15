@@ -78,7 +78,11 @@ def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
   `CatsEffectInLean.Proofs.Phase8.MutexSeqSpec,
   `CatsEffectInLean.Proofs.Phase8.SyncHandoff,
   -- batch 8.5, track P4: MultiFiber.outcomes_of_spec (imports SingleFiber, heavy since track K)
-  `CatsEffectInLean.Proofs.Phase8.MultiFiber]
+  `CatsEffectInLean.Proofs.Phase8.MultiFiber,
+  -- batch 8.6, track Q: MChain, msym_run / msym_eq (import Lean), Queue harness join root
+  `CatsEffectInLean.Proofs.Phase8.MChain,
+  `CatsEffectInLean.Proofs.Phase8.MSymRun,
+  `CatsEffectInLean.Proofs.Phase8.JoinRoot]
 
 /-- The heavy registry. -/
 def registryHeavy : List Entry := [

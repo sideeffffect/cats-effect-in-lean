@@ -1,7 +1,7 @@
-# Phase 8 tracks P, P2, P3 and P4: settling open entries by proof (2026-12-14)
+# Phase 8 tracks P, P2, P3, P4 and Q: settling open entries by proof (2026-12-14)
 
-> Sources: Lean model and proofs (`Proofs/Phase8/SyncHandoff*.lean`, `SingleFiber*.lean`, `SeqEnv.lean`, `SymRun.lean`, `MutexSeqSpec.lean`, `SemSeqSpec.lean`, `ACEnv.lean`, `SymRunAC.lean`, `ACSeq*.lean`, `MultiFiber.lean`), `spikes/mutex-seq/MutexSeqCheck.scala`, `spikes/sem-seq/SemSeqCheck.scala`, `spikes/atomiccell-seq/AtomicCellSeqCheck.scala`, Cats Effect v3.7.1 `std/shared/src/main/scala/cats/effect/std/Queue.scala:139-148, :274-290, :347-353`, the real-library check `spikes/sync-handoff/HandoffCheck.scala`
-> Raw: [Review batch 25 notes](../../raw/project-decisions/2026-12-15-review-batch-25-notes.md), [Track P4 notes](../../raw/project-decisions/2026-12-15-phase8-track-p4-notes.md), [Review batch 24 notes](../../raw/project-decisions/2026-12-15-review-batch-24-notes.md), [Track P3 AtomicCell proof notes](../../raw/project-decisions/2026-12-15-phase8-track-p3-atomiccell-proof-notes.md), [Track P2 Mutex proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p2-mutex-proof-notes.md), [Track P2 Semaphore proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p2-semaphore-proof-notes.md), [Track P ranking](../../raw/project-decisions/2026-12-14-phase8-track-p-ranking.md), [Track P proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md)
+> Sources: Lean model and proofs (`Proofs/Phase8/SyncHandoff*.lean`, `SingleFiber*.lean`, `SeqEnv.lean`, `SymRun.lean`, `MutexSeqSpec.lean`, `SemSeqSpec.lean`, `ACEnv.lean`, `SymRunAC.lean`, `ACSeq*.lean`, `MultiFiber.lean`, `MChain.lean`, `MSymRun.lean`, `JoinRoot.lean`), `spikes/mutex-seq/MutexSeqCheck.scala`, `spikes/sem-seq/SemSeqCheck.scala`, `spikes/atomiccell-seq/AtomicCellSeqCheck.scala`, Cats Effect v3.7.1 `std/shared/src/main/scala/cats/effect/std/Queue.scala:139-148, :274-290, :347-353`, the real-library check `spikes/sync-handoff/HandoffCheck.scala`
+> Raw: [Track Q notes](../../raw/project-decisions/2026-12-15-phase8-track-q-notes.md), [Review batch 25 notes](../../raw/project-decisions/2026-12-15-review-batch-25-notes.md), [Track P4 notes](../../raw/project-decisions/2026-12-15-phase8-track-p4-notes.md), [Review batch 24 notes](../../raw/project-decisions/2026-12-15-review-batch-24-notes.md), [Track P3 AtomicCell proof notes](../../raw/project-decisions/2026-12-15-phase8-track-p3-atomiccell-proof-notes.md), [Track P2 Mutex proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p2-mutex-proof-notes.md), [Track P2 Semaphore proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p2-semaphore-proof-notes.md), [Track P ranking](../../raw/project-decisions/2026-12-14-phase8-track-p-ranking.md), [Track P proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md)
 
 ## Overview
 
@@ -89,6 +89,21 @@ Non-vacuity: `sfSpec` builds a `Spec` from the hypotheses of `SingleFiber.outcom
 Module status: heavy (`HeavyProofs`, `heavyModules`), because it imports `SingleFiber`, which is heavy since track K. Build 1.7 s, 0.8 GB; no `partial` constant.
 
 Not done: a `Spec` instance for the queue harness (start one child, then join it). See [Limits](#limits).
+
+## Track Q: the root side of start-then-join (batch 8.6)
+
+`Proofs/Phase8/JoinRoot.lean` proves the root part of the Queue harness join for any frame (free root resume tag, idle fiber entry, child entry, heap):
+
+| Theorem | Path |
+|---|---|
+| `j0_to_j8` | child not done: 8 `MStep`s to `contGet` suspended; one new cont cell (`waiting`), `handles + 1`, callback `(h.handles, join s)` on the child |
+| `rootWoken_resume` | `resume` after the callback woke the root: `joined (0, a)`, then `joinNext` on `[]` |
+| `j0_done` | child done before the join: `joined` at once |
+| `jn_to_cn` | empty join list, done child: the cancel list is empty; the drain (kind-specific) starts |
+
+Tools: `MChain` (chains of `MStep`), `msym_run n` (the `sym_run` driver for the queue environment; builds `MStep` proofs, stops at an explicit target), `msym_eq` (one equation, for example a `resume`). All three modules are heavy.
+
+Still open: the child side (each queue kind's script as `MStep` chains with a free frame for `conts`, `handles`, `ready`), the coupling invariant (callback registered, cell state, ready list), the `Spec` instance, and decoder copies with equality proofs for a free capacity. The rows `std.Queue.{Concurrent,Async}.seqSpec`, `std.Dequeue.seqSpec`, `std.PQueue.seqSpec`, `std.Queue.twinSeq` stay open. The `twinSeq` unbounded pair stays a candidate: a reproducer needs about 2^31 list cells (about 48 GB), above the 20 GB memory rule.
 
 ## Real-library check
 

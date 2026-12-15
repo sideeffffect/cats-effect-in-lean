@@ -1,7 +1,7 @@
 # Kernel evaluation of the model
 
 > Sources: own spike `spikes/kernel_eval/` (toy fiber interpreter), Lean v4.35.0, 2026-11-10; Lean reference manual (decide, cbv, decide_cbv); Lean source `Lean/Meta/Tactic/Cbv/Main.lean`, `Lean/Meta/Sym/Simp/SimpM.lean` at v4.35.0
-> Raw: [Kernel-eval spike notes](../../raw/lean-tooling/2026-11-10-kernel-eval-spike-notes.md); [decide / cbv / vcgen](../../raw/lean-tooling/lean-reference-tactics-decide-cbv-vcgen.md); [Local experiments](../../raw/lean-tooling/2026-11-10-local-experiments-lean-v4-35-0.md); [Track P7D mirror notes](../../raw/cats-effect/2026-11-25-track-p7d-mirror-notes.md); [Track P proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md)
+> Raw: [Track Q notes](../../raw/project-decisions/2026-12-15-phase8-track-q-notes.md), [Kernel-eval spike notes](../../raw/lean-tooling/2026-11-10-kernel-eval-spike-notes.md); [decide / cbv / vcgen](../../raw/lean-tooling/lean-reference-tactics-decide-cbv-vcgen.md); [Local experiments](../../raw/lean-tooling/2026-11-10-local-experiments-lean-v4-35-0.md); [Track P7D mirror notes](../../raw/cats-effect/2026-11-25-track-p7d-mirror-notes.md); [Track P proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md)
 
 ## Overview
 
@@ -94,6 +94,13 @@ Found while proving `acSeqSpec` (2026-12-14, [Phase 8 proofs](../methodology/pha
 - **A free id needs a hypothesis.** A user call `G k f` with `f` free is stuck; an equation hypothesis `BH.ofId? f = some h` rewrites the decoder, and `¬ isLibId f = true` decides the lib/user test.
 - **Unify the context from the run.** For a segment through a loop, run to the loop state with a metavariable target, then `refine RunF.trans (cfLoop ⟨_, …, _⟩ …) ?_`: the elaborator unifies the 17 fields of `LoopCtx` with the reached state. No printed state is needed.
 - **Cost.** A segment with a lock (`lock.surround`) is about 25 s; an `eval*` segment with both `j = 0` and `j + 1` cases about 75 s; one module of 23 segments 20–21 min and 2.0 GB.
+
+## Symbolic runs of one fiber among several (track Q, Phase 8)
+
+- `msym_run n` (`Proofs/Phase8/MSymRun.lean`) is the `sym_run` driver with `MStep` proofs (no `chkRun`): the other fibers and the heap are free variables. With an explicit target it stops at the first state equal to the normalized target.
+- `msym_eq` proves one equation with the same normalizer. Use it for `resume`: `asyncContinueSuccessfulR` runs `succeededK` through all continuations inside one call.
+- Hypothesis rewrites match only the exact blocker. A projection of a free structure (`c.outcome`) does not match: write the value as an update (`{ c with outcome := some oc }`).
+- A multi-line structure literal in a `do` block `let`, or `{ x with a := .., b := .. }` over two lines in a theorem statement, can fail to parse ("expected '}'"). Put it on one line or in a `def`.
 
 ## Open points
 

@@ -147,7 +147,12 @@ lean_lib HeavyProofs where
     `CatsEffectInLean.Proofs.Phase8.SyncHandoff,
     -- batch 8.5, track P4: schedule lemma for any number of fibers; imports SingleFiber (heavy
     -- since track K), so heavy too (no registry `thm` yet)
-    `CatsEffectInLean.Proofs.Phase8.MultiFiber]
+    `CatsEffectInLean.Proofs.Phase8.MultiFiber,
+    -- batch 8.6, track Q: chains of MStep, the msym_run / msym_eq tactics (import Lean) and the
+    -- root side of the Queue harness join protocol (no registry `thm` yet)
+    `CatsEffectInLean.Proofs.Phase8.MChain,
+    `CatsEffectInLean.Proofs.Phase8.MSymRun,
+    `CatsEffectInLean.Proofs.Phase8.JoinRoot]
 
 lean_exe audit_heavy where
   srcDir := "tools"

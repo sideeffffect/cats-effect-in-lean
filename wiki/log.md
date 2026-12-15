@@ -762,3 +762,7 @@
 ## [2026-12-15] ingest | Phase 8 batch 8.6 start
 - Added: raw/project-decisions/2026-12-15-phase8-batch6-start.md (decisions 82–83)
 - Updated: methodology/project-plan.md (batch 8.5 gate PASS on C1; Phase 8 gate PASS on C1–C3; batch 8.6 = tracks Q and N)
+
+## [2026-12-15] ingest | Phase 8 batch 8.6 track Q (root side of start-then-join)
+- Added: raw/project-decisions/2026-12-15-phase8-track-q-notes.md
+- Updated: methodology/phase8-proofs.md (track Q section: JoinRoot theorems, tools, open parts, twinSeq reproducer memory), lean/kernel-evaluation.md (msym_run, msym_eq, projection blockers, parse workaround), index.md
