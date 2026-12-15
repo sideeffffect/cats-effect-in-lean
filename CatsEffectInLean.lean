@@ -106,5 +106,3 @@ import CatsEffectInLean.Std.MapRef
 import CatsEffectInLean.Props.Phase7.MapRef
 import CatsEffectInLean.Proofs.Phase7.MapRefDefs
 import CatsEffectInLean.Proofs.Phase7.MapRefAccess
--- Phase 8 batch 8.5, track P4: the schedule lemma for any number of fibers (no registry row yet)
-import CatsEffectInLean.Proofs.Phase8.MultiFiber

@@ -73,7 +73,7 @@ Lean 4 toolchain facts and proof hygiene.
 | Article | Summary | Updated |
 |---------|---------|---------|
 | [Lean v4.35.0 toolchain](lean/toolchain-v4-35.md) | lake check (+ bwrap/AppArmor failure), vcgen, native_decide axioms, recursion styles | 2026-11-10 |
-| [Proof hygiene and agent tooling](lean/proof-hygiene-and-agent-tooling.md) | Forbidden tactics, axiom audit, CI gates (incl. this repo's CI), lean-lsp-mcp, lean4-skills, Plausible | 2026-12-14 |
+| [Proof hygiene and agent tooling](lean/proof-hygiene-and-agent-tooling.md) | Forbidden tactics, axiom audit, CI gates (incl. this repo's CI), lean-lsp-mcp, lean4-skills, Plausible; no `import Lean` in the default target (nanoda memory, track K) | 2026-12-15 |
 | [Kernel evaluation of the model](lean/kernel-evaluation.md) | Toy spike: decide +kernel for runs/witnesses (5k steps in 6 s), decide_cbv memoizes schedule enumeration; design rules; free variables stop GMP, print closure ids symbolically, keep env abstract (track P, Phase 8); symbolic runs over families: abstract decoders, one-motive rewrites, `Decidable` instances by hypotheses, Meta whnf for matches with free variables, `Elab.async false`, kill the process tree (track P2); `Nat.succ j` not `j + 1`, free ids by hypotheses, loop context unified from the run (track P3) | 2026-12-14 |
 | [Certificate checks of closed state sets](lean/certificate-checker.md) | CertP: untrusted BFS generator + linear kernel check (tree replay, edge indices), chunking (EdgesUpTo), cost per state; proves uncancelableRaceNotInherited; refutes a one-sided `acTwin` variant | 2026-12-14 |
 

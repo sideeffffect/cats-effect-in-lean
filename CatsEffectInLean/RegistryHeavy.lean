@@ -72,7 +72,13 @@ def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
   -- Phase 8, batch 8.4, track P3: std.AtomicCell.seqSpec (23 symbolic segments per implementation)
   `CatsEffectInLean.Proofs.Phase8.ACSeqK0,
   `CatsEffectInLean.Proofs.Phase8.ACSeqK1,
-  `CatsEffectInLean.Proofs.Phase8.ACSeqSpec]
+  `CatsEffectInLean.Proofs.Phase8.ACSeqSpec,
+  -- track K (review batch 23 C4): the proofs that use the tactics of SymRun / SyncHandoffTactic
+  -- (import Lean); in the default target they put the Lean library in the paranoid export
+  `CatsEffectInLean.Proofs.Phase8.MutexSeqSpec,
+  `CatsEffectInLean.Proofs.Phase8.SyncHandoff,
+  -- batch 8.5, track P4: MultiFiber.outcomes_of_spec (imports SingleFiber, heavy since track K)
+  `CatsEffectInLean.Proofs.Phase8.MultiFiber]
 
 /-- The heavy registry. -/
 def registryHeavy : List Entry := [
@@ -205,7 +211,43 @@ def registryHeavy : List Entry := [
       analysis of stepSpec in ACSeqStep.stepSeg. Real library (spikes/atomiccell-seq): 32288 runs (k in \
       0..1, fac in 0..1, init in {0, 5}, scripts of length <= 3 over 15 ops and <= 2 over 25 ops), FIFO, \
       TestControl 2 seeds and the default runtime, all meet the statement on v3.7.1 and series/3.x \
-      3.7.1-89-de84c01. Heavy (decision 69: ACSeqK0 20:44 min, ACSeqK1 20:18 min, 2.0 GB each; ACSeqSpec 1 s)." }
+      3.7.1-89-de84c01. Heavy (decision 69: ACSeqK0 20:44 min, ACSeqK1 20:18 min, 2.0 GB each; ACSeqSpec 1 s)." },
+  { id := "std.Mutex.lock.seqSpec"
+    rows := ["std.Mutex.apply", "std.Mutex.lock", "std.Mutex.ConcurrentImpl.lock", "std.LockQueue.lock"]
+    prop := ``Props.Phase7.Semaphore.mutexSeqSpec
+    status := .proven
+    thm := `CatsEffectInLean.Proofs.Phase8.MutexSeq.mutexSeqSpec_proven
+    note := "Sequential specification (review batch 14, B1): one fiber runs a script of lock.use(_ => ()) \
+      and lock.use(_ => lock.use(_ => ())); every lock.use on a free lock succeeds, and the nested one \
+      deadlocks as Mutex.scala:41-42 documents (blocked). All scripts and schedules; no user code. \
+      Satisfiable (mutexSeqSpec_satisfiable). Proven (Phase 8 batch 8.3, track P2) for all scripts and \
+      all PChoice schedules: (i) the single-fiber schedule lemma SingleFiber.outcomes_of_good (with one \
+      fiber a preemption only re-queues it; an invariant over the scheduler states), (ii) four segments \
+      over families with the rest of the script, the Deferred table and the trace free (initSeg, lockSeg: \
+      20 steps, one new WaitingCell, lock free again; nestedSeg: blocked; emptySeg: Succeeded(())), each \
+      closed by the symbolic run tactic sym_run (Proofs/Phase8/SymRun) and checked by the kernel. Real \
+      library (spikes/mutex-seq): 511 scripts of length <= 8, FIFO, TestControl 4 seeds and the default \
+      runtime, all meet the statement on v3.7.1 and series/3.x 3.7.1-89-de84c01. Heavy registry (track K, review batch 23 C4): the tactic module imports Lean, and in the default target the whole Lean library entered the lake check --paranoid export (nanoda over 20 GB)." },
+  { id := "std.Queue.Synchronous.tryHandoff"
+    rows := ["std.Queue.synchronous", "std.Queue.Synchronous.tryTake", "std.Queue.Synchronous.tryOffer", "std.Queue.Synchronous.offer", "std.Queue.Synchronous.take"]
+    prop := ``Props.Phase7.Queue.syncHandoff
+    status := .proven
+    thm := `CatsEffectInLean.Proofs.Phase8.SyncHandoff.syncHandoff_proven
+    note := "Decision 63 gap (Synchronous#tryTake drops) and review batch 13 G1 (Synchronous#tryOffer always \
+      false), closed: Scaladoc QueueSource tryTake (dequeue if one is available without fiber blocking), \
+      QueueSink tryOffer (enqueue without semantically blocking) and synchronous (an element passes when a \
+      taker and an offerer meet, both are freed, Queue.scala:139-148); code Queue.scala:274-290, :347-353 \
+      hands the element over. A per-run claim over all schedules cannot tell a broken try* from one that ran \
+      before the partner registered, so the statement uses the FIFO replay schedule: the waiting partner \
+      suspends before the try* fiber starts. For every element x and fuel: tryTake = Some(x) (resp. tryOffer \
+      = true and the taker took x), both joins Succeeded, root Succeeded. Satisfiable \
+      (QueueWitness.syncHandoff_satisfiable). Wrong functions: tryTake drops (sync_tryTake_drops), tryOffer \
+      always false (sync_tryOffer_false_breaks), tryOffer drops (sync_tryOffer_drops_handoff), kernel-checked. \
+      Proven (Phase 8 track P): for every x and fuel; the run is a chain of 65 (A) and 75 (B) scheduler \
+      states with x free (Proofs/Phase8/SyncHandoffA, SyncHandoffB, made by scripts/sync_handoff), each \
+      step closed by the step_norm tactic (SyncHandoffTactic) and checked by the kernel. Real library \
+      (spikes/sync-handoff/HandoffCheck.scala, FIFO executor = schedule []): 225 elements plus null, A and B \
+      meet the statement on v3.7.1 and series/3.x 3.7.1-89-de84c01. Heavy registry (track K, review batch 23 C4): the tactic module imports Lean, and in the default target the whole Lean library entered the lake check --paranoid export (nanoda over 20 GB)." }
 ]
 
 end CatsEffectInLean

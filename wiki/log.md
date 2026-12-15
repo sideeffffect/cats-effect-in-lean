@@ -741,7 +741,14 @@
 - Added: raw/project-decisions/2026-12-15-paranoid-default-failures.md, raw/project-decisions/2026-12-15-phase8-batch5-start.md (decisions 80–81)
 - Updated: methodology/project-plan.md (batch 8.4 gate PASS on C1; Phase 8 gate PASS on C1, C4; batch 8.5 = tracks K and P4)
 
+## [2026-12-15] ingest | Track K: paranoid workflow, nanoda memory (review batch 23 C4)
+- Added: raw/project-decisions/2026-12-15-track-k-paranoid-nanoda-memory.md
+- Updated: lean/proof-hygiene-and-agent-tooling.md (new section: no `import Lean` in the default target; `fuelFix` for tactic recursion in heavy modules)
+- Updated: methodology/phase8-proofs.md (SyncHandoff and MutexSeqSpec modules are heavy)
+- Updated: index.md
+
 ## [2026-12-15] ingest | Phase 8 batch 8.5, track P4: review 24 N2/N3, multi-fiber schedule lemma
 - Added: raw/project-decisions/2026-12-15-phase8-track-p4-notes.md
 - Updated: methodology/phase8-proofs.md (track P4 section: `MultiFiber.outcomes_of_spec`, non-vacuity `outcomes_of_good_via_spec`, `MStep` toolkit; limits: start-then-join `Spec` instance missing, `twinSeq` unbounded pair at 2^31 - 1 offers), cats-effect/supervisor-model.md (variant 13, `closedNoRun_v13`, SupervisorWitness 6:11)
 - Index: phase8-proofs and supervisor-model entries updated
+- Merged track K (8e5ffce) early; MultiFiber moved to HeavyProofs and heavyModules (imports SingleFiber, heavy since track K)

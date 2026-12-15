@@ -2,6 +2,7 @@ import Lean
 import CatsEffectInLean.Props.Phase7.Queue
 import CatsEffectInLean.Model.WellFormed
 import CatsEffectInLean.Proofs.Lemmas.CertP
+import CatsEffectInLean.Proofs.Phase8.FuelFix
 
 /-!
 # Symbolic runs of the queue harness (Phase 8 batch 8.2, track P)
@@ -132,15 +133,21 @@ def matchId? (e : Expr) : Option Expr :=
       if v.isAppOfArity ``valToNat 1 then some (v.getArg! 0) else none
     else none
 
-/-- Delta-unfold the head of `e` until it has the form `2 * valToNat c (+ 1)`. -/
-partial def unfoldToId (e : Expr) (n : Nat := 20) : MetaM (Option Expr) := do
-  if (matchId? e).isSome then return some e
-  if n == 0 then return none
-  let e' ← whnfCore e
-  if e' != e then return ← unfoldToId e' (n - 1)
-  match ← unfoldDefinition? e with
-  | some e' => unfoldToId e' (n - 1)
-  | none => return none
+/-- Delta-unfold the head of `e` until it has the form `2 * valToNat c (+ 1)`, at most `n` steps.
+A loop, not a recursive `def` (heavy module: no `partial` constant, `FuelFix.lean`). -/
+def unfoldToId (e0 : Expr) (n : Nat := 20) : MetaM (Option Expr) := do
+  let mut e := e0
+  for i in [0:n+1] do
+    if (matchId? e).isSome then return some e
+    if i == n then return none
+    let e' ← whnfCore e
+    if e' != e then
+      e := e'
+    else
+      match ← unfoldDefinition? e with
+      | some e' => e := e'
+      | none => return none
+  return none
 
 /-- Kernel weak head normal form. -/
 def kwhnf (e : Expr) : MetaM Expr := do
@@ -176,9 +183,14 @@ structure NCtx where
 /-- The proof stays over the abstract `E`. -/
 def inst (_ : NCtx) (e : Expr) : Expr := e
 
+/-- The two mutually recursive functions of `step_norm` (one `fuelFix`, `FuelFix.lean`). -/
+structure NFns where
+  unblock : NCtx → Expr → MetaM (Option (Expr × Option Expr))
+  guided : NCtx → Expr → Expr → MetaM (Expr × Option Expr)
+
 /-- Rewrite one `E` call that blocks the kernel evaluation of `e`. Returns `e2` and a proof of
-`inst e = inst e2` (`none`: defeq). -/
-partial def unblock (c : NCtx) (e : Expr) : MetaM (Option (Expr × Option Expr)) := do
+`inst e = inst e2` (`none`: defeq). Recursive calls through `self`. -/
+def unblockStep (self : NFns) (c : NCtx) (e : Expr) : MetaM (Option (Expr × Option Expr)) := do
   let e1 ← kwhnf e
   if let some (t, id) := findCall? c.E e1 then
     if let some cv := matchLibId? id then
@@ -211,7 +223,7 @@ partial def unblock (c : NCtx) (e : Expr) : MetaM (Option (Expr × Option Expr))
         | _ => pure #[]
       else pure #[]
   for b in blockers do
-    if let some (b', pb) ← unblock c b then
+    if let some (b', pb) ← self.unblock c b then
       let e2 := replaceSub e1 b b'
       let pf ← match pb with
         | some pb =>
@@ -250,14 +262,15 @@ def smallData (e r : Expr) : MetaM Bool := do
   | _ => return false
 
 /-- Make `e` kernel-defeq to `r` (closed): descend where they differ, rewrite the blocking
-calls. Returns `e'` and a proof of `inst e = inst e'` (`none`: defeq). -/
-partial def guided (c : NCtx) (e r : Expr) : MetaM (Expr × Option Expr) := do
+calls. Returns `e'` and a proof of `inst e = inst e'` (`none`: defeq). Recursive calls through
+`self`. -/
+def guidedStep (self : NFns) (c : NCtx) (e r : Expr) : MetaM (Expr × Option Expr) := do
   -- a closure id with a captured value: compare the captured values, never the numbers
   if let some v := matchId? r then
     if e == r then return (e, none)
     let some eu ← unfoldToId e | throwError "guided: no id form for {(← ppExpr e).pretty.take 500}"
     let some a := matchId? eu | throwError "guided: impossible"
-    let (a', pa) ← guided c a v
+    let (a', pa) ← self.guided c a v
     let eu' := replaceSub eu a a'
     match pa with
     | none => return (eu', none)
@@ -290,7 +303,7 @@ partial def guided (c : NCtx) (e r : Expr) : MetaM (Expr × Option Expr) := do
     let mut acc : Expr := mkAppN f (args.extract 0 ci.numParams)
     let mut accPf : Option Expr := none
     for i in [ci.numParams:args.size] do
-      let (a', pa) ← guided c args[i]! rargs[i]!
+      let (a', pa) ← self.guided c args[i]! rargs[i]!
       newArgs := newArgs.set! i a'
       accPf ← match accPf, pa with
         | none, none => pure none
@@ -300,11 +313,21 @@ partial def guided (c : NCtx) (e r : Expr) : MetaM (Expr × Option Expr) := do
       acc := mkApp acc args[i]!
     return (mkAppN f newArgs, accPf)
   | _ =>
-    match ← unblock c e1 with
+    match ← self.unblock c e1 with
     | some (e2, p) =>
-      let (e3, p3) ← guided c e2 r
+      let (e3, p3) ← self.guided c e2 r
       return (e3, ← transO p p3)
     | none => throwError "guided: stuck or different at {(← ppExpr e1).pretty.take 1500}\nexpected {(← ppExpr r).pretty.take 1500}"
+
+/-- Recursion depth bound of `unblock` and `guided` (a `partial def` before track K). -/
+def nfnsFuel : Nat := 10000
+
+/-- `unblock` and `guided` with `nfnsFuel` levels. -/
+def nfns : NFns :=
+  fuelFix nfnsFuel
+    { unblock := fun _ _ => throwError "step_norm: recursion depth {nfnsFuel} reached"
+      guided := fun _ _ _ => throwError "step_norm: recursion depth {nfnsFuel} reached" }
+    fun self => { unblock := unblockStep self, guided := guidedStep self }
 
 /-- Prove `lhs = rhs` where `lhs` mentions `henv`: evaluate `lhs` with the kernel, `henv` held
 abstract, each call of a library closure rewritten by `henv_callV_lib`; the kernel checks the
@@ -323,7 +346,7 @@ elab "step_norm" : tactic => do
     withLocalDeclD `hLib hLibTy fun hLib => do
     let c : NCtx := { E, henvE, hAll, hLib }
     let lhsE := lhs.replace fun u => if u == henvE then some E else none
-    let (e', p) ← guided c lhsE rhs
+    let (e', p) ← nfns.guided c lhsE rhs
     let p ← match p with
       | some p => pure p
       | none => mkEqRefl e'
@@ -341,7 +364,7 @@ elab "step_norm" : tactic => do
 /-! ## Chains of steps with the replay schedule `[]` -/
 
 /-- `s :: l` is a run with schedule `[]`: each state steps to the next, and is not halted. -/
-def Chain : Sched CounterMask → List (Sched CounterMask) → Prop
+noncomputable def Chain : Sched CounterMask → List (Sched CounterMask) → Prop
   | _, [] => True
   | s, t :: l => s.halt = none ∧ runSchedStateP {} counterMaskModel henv 1 [] s = t ∧ Chain t l
 
