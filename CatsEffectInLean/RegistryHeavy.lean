@@ -93,7 +93,10 @@ def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
   `CatsEffectInLean.Proofs.Phase8.QueueFam,
   -- batch 8.10, track Q5: the remaining segments as family chains (import Lean)
   `CatsEffectInLean.Proofs.Phase8.QueueFam2,
-  `CatsEffectInLean.Proofs.Phase8.FamFrame]
+  `CatsEffectInLean.Proofs.Phase8.FamFrame,
+  -- batch 8.11, track Q6: root chains with TrA0/TrD, the coupling core (import Lean)
+  `CatsEffectInLean.Proofs.Phase8.QueueFam3,
+  `CatsEffectInLean.Proofs.Phase8.QueueConcCore]
 
 /-- The heavy registry. -/
 def registryHeavy : List Entry := [
