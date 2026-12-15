@@ -13,6 +13,12 @@ Plan (`plan`):
   of a shard is the sum of the weights of its modules (the union of its units' closures). A weight
   is the build time in seconds of the module in the sandboxed CI build (scripts/heavy_weights.json,
   from runs 49405971454 and 49453187738); a module without a weight counts DEFAULT_WEIGHT.
+- ISOLATED roots: the unit of each gets a shard of its own, before the COUNT balanced shards
+  (shard ids 0, 1, ...). Run 49555466426 found one kernel that cannot finish on each of these
+  units on a hosted runner (nanoda on the ACSeq family: more than 20 GB with one thread; con-ron
+  on the `decide +kernel` witnesses of MapRefWitness: more than 118 min for one). Alone in a
+  shard, such a unit makes only that one kernel job fail, and every other module still gets a
+  verdict from all six kernels. Nothing is skipped: the kernel stays in the matrix for that shard.
 - A module that two units of different shards share is in both shards (it is checked twice).
 - The weights change only the balance, never the coverage: `plan` fails unless the union of the
   shards is the full heavy module list.
@@ -46,7 +52,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import heavy_closure as hc  # noqa: E402
 
-COUNT = 6
+COUNT = 5
+ISOLATED = [
+    "CatsEffectInLean.Proofs.Phase8.ACSeqSpec",
+    "CatsEffectInLean.Proofs.Phase7.MapRefWitness",
+]
 DEFAULT_WEIGHT = 120
 WEIGHTS = Path(__file__).resolve().parent / "heavy_weights.json"
 
@@ -84,17 +94,25 @@ def plan(errors: list[str]) -> list[list[str]]:
     def cost(ms: set[str]) -> int:
         return sum(weights.get(m, DEFAULT_WEIGHT) for m in ms)
 
+    shards: list[set[str]] = []
+    for r in ISOLATED:
+        if r not in parent:
+            errors.append(f"ISOLATED root {r} is not a HeavyProofs root")
+            continue
+        shards.append(set(units.pop(find(r), set())))
     order = sorted(units, key=lambda u: (-cost(units[u]), u))
-    shards: list[set[str]] = [set() for _ in range(COUNT)]
+    k = len(shards)
+    shards += [set() for _ in range(COUNT)]
     for u in order:
-        best = min(range(COUNT), key=lambda i: (cost(shards[i] | units[u]), i))
+        best = min(range(k, k + COUNT), key=lambda i: (cost(shards[i] | units[u]), i))
         shards[best] |= units[u]
     covered = set().union(*shards)
     if covered != hset:
         errors.append(f"shards do not cover the heavy modules: missing {sorted(hset - covered)[:5]}, "
                       f"extra {sorted(covered - hset)[:5]}")
     if any(not s for s in shards):
-        errors.append(f"an empty shard: there are fewer units ({len(units)}) than shards ({COUNT})")
+        errors.append(f"an empty shard: there are fewer units ({len(units)}) than shards ({COUNT})"
+                      " or an ISOLATED root is the same unit as an earlier one")
     # imports first, as in the full list
     return [[m for m in heavy if m in s] for s in shards]
 
