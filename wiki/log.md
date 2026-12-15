@@ -785,6 +785,9 @@
 - Added: raw/project-decisions/2026-12-15-phase8-batch7-start.md (decisions 84–85)
 - Updated: methodology/project-plan.md (batch 8.6 gate PASS on C1; Phase 8 gate PASS on C1–C3; batch 8.7 = tracks Q2 and N2; hard memory cap)
 
+## [2026-12-15] ingest | Paranoid heavy timeouts (review 26 C1, C2)
+- Added: raw/project-decisions/2026-12-15-paranoid-heavy-timeouts.md (decision 86)
+- Updated: methodology/project-plan.md (C1 closed by CI 49466830391; C2 closed with per-kernel results; C3 needs sharded heavy paranoid jobs, track K2)
 ## [2026-12-15] ingest | Phase 8 batch 8.7, track N2 (new candidates, second round)
 - Added: raw/project-decisions/2026-12-15-phase8-track-n2-notes.md (candidate list T1, T2, D1, G1, R1, S1, A1; CE-0143; smoke logs)
 - Updated: methodology/phase8-search.md (track N2 section, gotcha on virtual time), cats-effect/queue-model.md (CE-0143 section; outdated `timeoutTo` open point marked), cats-effect/semantics.md (#4488 and CE-0143), index.md
