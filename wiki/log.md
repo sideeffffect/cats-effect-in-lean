@@ -809,3 +809,8 @@
 ## [2026-12-15] ingest | Phase 8 batch 8.7 gate and batch 8.8 start
 - Added: raw/project-decisions/2026-12-15-phase8-batch8-start.md (decisions 87–88)
 - Updated: methodology/project-plan.md (review 27: batch 8.7 gate PASS on C1–C3; batch 8.8 = tracks N3 and Q3; K2 continues)
+
+## [2026-12-15] ingest | Phase 8 batch 8.8, track N3
+- Added: raw/project-decisions/2026-12-15-phase8-track-n3-notes.md (own work: C2 restatement of the `.pos` row, citation fixes, candidates D1 and G1, smoke and real-library counts)
+- Added: cats-effect/deferred-model.md (D1: `core.IODeferred.completeOnceWakesAll`, open)
+- Updated: cats-effect/queue-model.md (`.pos` restated with `SourceOutcome`, wrong functions, tosmoke counts), cats-effect/bracket-model.md (G1: `core.IO.guarantee.unitBracket`, open), methodology/phase8-search.md (track N3 section, three gotchas), index.md

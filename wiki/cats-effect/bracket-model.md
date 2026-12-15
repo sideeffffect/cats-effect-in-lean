@@ -1,7 +1,7 @@
 # guarantee and bracket model, and CE-0005
 
 > Sources: Cats Effect source at v3.7.1 (`IO.scala:338-371`, `:496-530`, `:967-972`, `:1826-1830`, `:2023-2064`; `kernel/.../MonadCancel.scala:344-456`; `laws/.../MonadCancelLaws.scala:28-29`); own Lean work and scala-cli runs, 2026-11-10
-> Raw: [Review batch 6 notes](../../raw/project-decisions/2026-11-14-review-batch-6-notes.md); [Track G notes](../../raw/cats-effect/2026-11-10-track-g-bracket-notes.md); [Review 4 fix notes](../../raw/cats-effect/2026-11-10-track-g-review4-fix-notes.md); [Phase 8 track N notes](../../raw/project-decisions/2026-12-15-phase8-track-n-notes.md)
+> Raw: [Review batch 6 notes](../../raw/project-decisions/2026-11-14-review-batch-6-notes.md); [Track G notes](../../raw/cats-effect/2026-11-10-track-g-bracket-notes.md); [Review 4 fix notes](../../raw/cats-effect/2026-11-10-track-g-review4-fix-notes.md); [Phase 8 track N notes](../../raw/project-decisions/2026-12-15-phase8-track-n-notes.md); [Phase 8 track N3 notes](../../raw/project-decisions/2026-12-15-phase8-track-n3-notes.md)
 
 ## Overview
 
@@ -70,6 +70,10 @@ Earlier caveat (track Res, 2026-11-10): `MarkersOnly` also restricted odd (libra
 ### Phase 8 track N: `guaranteeCase` as `IO.unit.bracketCase` (2026-12-15)
 
 `IO.scala:516-518` says `io.guaranteeCase(f) <-> IO.unit.bracketCase(_ => io)((_, e) => f(e))`, "This equivalence always holds". Statement `Props/Phase8/GuaranteeCaseBracket.lean`: every `LibEnv`, `io`, `f`; `use` is `_ => io` (`constProg`), `rel` calls `f` on the outcome (`RelIsSnd`); `WellFormed` of `io` and of the left side; `use`, `rel` user closures with available captures (`UserFnOK`). Conclusion `IOEqv` (exact outcome sets). The first form had `WellFormed` of the right side: never true, because the right side names the library closure `_ => this` (decision 58). The satisfiability witness found it (`Proofs/Phase8/GuaranteeCaseBracketWitness.lean`); a `rel` that drops `f` breaks the conclusion. Open: needs a simulation proof (the two sides have different step counts). Smoke: [Phase 8 search](../methodology/phase8-search.md#batch-86-track-n-new-candidates-in-modelled-areas-2026-12-15).
+
+### Phase 8 track N3: `guarantee` as `IO.unit.bracket` (2026-12-15)
+
+`IO.scala:490` says `io.guarantee(f) <-> IO.unit.bracket(_ => io)(_ => f)`, "This equivalence always holds" (candidate G1, twin of the track N row). Statement `Props/Phase8/GuaranteeBracket.lean` (`core.IO.guarantee.unitBracket`): every `LibEnv`, `io = ioOf s`, `f = ioOf fs` (an `IO` value); `use = _ => io`, `rel = _ => f` (`constProg`); `WellFormed` of `io`, `f` and the left side; `UserFnOK use`, `UserFnOK rel`; conclusion `IOEqv` of `guaranteeIO` and `bracketIO` (`bracketCase` with `dropOc`, then `IO.bracketFull`). Witness `guaranteeIsUnitBracket_satisfiable` (both exact sets `{Errored(E2), out [3]}`); wrong functions `wrongRel_differs` (`rel = _ => IO.unit`) and `wrongGuarantee_differs` (a `guarantee` without `f`). Open (needs a simulation proof, as the track N row). Smoke counts: [track N3 notes](../../raw/project-decisions/2026-12-15-phase8-track-n3-notes.md).
 
 ## Difftest (format v2)
 

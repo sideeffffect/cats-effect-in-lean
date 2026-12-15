@@ -37,6 +37,12 @@ entry `(_, e) => f(e)` (`UFn.snd`), so `RelIsSnd` holds by construction; `use = 
 Seeds: multiplier 2654435761 (track S). Wrong function (every 10th sample): `rel = (_, _) =>
 f(Canceled)` (the wrong outcome).
 
+Phase 8 batch 8.8, track N3: a fourth statement, `core.IO.guarantee.unitBracket`
+(`guaranteeIsUnitBracket`, `Props/Phase8/GuaranteeBracket.lean`, the Scaladoc equivalence
+`IO.scala:490`): `io.guarantee(f)` against `IO.unit.bracket(_ => io)(_ => f)`. `io` and `f` are
+random trees (`f` is an `IO` value: `ioOf 2`); `use = _ => io`, `rel = _ => f` (table entries).
+Wrong function (every 10th sample): `rel = _ => IO.unit` (a `bracket` that drops `f`).
+
     lake exe twinsmoke [samples] [base] [depth]
 
 Output per statement: `(equal, different, inconclusive (state bound), hypothesis failures)`.
@@ -211,6 +217,26 @@ def gcb (s depth : Nat) (wrongToo : Bool) : Nat × Nat × String := Id.run do
   let w := if wrongToo then cmp env bound lhs (bracketCaseIO (.ext (.nat 1)) use relBad) else 3
   return (c, w, if c == 1 then s!"gcb sample {s}: io {repr io}, f {t == 0} {repr p}" else "")
 
+/-- Track N3 sample `s` of `guaranteeIsUnitBracket`. -/
+def gb (s depth : Nat) (wrongToo : Bool) : Nat × Nat × String := Id.run do
+  let g : Gen := { x := next (s * 2654435761 + 29), tab := #[.const { out := .throw { code := 0 } }] }
+  let (io, g) := genIO depth g
+  let (fin, g) := genIO depth g
+  let (use, g) := g.add { out := .prog io }
+  let (rel, g) := g.add { out := .prog fin }
+  let (relBad, g) := g.add { out := .prog (.pure .unit) }
+  let ioOf : Val → IO := fun v =>
+    if v == .nat 0 then io else if v == .nat 1 then .pure .unit else if v == .nat 2 then fin
+    else .error { code := 999 }
+  let env := envOf g.tab ioOf
+  let lhs := guaranteeIO (.ext (.nat 0)) (.ext (.nat 2))
+  let rhs := bracketIO (.ext (.nat 1)) use rel
+  let ufOK (id : Nat) : Bool := id % 2 == 0 && WF.capOK lib (fun _ => false) id
+  if !(wf lhs && wf io && wf fin && ufOK use && ufOK rel) then return (3, 3, "")
+  let c := cmp env bound lhs rhs
+  let w := if wrongToo then cmp env bound lhs (bracketIO (.ext (.nat 1)) use relBad) else 3
+  return (c, w, if c == 1 then s!"gb sample {s}: io {repr io}, f {repr fin}" else "")
+
 end TwinSmoke
 
 open TwinSmoke in
@@ -225,7 +251,7 @@ def main (args : List String) : IO UInt32 := do
   let mut found := 0
   let mut sensOK := true
   for (name, f) in [("guaranteeIsGuaranteeCase", law), ("bracketFullIsKernelDefaultPureUse", twin),
-      ("guaranteeCaseIsUnitBracketCase", gcb)].filter (fun p => only == "" || p.1 == only) do
+      ("guaranteeCaseIsUnitBracketCase", gcb), ("guaranteeIsUnitBracket", gb)].filter (fun p => only == "" || p.1 == only) do
     let mut c := #[0, 0, 0, 0]
     let mut w := #[0, 0, 0, 0]
     for s in [b:b+n] do

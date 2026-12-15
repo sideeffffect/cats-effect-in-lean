@@ -233,6 +233,12 @@ lean_exe tosmoke where
   srcDir := "tools"
   root := `TimeoutSmoke.Main
 
+-- Phase 8 batch 8.8, track N3: random search of core.IODeferred.completeOnceWakesAll
+-- (Props/Phase8/DeferredOnce.lean). Not a default target.
+lean_exe dsmoke where
+  srcDir := "tools"
+  root := `DeferredSmoke.Main
+
 -- Phase 8, track E: random search of the guarantee/bracket finalizer claims (harness of
 -- decision 54, random user code and schedules). Not a default target.
 lean_exe bracketsmoke where

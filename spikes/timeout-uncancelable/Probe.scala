@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 object Probe {
   // Source is uncancelable: IO.uncancelable(_ => body). Scaladoc IO.scala:807 and
-  // GenTemporal.scala:120: "If the source effect is uncancelable, a TimeoutException will never be raised."
+  // GenTemporal.scala:121: "If the source effect is uncancelable, a TimeoutException will never be raised."
   def prog(d: FiniteDuration, ran: AtomicInteger): IO[String] =
     IO.uncancelable(_ => IO(ran.incrementAndGet()).void).timeout(d).attempt.map {
       case Left(_: TimeoutException) => "timeout"

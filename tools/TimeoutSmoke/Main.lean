@@ -19,7 +19,15 @@ conclusion (token `0`) on every run that stops with a result (fuel 1500). The to
 wrong `timeoutTo` (`wrongCall`, fallback without `f.cancel *> f.join`) on the same inputs with
 `d > 0`.
 
-Exit codes: 1 if a run with `d > 0` breaks the open statement; 2 if the wrong function is never
+Batch 8.8, track N3 (review batch 27 C2): the `.pos` statement is restated with
+`SourceOutcome` (the result is the source's outcome). For each run with `d > 0` that ends with a
+root result (`done`/`blocked`), the tool runs the source alone (`rootSrc 2`) on the same schedule,
+on FIFO and on 40 more random schedules (on a miss: 3000 more, length 80, index mod 4), and counts the runs whose summary none of these source
+runs has (a sampled check of the existential: a miss is a candidate, to be checked by hand). The
+wrong `timeoutTo`s `errCall` (always error), `unitCall` (never runs the source) and `neverCall`
+(never returns) run on the same inputs; a break is a root result that no sampled source run has.
+
+Exit codes: 1 if a run with `d > 0` breaks the open statement (token or sampled outcome); 2 if the wrong function is never
 detected or `d = 0` never shows CE-0143 (no sensitivity); 3 if the schedule draw is weak.
 -/
 
@@ -96,6 +104,35 @@ def fuel : Nat := 1500
 
 def tokenOk (o : Obs) : Bool := o.refs[0]? == some (.nat 0)
 
+/-- The summaries of the source alone on the schedule `cs`, FIFO and 40 random schedules. -/
+def srcSummaries (e : UserEnv) (cs : List RChoice) (x : Nat) : List Summary := Id.run do
+  let mut out : List Summary := []
+  let mut x := x
+  for c in [cs, []] ++ (List.range 40).map (fun i => sched (seedOf (x + 7 * i + 3)) 40) do
+    match runObs {} counterMaskModel e fuel c (rootSrc 2) with
+    | some o => out := o.summary :: out
+    | none => pure ()
+    x := step x
+  return out
+
+/-- The escalation of a miss: 3000 more random source schedules (length 80, index mod 4). -/
+def srcSummariesDeep (e : UserEnv) (x : Nat) : List Summary := Id.run do
+  let mut out : List Summary := []
+  for i in [0:3000] do
+    let mut y := seedOf (x + 13 * i + 5)
+    let mut cs : Array RChoice := #[]
+    for _ in [0:80] do
+      y := step y
+      cs := cs.push (.pick (draw y 4))
+    match runObs {} counterMaskModel e fuel cs.toList (rootSrc 2) with
+    | some o => out := o.summary :: out
+    | none => pure ()
+  return out
+
+/-- Sampled `SourceOutcome`: `true` if `o` has no root result, or a sampled source run has it. -/
+def srcOk (srcs : List Summary) (o : Obs) : Bool :=
+  !(isRootResult o.summary) || (srcs.map resultKey).contains (resultKey o.summary)
+
 def main (args : List String) : IO UInt32 := do
   let n := (args[0]?.bind String.toNat?).getD 2000
   let b := (args[1]?.bind String.toNat?).getD 0
@@ -105,6 +142,8 @@ def main (args : List String) : IO UInt32 := do
     IO.println "weak schedule draw"; return 3
   let mut done0 := 0; let mut viol0 := 0; let mut donePos := 0; let mut violPos := 0
   let mut wrongPos := 0; let mut wrongDone := 0; let mut bodies : Std.HashSet String := {}
+  let mut outPos := 0; let mut outMiss := 0
+  let mut wOut : Array Nat := #[0, 0, 0]; let mut wDone : Array Nat := #[0, 0, 0]
   let mut ds : Array Nat := #[0, 0, 0, 0]
   for i in [b:b+n] do
     let x := seedOf i
@@ -124,8 +163,21 @@ def main (args : List String) : IO UInt32 := do
         if !tokenOk o then
           violPos := violPos + 1
           IO.println s!"VIOLATION d={d} seed={i} body={reprStr body}"
+        if isRootResult o.summary then
+          outPos := outPos + 1
+          let srcs := srcSummaries (env (Timeout.call srcIO) body) cs x
+          if !srcOk srcs o && !srcOk (srcSummariesDeep (env (Timeout.call srcIO) body) x) o then
+            outMiss := outMiss + 1
+            IO.println s!"OUTCOME MISS d={d} seed={i} summary={reprStr o.summary} body={reprStr body}"
     | none => pure ()
     if d > 0 then
+      let srcs := srcSummaries (env (Timeout.call srcIO) body) cs x
+      for (j, tc) in [(0, errCall), (1, unitCall), (2, neverCall)] do
+        match runObs {} counterMaskModel (env tc body) fuel cs (root 2 d) with
+        | some o =>
+          wDone := wDone.modify j (· + 1)
+          if !srcOk srcs o then wOut := wOut.modify j (· + 1)
+        | none => pure ()
       match runObs {} counterMaskModel (env wrongCall body) fuel cs (root 2 d) with
       | some o => wrongDone := wrongDone + 1; if !tokenOk o then wrongPos := wrongPos + 1
       | none => pure ()
@@ -133,8 +185,10 @@ def main (args : List String) : IO UInt32 := do
   IO.println s!"d = 0 (CE-0143 class): {done0} done, {viol0} fallback evaluated"
   IO.println s!"d > 0 (open entry): {donePos} done, {violPos} violations"
   IO.println s!"wrong timeoutTo (no cancel/join), d > 0: {wrongDone} done, {wrongPos} break"
-  if violPos > 0 then return 1
-  if wrongPos == 0 || viol0 == 0 then return 2
+  IO.println s!"d > 0 SourceOutcome (sampled): {outPos} root results, {outMiss} not found in the source runs"
+  IO.println s!"wrong timeoutTo always error / never runs source / never returns, d > 0: done {wDone.toList}, break {wOut.toList}"
+  if violPos > 0 || outMiss > 0 then return 1
+  if wrongPos == 0 || viol0 == 0 || wOut.any (· == 0) then return 2
   return 0
 
 end TimeoutSmoke

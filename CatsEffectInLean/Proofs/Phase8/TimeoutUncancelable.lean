@@ -1,4 +1,5 @@
 import CatsEffectInLean.Props.Phase8.TimeoutUncancelable
+import CatsEffectInLean.Proofs.IO.MonadCancelLaws
 
 /-!
 # `timeoutTo` of an uncancelable source: refutation (CE-0143), witness, wrong function
@@ -183,6 +184,138 @@ def wrongObs : Obs := { summary := .done (.succeeded .unit), out := [], refs := 
 conclusion of `timeoutToUncancelableNoFallbackPos` fails for it. -/
 theorem wrong_breaks :
     runObs {} counterMaskModel (envWith wrongCall (.sleep 5)) 200 [] (root 2 1) = some wrongObs := by
+  decide +kernel
+
+/-! ## Batch 8.8, track N3: the restated `.pos` (review batch 27 C2)
+
+The conclusion is now `token 0 ∧ SourceOutcome`. The witness meets both parts (`pos_satisfiable`).
+Three wrong `timeoutTo`s break `SourceOutcome` on one input (body `IO.pure(7)`, `d = 1`, FIFO):
+`errCall` (always raises error 77), `unitCall` (returns `IO.unit`, never runs the source) and
+`neverCall` (never returns). The source alone has exactly one root result there,
+`Succeeded(7)` (`src7_summary`, for every fuel and every pick list), so each wrong result is not a
+result of the source. All other hypotheses hold for the wrong environments (`HEnv'` with the wrong
+closure semantics, `constProg`, `WellFormed`). The wrong function of batch 8.7 (`wrongCall`, no
+`f.cancel *> f.join`) breaks the token part (`wrong_breaks`).
+-/
+
+/-- The source observation of the witness: `IO.uncancelable(_ => IO.sleep(5))` ends `Succeeded(())`. -/
+theorem posSrc_run : runObs {} counterMaskModel (wEnv (.sleep 5)) 200 [] (rootSrc 2) = some posObs := by
+  decide +kernel
+
+/-- Satisfiability of the restated `timeoutToUncancelableNoFallbackPos` (decision 53): all
+hypotheses and the conclusion on the witness observation. -/
+theorem pos_satisfiable' :
+    0 < 1 ∧ HEnv (wEnv (.sleep 5)) ∧ (2 : Nat) % 2 = 0 ∧ IOI.Lam.constProg (wEnv (.sleep 5)) 2 (.sleep 5) ∧
+      WellFormed tlib [] (wEnv (.sleep 5)) (root 2 1) ∧
+      outcomes {} counterMaskModel (wEnv (.sleep 5)) (root 2 1) posObs ∧
+      posObs.refs[0]? = some (.nat 0) ∧ SourceOutcome (wEnv (.sleep 5)) 2 posObs :=
+  ⟨by decide, w_henv _ _, rfl, fun a v => w_even _ _ 2 rfl a v,
+    w_wf _ _ (fun _ => rfl) (fun _ _ => rfl) _ (by decide +kernel), ⟨200, [], by simp, pos_run⟩,
+    rfl, fun _ => ⟨posObs, ⟨200, [], by simp, posSrc_run⟩, rfl⟩⟩
+
+/-- The body of the wrong-function input. -/
+abbrev b7 : IO := .pure (.nat 7)
+
+/-- The only result of the source alone with body `IO.pure(7)`. -/
+def src7Obs : Obs := { summary := .done (.succeeded (.nat 7)), out := [], refs := [.nat 0], reports := [] }
+
+set_option maxHeartbeats 4000000 in
+theorem src7_six (tcall : Timeout.TLam → Val → View → UserResult) :
+    runObs {} counterMaskModel (envWith tcall b7) 6 [] (rootSrc 2) = some src7Obs := rfl
+
+set_option maxHeartbeats 4000000 in
+theorem src7_nil (tcall : Timeout.TLam → Val → View → UserResult) (fuel : Nat) :
+    runObs {} counterMaskModel (envWith tcall b7) fuel [] (rootSrc 2) = none ∨
+      runObs {} counterMaskModel (envWith tcall b7) fuel [] (rootSrc 2) = some src7Obs := by
+  match fuel with
+  | 0 | 1 | 2 | 3 | 4 | 5 => exact Or.inl rfl
+  | 6 => exact Or.inr rfl
+  | f + 7 => exact Or.inr rfl
+
+set_option maxHeartbeats 4000000 in
+theorem src7_pick (tcall : Timeout.TLam → Val → View → UserResult) (fuel : Nat) (r : List RChoice) :
+    runObs {} counterMaskModel (envWith tcall b7) fuel (.pick 0 :: r) (rootSrc 2) = none ∨
+      runObs {} counterMaskModel (envWith tcall b7) fuel (.pick 0 :: r) (rootSrc 2) = some src7Obs := by
+  match fuel with
+  | 0 | 1 | 2 | 3 | 4 | 5 => exact Or.inl rfl
+  | 6 => exact Or.inr rfl
+  | f + 7 => exact Or.inr rfl
+
+/-- Every observation of the source alone (body `IO.pure(7)`) is `src7Obs`, for any closure
+semantics of the timeout closures (the source alone calls none). -/
+theorem src7_summary (tcall : Timeout.TLam → Val → View → UserResult) (o : Obs)
+    (h : outcomes {} counterMaskModel (envWith tcall b7) (rootSrc 2) o) :
+    o.summary = .done (.succeeded (.nat 7)) := by
+  have hr := Proofs.IO.MonadCancelLaws.runs_of_nil_pick (envWith tcall b7) (rootSrc 2) src7Obs
+    (src7_nil tcall) (src7_pick tcall)
+  have := (Proofs.IO.MonadCancelLaws.outcomes_eq_of_runs {} counterMaskModel (envWith tcall b7)
+    (rootSrc 2) src7Obs hr ⟨6, src7_six tcall⟩ o).1 h
+  subst this; rfl
+
+/-- A wrong `timeoutTo` that always raises error 77. -/
+def errCall (l : Timeout.TLam) (a : Val) (v : View) : UserResult :=
+  match l, a with
+  | .body _ _ _, .poll _ _ => { out := .prog (.error { code := 77 }) }
+  | _, _ => Timeout.call srcIO l a v
+
+/-- A wrong `timeoutTo` that returns `IO.unit` and never runs the source. -/
+def unitCall (l : Timeout.TLam) (a : Val) (v : View) : UserResult :=
+  match l, a with
+  | .body _ _ _, .poll _ _ => { out := .prog (.pure .unit) }
+  | _, _ => Timeout.call srcIO l a v
+
+/-- A wrong `timeoutTo` that never returns. -/
+def neverCall (l : Timeout.TLam) (a : Val) (v : View) : UserResult :=
+  match l, a with
+  | .body _ _ _, .poll _ _ => { out := .prog Timeout.neverIO }
+  | _, _ => Timeout.call srcIO l a v
+
+def errObs : Obs := { summary := .done (.errored { code := 77 }), out := [], refs := [.nat 0], reports := [] }
+def unitObs : Obs := { summary := .done (.succeeded .unit), out := [], refs := [.nat 0], reports := [] }
+def neverObs : Obs := { summary := .blocked, out := [], refs := [.nat 0], reports := [] }
+
+theorem errCall_run : runObs {} counterMaskModel (envWith errCall b7) 200 [] (root 2 1) = some errObs := by
+  decide +kernel
+theorem unitCall_run : runObs {} counterMaskModel (envWith unitCall b7) 200 [] (root 2 1) = some unitObs := by
+  decide +kernel
+theorem neverCall_run : runObs {} counterMaskModel (envWith neverCall b7) 200 [] (root 2 1) = some neverObs := by
+  decide +kernel
+
+/-- The wrong-function check of the restated statement: with the wrong closure semantics `tcall`,
+all hypotheses hold on the input (`k = 2`, body `IO.pure(7)`, `d = 1`), and the observation `o`
+breaks `SourceOutcome`. -/
+def BreaksPos (tcall : Timeout.TLam → Val → View → UserResult) (o : Obs) : Prop :=
+  HEnv' (envWith tcall b7) tcall ∧ IOI.Lam.constProg (envWith tcall b7) 2 b7 ∧
+    WellFormed tlib [] (envWith tcall b7) (root 2 1) ∧
+    outcomes {} counterMaskModel (envWith tcall b7) (root 2 1) o ∧
+    ¬ SourceOutcome (envWith tcall b7) 2 o
+
+theorem breaksPos_of_run (tcall : Timeout.TLam → Val → View → UserResult) (o : Obs)
+    (hrun : runObs {} counterMaskModel (envWith tcall b7) 200 [] (root 2 1) = some o)
+    (hres : isRootResult o.summary = true) (hne : resultKey o.summary ≠ .done (.succeeded (.nat 7))) :
+    BreaksPos tcall o := by
+  refine ⟨w_henv _ _, fun a v => w_even _ _ 2 rfl a v,
+    w_wf _ _ (fun _ => rfl) (fun _ _ => rfl) _ (by decide +kernel), ⟨200, [], by simp, hrun⟩, ?_⟩
+  intro h
+  obtain ⟨o', ho', hs⟩ := h hres
+  rw [src7_summary tcall o' ho'] at hs
+  exact hne hs.symm
+
+/-- "Always error" breaks the restated statement. -/
+theorem errCall_breaks : BreaksPos errCall errObs :=
+  breaksPos_of_run _ _ errCall_run rfl (by decide)
+
+/-- "Never run the source" breaks the restated statement. -/
+theorem unitCall_breaks : BreaksPos unitCall unitObs :=
+  breaksPos_of_run _ _ unitCall_run rfl (by decide)
+
+/-- "Never return" breaks the restated statement. -/
+theorem neverCall_breaks : BreaksPos neverCall neverObs :=
+  breaksPos_of_run _ _ neverCall_run rfl (by decide)
+
+/-- The mirror meets the restated conclusion on the same input (FIFO): the timer of `d = 1` is
+not due before the source fiber runs, so the result is `Succeeded(7)`. -/
+theorem mirror7_run : runObs {} counterMaskModel (wEnv b7) 200 [] (root 2 1) = some src7Obs := by
   decide +kernel
 
 end CatsEffectInLean.Proofs.Phase8.TimeoutUncancelable

@@ -1018,7 +1018,7 @@ core.IO.attemptTap,core,method,core/shared/src/main/scala/cats/effect/IO.scala,2
 core.IO.option,core,method,core/shared/src/main/scala/cats/effect/IO.scala,215,todo,,
 core.IO.bothOutcome,core,method,core/shared/src/main/scala/cats/effect/IO.scala,228,todo,,core.IO.race.combNoLeak;core.IO.race.combCanceledNoLeak
 core.IO.both,core,method,core/shared/src/main/scala/cats/effect/IO.scala,243,todo,,core.IO.race.combNoLeak;core.IO.race.combCanceledNoLeak
-core.IO.bracket,core,method,core/shared/src/main/scala/cats/effect/IO.scala,338,modelled,,core.IO.bracket.releaseOnce
+core.IO.bracket,core,method,core/shared/src/main/scala/cats/effect/IO.scala,338,modelled,,core.IO.bracket.releaseOnce;core.IO.guarantee.unitBracket
 core.IO.bracketCase,core,method,core/shared/src/main/scala/cats/effect/IO.scala,370,modelled,,core.IO.bracket.releaseOnce;core.IO.guaranteeCase.unitBracketCase
 core.IO.evalOn,core,method,core/shared/src/main/scala/cats/effect/IO.scala,384,todo,,
 core.IO.evalOnExecutor,core,method,core/shared/src/main/scala/cats/effect/IO.scala,392,todo,,
@@ -1031,7 +1031,7 @@ core.IO.forceR,core,method,core/shared/src/main/scala/cats/effect/IO.scala,452,t
 core.IO.flatMap,core,method,core/shared/src/main/scala/cats/effect/IO.scala,469,todo,,
 core.IO.flatten,core,method,core/shared/src/main/scala/cats/effect/IO.scala,472,todo,,
 core.IO.flatTap,core,method,core/shared/src/main/scala/cats/effect/IO.scala,474,todo,,
-core.IO.guarantee,core,method,core/shared/src/main/scala/cats/effect/IO.scala,496,modelled,,laws.MonadCancelLaws.guaranteeIsGuaranteeCase.IO;core.IO.guarantee.finalizerOnce
+core.IO.guarantee,core,method,core/shared/src/main/scala/cats/effect/IO.scala,496,modelled,,laws.MonadCancelLaws.guaranteeIsGuaranteeCase.IO;core.IO.guarantee.finalizerOnce;core.IO.guarantee.unitBracket
 core.IO.guaranteeCase,core,method,core/shared/src/main/scala/cats/effect/IO.scala,523,todo,,laws.MonadCancelLaws.guaranteeIsGuaranteeCase.IO;core.IO.guaranteeCase.unitBracketCase
 core.IO.handleError,core,method,core/shared/src/main/scala/cats/effect/IO.scala,532,todo,,
 core.IO.orElse,core,method,core/shared/src/main/scala/cats/effect/IO.scala,541,todo,,
@@ -1163,7 +1163,7 @@ core.IO.fromFutureCancelable,core,method,core/shared/src/main/scala/cats/effect/
 core.IO.race#2,core,method,core/shared/src/main/scala/cats/effect/IO.scala,1788,todo,,core.IO.race.combNoLeak;core.IO.race.combCanceledNoLeak
 core.IO.racePair#2,core,method,core/shared/src/main/scala/cats/effect/IO.scala,1817,todo,,
 core.IO.ref,core,method,core/shared/src/main/scala/cats/effect/IO.scala,1822,todo,,
-core.IO.deferred,core,method,core/shared/src/main/scala/cats/effect/IO.scala,1824,todo,,
+core.IO.deferred,core,method,core/shared/src/main/scala/cats/effect/IO.scala,1824,todo,,core.IODeferred.completeOnceWakesAll
 core.IO.bracketFull,core,method,core/shared/src/main/scala/cats/effect/IO.scala,1826,modelled,,core.IO.bracketFull.kernelDefaultTwin;core.IO.bracketFull.kernelDefaultTwin.pureUse;core.IO.bracket.releaseOnce
 core.IO.unique,core,method,core/shared/src/main/scala/cats/effect/IO.scala,1836,todo,,
 core.IO.whenA,core,method,core/shared/src/main/scala/cats/effect/IO.scala,1846,todo,,
@@ -1273,8 +1273,8 @@ core.IODeferred.initial,core,method,core/shared/src/main/scala/cats/effect/IODef
 core.IODeferred.cell,core,method,core/shared/src/main/scala/cats/effect/IODeferred.scala,58,excluded,internal: private helper; modelled as part of its public caller,
 core.IODeferred.callbacks,core,method,core/shared/src/main/scala/cats/effect/IODeferred.scala,59,excluded,internal: private helper; modelled as part of its public caller,
 core.IODeferred.clearCounter,core,method,core/shared/src/main/scala/cats/effect/IODeferred.scala,60,excluded,internal: private helper; modelled as part of its public caller,
-core.IODeferred.complete,core,method,core/shared/src/main/scala/cats/effect/IODeferred.scala,62,todo,,
-core.IODeferred.get,core,method,core/shared/src/main/scala/cats/effect/IODeferred.scala,71,todo,,
+core.IODeferred.complete,core,method,core/shared/src/main/scala/cats/effect/IODeferred.scala,62,todo,,core.IODeferred.completeOnceWakesAll
+core.IODeferred.get,core,method,core/shared/src/main/scala/cats/effect/IODeferred.scala,71,todo,,core.IODeferred.completeOnceWakesAll
 core.IODeferred.tryGet,core,method,core/shared/src/main/scala/cats/effect/IODeferred.scala,73,todo,,
 core.IOFiber.objectState,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,87,todo,,
 core.IOFiber.finalizers,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,88,todo,,

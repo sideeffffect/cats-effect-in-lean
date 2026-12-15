@@ -36,6 +36,10 @@ import CatsEffectInLean.Props.Phase8.PollInFinalizer
 import CatsEffectInLean.Props.Phase8.ParTraverseFinalizers
 import CatsEffectInLean.Proofs.Phase8.ParTraverseFinalizers
 import CatsEffectInLean.Props.Phase8.GuaranteeCaseBracket
+import CatsEffectInLean.Props.Phase8.GuaranteeBracket
+import CatsEffectInLean.Props.Phase8.DeferredOnce
+import CatsEffectInLean.Proofs.Phase8.DeferredOnce
+import CatsEffectInLean.Proofs.Phase8.GuaranteeBracketWitness
 import CatsEffectInLean.Props.Phase8.TimeoutUncancelable
 import CatsEffectInLean.Proofs.Phase8.TimeoutUncancelable
 
@@ -1292,7 +1296,7 @@ def registry : List Entry := [
     status := .refuted
     thm := some ``Proofs.Phase8.TimeoutUncancelable.timeoutToUncancelableNoFallback_refuted
     bug := some "bugs/CE-0143.yaml"
-    note := "Phase 8, batch 8.7, track N2 (Scaladoc IO.scala:843 'If the source in uncancelable, \
+    note := "Phase 8, batch 8.7, track N2 (Scaladoc IO.scala:840 'If the source in uncancelable, \
       fallback will never be evaluated'; IO.scala:807 for timeout = timeoutTo with the \
       TimeoutException fallback). Harness namespace 152: Ref 0 = token, fallback = token.set(1) \
       (fallback code = the token handle, so user code cannot name it); source = \
@@ -1315,7 +1319,27 @@ def registry : List Entry := [
       TestControl): 17,249 runs with d > 0, 0 violations; wrong timeoutTo breaks 4,144. Limit: \
       model time moves only when nothing is ready (virtual time); with real time a source fiber \
       that waits in a busy pool longer than d can also be canceled before its first run (not \
-      observed). Open." },
+      observed). Open. Batch 8.8, track N3 (review batch 27 C2: the first form, token 0 only, \
+      was HOLLOW: an always-error or never-run-the-source timeoutTo met it): restated with the \
+      other half of the Scaladoc, IO.scala:833-835 'will return the source's outcome'. \
+      Conclusion: token 0 and SourceOutcome: if the run ends with a root result (done or \
+      blocked), the source alone (rootSrc k = IO.ref(0).flatMap(_ => IO.uncancelable(k)), same \
+      environment) has a run with the same summary up to the names of runtime objects (resultKey: \
+      handle ids in a result value erased; the timeoutTo run allocates two more fibers). Not \
+      compared: emitted values, Ref cells and reports (escaped fibers of body can run between the \
+      end of the source fiber and the end of the root, only with timeoutTo: an observation-cut \
+      artifact), fatal, uncaught and aborted summaries (an escaped fiber's fatal error). \
+      Satisfiable: pos_satisfiable'. Wrong functions (kernel, all hypotheses hold with the wrong \
+      closure semantics, input body IO.pure(7), d = 1, FIFO): errCall (always error 77), \
+      unitCall (never runs the source), neverCall (never returns) break SourceOutcome \
+      (errCall_breaks, unitCall_breaks, neverCall_breaks; src7_summary: every run of the source \
+      alone ends Succeeded(7), all fuel and pick lists); wrongCall (no f.cancel *> f.join) breaks \
+      the token part (wrong_breaks). Smoke: see the track N3 note \
+      (raw/project-decisions/2026-12-15-phase8-track-n3-notes.md). Not proven: a proof needs a \
+      simulation between the source fiber inside racePair and the source as the root, for every \
+      body (any number of fibers, timers), over all pick lists; no lemma of this project covers a \
+      body with fibers. A proof would hold for virtual time only (see the limit above); CE-0143 \
+      stays the record for the real runtime. Open." },
   { id := "core.IO.guaranteeCase.unitBracketCase"
     rows := ["core.IO.guaranteeCase", "core.IO.bracketCase"]
     prop := ``Props.Phase8.GuaranteeCaseBracket.guaranteeCaseIsUnitBracketCase
@@ -1331,7 +1355,51 @@ def registry : List Entry := [
       Real library (spikes/guaranteecase-bracket, TestControl, outside cancel): 21,500 pairs equal, \
       0 different; wrong rel detected. Model: lake exe twinsmoke 300 0 3 guaranteeCaseIsUnitBracketCase, exact \
       sets up to 3000 states: 284 equal, 0 different, 16 inconclusive; wrong rel 17 different of 30. Open: needs a simulation proof over \
-      Step/SchedP (different closures and step counts)." }
+      Step/SchedP (different closures and step counts)." },
+  { id := "core.IO.guarantee.unitBracket"
+    rows := ["core.IO.guarantee", "core.IO.bracket"]
+    prop := ``Props.Phase8.GuaranteeBracket.guaranteeIsUnitBracket
+    status := .«open»
+    note := "Phase 8, batch 8.8, track N3, candidate G1 (Scaladoc IO.scala:490: io.guarantee(f) <-> \
+      IO.unit.bracket(_ => io)(_ => f), 'This equivalence always holds'; twin of \
+      core.IO.guaranteeCase.unitBracketCase). IOEqv (EqvP) of guaranteeIO (IO.scala:496-501) and \
+      bracketIO (IO.scala:338-339 -> bracketCase :370-371 -> IO.bracketFull :1826-1830), all \
+      LibEnv, io, f; use = _ => io, rel = _ => f (constProg); WellFormed of io, f and the left \
+      side; use and rel user closures (UserFnOK). WellFormed of the right side is never true \
+      (decision 58), so it is not a hypothesis. Satisfiable (decision 53): \
+      Proofs.Phase8.GuaranteeBracket.guaranteeIsUnitBracket_satisfiable (both exact sets \
+      {Errored(E2), out [3]}). Wrong functions (kernel): rel = _ => IO.unit (wrongRel_differs) and \
+      a guarantee that never runs f (wrongGuarantee_differs) give {Errored(E2), out []}. Smoke: \
+      lake exe twinsmoke ... guaranteeIsUnitBracket and spikes/guarantee-bracket (TestControl, \
+      outside cancel); counts in the track N3 note \
+      (raw/project-decisions/2026-12-15-phase8-track-n3-notes.md). Open: needs a simulation proof \
+      over Step/SchedP (different closures and step counts), as the guaranteeCase twin." },
+  { id := "core.IODeferred.completeOnceWakesAll"
+    rows := ["core.IODeferred.complete", "core.IODeferred.get", "core.IO.deferred"]
+    prop := ``Props.Phase8.DeferredOnce.deferredCompleteOnceWakesAll
+    status := .«open»
+    note := "Phase 8, batch 8.8, track N3, candidate D1 (Scaladoc Deferred.scala:32-40 and \
+      DeferredSink#complete :246-249: completed exactly once; complete on an empty Deferred sets \
+      a, notifies any and all readers blocked on get, returns true; on a completed one returns \
+      false; get returns the content). IODeferred mirror: the runtime closures deferredDefer .. \
+      deferredComplete (Model/Step.lean, IODeferred.scala:21-80), difftest ops deferredNew, \
+      deferredGet, deferredComplete (Phase 6; difftest/cases/deferred.jsonl kills the \
+      two-waiters mutant). Harness namespace 153 (no user code; the values are data): one \
+      Deferred, a script of getter (optionally canceled by the root after all starts) and \
+      completer v actions, each in a started fiber, then the root cancels the flagged getters \
+      and joins all in script order. Claim for every DEnv environment, every script with a \
+      completer, all fuel and pick lists: Succeeded(()) (no get waits forever: no lost \
+      wake-up), exactly one complete returns true, every get returns the winner's value. \
+      Satisfiable: Proofs.Phase8.DeferredOnce.deferredOnce_satisfiable (FIFO, a get that waits \
+      and is woken, a canceled getter, a losing complete). Wrong functions (kernel; DEnv' holds \
+      for each): getNever (lost wake-up: blocked), completeTrue (two winners), getZero (value \
+      without a winner): getNever_breaks, completeTrue_breaks, getZero_breaks. Smoke: lake exe \
+      dsmoke; real library (spikes/deferred-once: IODeferred and the AsyncDeferred twin, \
+      TestControl and the default runtime); counts in the track N3 note \
+      (raw/project-decisions/2026-12-15-phase8-track-n3-notes.md). The AsyncDeferred twin \
+      (Deferred.scala:90-190) has no Lean mirror (real-library check only). Open: a proof needs \
+      a MultiFiber.Spec instance for a script of any length (start, cancel, join protocol and \
+      the Deferred callback list)." }
 ]
 
 end CatsEffectInLean

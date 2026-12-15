@@ -177,6 +177,19 @@ T1 details: [Queue and timeout model](../cats-effect/queue-model.md#ce-0143-time
 
 Review batch 27 ([review](../../review/2026-12-15-review-batch-27.md)): `core.IO.timeoutTo.uncancelableNoFallback` FAITHFUL (refuted, CE-0143; no upstream duplicate; citation slips `:843` → `:840`, `GenTemporal.scala:86`, `:121`). `core.IO.timeoutTo.uncancelableNoFallback.pos` HOLLOW: a `timeoutTo` that always errors or never runs the source keeps the token `0`; strengthen with "will return the source's outcome" (`IO.scala:833-835`) before any proof (C2). Batch 8.7 gate PASS on C1–C3.
 
+## Batch 8.8, track N3: review 27 C2, new candidates, third round (2026-12-15)
+
+Raw: [track N3 notes](../../raw/project-decisions/2026-12-15-phase8-track-n3-notes.md).
+
+| # | Candidate or task (source) | Outcome |
+|---|---|---|
+| C2 | restate `core.IO.timeoutTo.uncancelableNoFallback.pos` with "will return the source's outcome" (`IO.scala:833-835`) | done: token `0` and `SourceOutcome` (summary of the source alone, handle names erased); kernel wrong functions always error, never run the source, never return; still **open** |
+| N1, N2 | citation slips (`IO.scala:840`, `GenTemporal.scala:86`, `:121`, `IO.scala:833-834`) in Lean, registry, CE-0143, reproducer, `Probe.scala`; review-27 duplicate queries | done (raw notes are not edited; the N2 raw note keeps the old numbers) |
+| D1 | `Deferred`: complete true exactly once, every waiting `get` woken with the value (`Deferred.scala:32-40`, `:246-249`); `AsyncDeferred` twin | **open** (`core.IODeferred.completeOnceWakesAll`); no counterexample in the model or the real library (both implementations) |
+| G1 | `io.guarantee(f) <-> IO.unit.bracket(_ => io)(_ => f)` (`IO.scala:490`) | **open** (`core.IO.guarantee.unitBracket`); no counterexample in the model or the real library |
+
+Details: [Queue and timeout model](../cats-effect/queue-model.md) (C2), [Deferred model](../cats-effect/deferred-model.md) (D1), [guarantee and bracket model](../cats-effect/bracket-model.md) (G1). Smoke and real-library counts: the raw note.
+
 ## Gotchas
 
 - A kernel `decide` over an exact outcome set grows fast with `cede`s: the first CE-0141 witness (`cede >> raise`, a 3-`cede` continuation) went over 25 GB. A failing effect with no `cede` gave 430 states.
@@ -193,6 +206,9 @@ Review batch 27 ([review](../../review/2026-12-15-review-batch-27.md)): `core.IO
 - A one-sentence safety claim ("X never happens") alone fails the wrong-function test: "always error" meets it. Pair it with the result half of the same Scaladoc or name a companion (review batch 27).
 - A model statement with a `Sleep` race cannot show real-time effects: the replay scheduler moves time only when nothing is ready, so a positive timer never fires before a ready fiber runs (track N2).
 - An exact-set tool (`twinsmoke`) is slow: about 7 min per 100 law samples at depth 3 (bound 3000).
+- Comparing two programs' results needs the names of runtime objects erased: a fiber handle in a result has another id when the other program allocates more fibers (track N3, `resultKey`).
+- A sampled existential check ("some run of the other program has this result") gives false misses for rare schedules: escalate (many more schedules) before reporting a miss (track N3: 4 false misses in 83,000 seeds without escalation).
+- A free fuel variable in a run lemma (`f + 7`) needs one more fuel step than the halt (`runSchedState` matches on the fuel before it checks `halt`), and the elaborator's `rfl` on a long run needs a higher `maxHeartbeats` (track N3, `src7_nil`).
 
 ## See Also
 
