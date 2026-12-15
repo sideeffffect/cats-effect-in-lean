@@ -33,10 +33,13 @@ case "$kernel" in
   # `--jobs` sets only the number of check threads (same checker, same verdict), so run one.
   con-leche) run "$bin/con-leche" "--jobs=${CON_JOBS:-1}" "$export_file" ;;
   con-ron) run "$bin/con-ron" "--jobs=${CON_JOBS:-1}" "$export_file" ;;
+  # nanoda: `num_threads` sets only the number of check threads (same checker, same verdict).
+  # `lake check` uses 4; on heavy shard 5 (run 49555466426) that needed 16.4 GB locally and lost
+  # the 16 GB runner; with 1 thread: 9.3 GB, 17.5 min (decision 86). So run one, as for con-*.
   nanoda)
     cfg=.lake/nanoda-config.json
     cat > "$cfg" <<EOF
-{"use_stdin":false,"export_file_path":"$export_file","permitted_axioms":["propext","Classical.choice","Quot.sound"],"unpermitted_axiom_hard_error":false,"num_threads":4,"nat_extension":true,"string_extension":true}
+{"use_stdin":false,"export_file_path":"$export_file","permitted_axioms":["propext","Classical.choice","Quot.sound"],"unpermitted_axiom_hard_error":false,"num_threads":${NANODA_THREADS:-1},"nat_extension":true,"string_extension":true}
 EOF
     run "$bin/nanoda_bin" "$cfg"
     ;;
