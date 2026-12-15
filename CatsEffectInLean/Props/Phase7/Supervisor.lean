@@ -41,7 +41,9 @@ code if `ps[j] = i + 1` with `i < j`; otherwise never), and a user program `b` o
 
 1. Allocate the harness cells: `Ref` 0 = status list, 1 = user-code starts, 2 = finalizer runs,
    3 = "supervise raised `IllegalStateException`" flags (all lists of `k` zeros), 4 = the
-   supervisor value (for the state observation).
+   supervisor value (for the state observation). Keyed mode (`progK`, statement 2 only): also
+   5 = user-code starts per `supervise` call, 6 = flags per call (lists, one entry per call;
+   `tick` gives each call its number before `supervise`).
 2. `Supervisor.use(s => body)`, then supervise the late children on the saved supervisor (the mirror `useIO`); `body` = save `s` in cell 4, supervise the
    children with parent 0 (each `supervise(child j).attempt`; an `IllegalStateException` sets
    flag `j`), then `b.attempt`, then `()`.
@@ -61,10 +63,12 @@ can raise, cancel themselves, wait forever, and start their own fibers. Schedule
 1. `supNoLeak`: if the root is done, no child has status 1 (no child runs user code after the
    supervisor closed). Any `aw`, `r`, `cv`. Wrong functions: the finalizer drops its cancel/join
    (variant 7); the restart ignores `canceled` and `done` (variant 11).
-2. `supClosedNoRun`: in every state, a child whose `supervise` raised `IllegalStateException`
-   never started its user code; and when the root is done `Succeeded(())`, every late child
+2. `supClosedNoRun`: in every state, the child of a `supervise` call that raised
+   `IllegalStateException` never started its user code (one key per call: keyed mode `progK`,
+   review batch 23 C2); and when the root is done `Succeeded(())`, every late child
    (supervised after `use` returned) got `IllegalStateException`. Wrong function: `add` ignores
-   the shutdown (variant 9).
+   the shutdown (variant 9). The first form (`supClosedNoRunIdxV`, key = child index) was false
+   under restart for a harness reason.
 3. `supRunsOnce`: without restart, in every state, each child started its user code at most
    once and its finalizer ran at most once. Wrong function: `supervise` doubles (variant 4).
 4. `supAwaitJoins` (decision 63 companion): `aw = true`, no restart, flat (`ps` all 0), all user
@@ -137,6 +141,37 @@ inductive HLam where
   | lateK
   /-- The thunk that reads cell 4. -/
   | readSup
+  -- Keyed mode (review batch 23, C2): one key per `supervise` call. The constructors below
+  -- are used only by `progK`; `prog` (all other statements) never builds them, so its closure
+  -- values are unchanged.
+  /-- Keyed `newCells`: also `Ref` 5 (starts per call) and `Ref` 6 (flags per call), empty lists. -/
+  | newCellsK (k : Nat)
+  /-- Keyed `afterCells`. -/
+  | afterCellsK (aw r : Bool) (cv v : Nat)
+  /-- Keyed `use` function. -/
+  | bodyK
+  /-- Keyed `bKids`. -/
+  | bKidsK (s : Val)
+  /-- Keyed `lateK`. -/
+  | lateKK
+  /-- Thunk: the call number `n` = length of `Ref` 5; append a `0` to `Ref` 5 and `Ref` 6. -/
+  | tick
+  /-- `n => supervise(child j).attempt` with source `srcK s j n`, then `rejK s p j n`. -/
+  | callK (s : Val) (p j : Nat)
+  /-- The source of child `j`, call `n`. A restart reruns this source: same key. -/
+  | srcK (s : Val) (j n : Nat)
+  /-- Keyed `rej`. -/
+  | rejK (s : Val) (p j n : Nat)
+  /-- Keyed `next`. -/
+  | nextK (s : Val) (p j : Nat)
+  /-- `poll => enterK(j, n) *> ...` of child `j`, call `n`. -/
+  | cBodyK (j n : Nat)
+  /-- Keyed `cKids`. -/
+  | cKidsK (s : Val) (j : Nat)
+  /-- Thunk: `enter j`, and starts of call `n` + 1 (`Ref` 5). -/
+  | enterK (j n : Nat)
+  /-- Thunk: `flag j`, and flag of call `n` := 1 (`Ref` 6). -/
+  | flagK (j n : Nat)
   deriving DecidableEq, Repr
 
 def HLam.toVal : HLam → Val
@@ -162,6 +197,20 @@ def HLam.toVal : HLam → Val
   | .getSup => cloVal hns 19 []
   | .lateK => cloVal hns 20 []
   | .readSup => cloVal hns 21 []
+  | .newCellsK k => cloVal hns 22 [.nat k]
+  | .afterCellsK aw r cv v => cloVal hns 23 [.bool aw, .bool r, .nat cv, .nat v]
+  | .bodyK => cloVal hns 24 []
+  | .bKidsK s => cloVal hns 25 [s]
+  | .lateKK => cloVal hns 26 []
+  | .tick => cloVal hns 27 []
+  | .callK s p j => cloVal hns 28 [s, .nat p, .nat j]
+  | .srcK s j n => cloVal hns 29 [s, .nat j, .nat n]
+  | .rejK s p j n => cloVal hns 30 [s, .nat p, .nat j, .nat n]
+  | .nextK s p j => cloVal hns 31 [s, .nat p, .nat j]
+  | .cBodyK j n => cloVal hns 32 [.nat j, .nat n]
+  | .cKidsK s j => cloVal hns 33 [s, .nat j]
+  | .enterK j n => cloVal hns 34 [.nat j, .nat n]
+  | .flagK j n => cloVal hns 35 [.nat j, .nat n]
 
 def HLam.ofFields : Nat → List Val → Option HLam
   | 0, [.nat k] => some (.newCells k)
@@ -186,6 +235,20 @@ def HLam.ofFields : Nat → List Val → Option HLam
   | 19, [] => some .getSup
   | 20, [] => some .lateK
   | 21, [] => some .readSup
+  | 22, [.nat k] => some (.newCellsK k)
+  | 23, [.bool aw, .bool r, .nat cv, .nat v] => some (.afterCellsK aw r cv v)
+  | 24, [] => some .bodyK
+  | 25, [s] => some (.bKidsK s)
+  | 26, [] => some .lateKK
+  | 27, [] => some .tick
+  | 28, [s, .nat p, .nat j] => some (.callK s p j)
+  | 29, [s, .nat j, .nat n] => some (.srcK s j n)
+  | 30, [s, .nat p, .nat j, .nat n] => some (.rejK s p j n)
+  | 31, [s, .nat p, .nat j] => some (.nextK s p j)
+  | 32, [.nat j, .nat n] => some (.cBodyK j n)
+  | 33, [s, .nat j] => some (.cKidsK s j)
+  | 34, [.nat j, .nat n] => some (.enterK j n)
+  | 35, [.nat j, .nat n] => some (.flagK j n)
   | _, _ => none
 
 /-- The closure id (odd: library side, not public). -/
@@ -241,6 +304,37 @@ def kidsIO (ps : List Nat) (s : Val) (p : Nat) : (fuel j : Nat) → IO
 /-- The children of parent `p` from index `j`. -/
 def kidsFrom (ps : List Nat) (s : Val) (p j : Nat) : IO := kidsIO ps s p ps.length j
 
+/-! ### Keyed mode (review batch 23, C2)
+
+Each `supervise(child j)` call first takes a fresh call number `n` (`tick`, one atomic user
+call); the source of the call is `srcK s j n`. `enterK j n` counts the starts of call `n`
+(`Ref` 5), `flagK j n` marks call `n` as rejected (`Ref` 6). Both also update the per-index cells
+0-3 as `enter j` and `flag j` do. A restart reruns the same source, so its starts count under the
+same key `n`; a rerun of a parent's `fa` makes new calls with new keys. -/
+
+/-- Child `j`, call `n` (keyed): `IO.uncancelable(cBodyK j n)`, then its own children. -/
+def childIOK (s : Val) (j n : Nat) : IO :=
+  .flatMap (.uncancelable (HLam.cBodyK j n).fn) (HLam.cKidsK s j).fn
+
+/-- `supervise(child j)` on `s`, call `n` (keyed), with source `srcK s j n`. -/
+def superviseOfK (s : Val) (j n : Nat) : IO :=
+  match CatsEffectInLean.Std.Supervisor.supOf? s with
+  | some sp => CatsEffectInLean.Std.Supervisor.superviseIO sp (.fn (HLam.srcK s j n).id)
+  | none => .error CatsEffectInLean.Std.Supervisor.illErr
+
+/-- `kidsIO`, keyed: the same children in the same order; each call takes a key first. -/
+def kidsIOK (ps : List Nat) (s : Val) (p : Nat) : (fuel j : Nat) → IO
+  | 0, _ => .pure .unit
+  | fuel + 1, j =>
+    if j < ps.length then
+      if ps.getD j 0 == p && (p == 0 || p == late || p ≤ j) then
+        .flatMap (.delay HLam.tick.fn) (HLam.callK s p j).fn
+      else kidsIOK ps s p fuel (j + 1)
+    else .pure .unit
+
+/-- The children of parent `p` from index `j` (keyed). -/
+def kidsFromK (ps : List Nat) (s : Val) (p j : Nat) : IO := kidsIOK ps s p ps.length j
+
 /-- Run a harness closure. -/
 def HLam.call (ws : List IO) (ps : List Nat) (b : IO) (h : HLam) (arg : Val) (w : View) : UserResult :=
   let bad : UserResult := { out := .throw CatsEffectInLean.Std.Supervisor.illErr }
@@ -282,11 +376,50 @@ def HLam.call (ws : List IO) (ps : List Nat) (b : IO) (h : HLam) (arg : Val) (w 
   | .mark j x, _ => { effects := [setIn w.refs 0 j x], out := .ret .unit }
   | .flag j, _ => { effects := [setIn w.refs 3 j 1], out := .ret .unit }
   | .always, _ => { out := .ret (.bool true) }
+  -- keyed mode
+  | .newCellsK k', _ =>
+    let z := listV (List.replicate k' (.nat 0))
+    { effects := [.allocRef z, .allocRef z, .allocRef z, .allocRef z, .allocRef .unit,
+        .allocRef (listV []), .allocRef (listV [])], out := .ret .unit }
+  | .afterCellsK aw r cv v, _ =>
+    let rs : Val := if r then .some (.fn HLam.always.id) else .none
+    { out := .prog (.flatMap (.flatMap (CatsEffectInLean.Std.Supervisor.useIO aw rs cv v HLam.bodyK.id)
+        HLam.getSup.fn) HLam.lateKK.fn) }
+  | .lateKK, s => { out := .prog (kidsFromK ps s late 0) }
+  | .bodyK, s => { out := .prog (.flatMap (.delay (HLam.saveSup s).fn) (HLam.bKidsK s).fn) }
+  | .bKidsK s, _ => { out := .prog (.flatMap (kidsFromK ps s 0 0) HLam.bUser.fn) }
+  | .tick, _ =>
+    let n := (lst (w.refs.getD 5 .unit)).length
+    { effects := [.writeRef 5 (listV (lst (w.refs.getD 5 .unit) ++ [.nat 0])),
+        .writeRef 6 (listV (lst (w.refs.getD 6 .unit) ++ [.nat 0]))], out := .ret (.nat n) }
+  | .callK s p j, .nat n =>
+    { out := .prog (.flatMap (.attempt (superviseOfK s j n)) (HLam.rejK s p j n).fn) }
+  | .srcK _ _ _, _ => bad
+  | .rejK s p j n, x =>
+    match x with
+    | .left (.err e) =>
+      if e == CatsEffectInLean.Std.Supervisor.iseErr then
+        { out := .prog (.flatMap (.delay (HLam.flagK j n).fn) (HLam.nextK s p j).fn) }
+      else { out := .prog (kidsFromK ps s p (j + 1)) }
+    | _ => { out := .prog (kidsFromK ps s p (j + 1)) }
+  | .nextK s p j, _ => { out := .prog (kidsFromK ps s p (j + 1)) }
+  | .cBodyK j n, .poll m pp =>
+    { out := .prog (.flatMap (.delay (HLam.enterK j n).fn) (HLam.cRun j m pp).fn) }
+  | .cKidsK s j, _ => { out := .prog (kidsFromK ps s (j + 1) 0) }
+  | .enterK j n, _ =>
+    { effects := [setIn w.refs 1 j (natIn w.refs 1 j + 1), setIn w.refs 0 j 1,
+        setIn w.refs 5 n (natIn w.refs 5 n + 1)], out := .ret .unit }
+  | .flagK j n, _ => { effects := [setIn w.refs 3 j 1, setIn w.refs 6 n 1], out := .ret .unit }
   | _, _ => bad
 
 /-- The test program (`v = 0`: Cats Effect v3.7.1). -/
 def prog (aw r : Bool) (cv : Nat) (k : Nat) (v : Nat := 0) : IO :=
   .flatMap (.delay (HLam.newCells k).fn) (HLam.afterCells aw r cv v).fn
+
+/-- The test program in keyed mode (statement 2): the same program as `prog`, plus a key per
+`supervise` call. -/
+def progK (aw r : Bool) (cv : Nat) (k : Nat) (v : Nat := 0) : IO :=
+  .flatMap (.delay (HLam.newCellsK k).fn) (HLam.afterCellsK aw r cv v).fn
 
 /-! ## Environment and run -/
 
@@ -296,6 +429,7 @@ def ioOf : Val → IO
   | .fn id =>
     match HLam.ofId? id with
     | some (.src s j) => childIO s j
+    | some (.srcK s j n) => childIOK s j n
     | _ => .error CatsEffectInLean.Std.Supervisor.illErr
   | _ => .error CatsEffectInLean.Std.Supervisor.illErr
 
@@ -319,6 +453,12 @@ def run (ho : List Val → List Val) (aw r : Bool) (cv : Nat) (ws : List IO) (ps
   runSchedStateP {} counterMaskModel (env ho ws ps b u) fuel cs
     (Sched.init counterMaskModel (prog aw r cv ws.length v))
 
+/-- The final state of the keyed program `progK` (statement 2). -/
+def runK (ho : List Val → List Val) (aw r : Bool) (cv : Nat) (ws : List IO) (ps : List Nat) (b : IO)
+    (u : UserEnv) (fuel : Nat) (cs : List PChoice) (v : Nat := 0) : Sched CounterMask :=
+  runSchedStateP {} counterMaskModel (env ho ws ps b u) fuel cs
+    (Sched.init counterMaskModel (progK aw r cv ws.length v))
+
 /-! ## Observations (harness cells, and the supervisor state for `supRemoved`) -/
 
 /-- The status of child `j` (`Ref` 0). -/
@@ -329,6 +469,12 @@ def runs {M : Type} (s : Sched M) (j : Nat) : Nat := natIn s.liveHeap.refs 1 j
 def fins {M : Type} (s : Sched M) (j : Nat) : Nat := natIn s.liveHeap.refs 2 j
 /-- Did `supervise(child j)` raise `IllegalStateException` (`Ref` 3)? -/
 def rejected {M : Type} (s : Sched M) (j : Nat) : Nat := natIn s.liveHeap.refs 3 j
+
+/-- Keyed mode: the user-code starts of the child of `supervise` call `n` (`Ref` 5), restarts
+included. -/
+def runsC {M : Type} (s : Sched M) (n : Nat) : Nat := natIn s.liveHeap.refs 5 n
+/-- Keyed mode: did `supervise` call `n` raise `IllegalStateException` (`Ref` 6)? -/
+def rejectedC {M : Type} (s : Sched M) (n : Nat) : Nat := natIn s.liveHeap.refs 6 n
 
 /-- The fibers in the supervisor map (empty if no supervisor yet, or `null`). -/
 def mapFibers {M : Type} (s : Sched M) : List Val :=
@@ -382,8 +528,14 @@ def supNoLeakV (v : Nat) : Prop :=
       (run ho aw r cv ws ps b u fuel cs v).halt = some (.done oc) →
       ∀ j, status (run ho aw r cv ws ps b u fuel cs v) j ≠ 1
 
-/-- Statement 2 (variant `v`). -/
-def supClosedNoRunV (v : Nat) : Prop :=
+/-- Statement 2, first form (Phase 7, track V), **superseded** by `supClosedNoRunV` (review batch
+23, C2). Part 1 identifies a call by the child index `j`. Under restart (`r = true`) a parent's
+`fa` runs again and calls `supervise(child j)` a second time; the first call can start child `j`
+and the second call can raise after the close. The per-index cells then count two different calls,
+so this form is false in the model for a reason in the harness, not in Cats Effect (`supsmoke
+6000 11000000 v0`: 13 runs; `raw/project-decisions/2026-12-14-phase8-track-r-notes.md`). Not
+registered; kept for the record. -/
+def supClosedNoRunIdxV (v : Nat) : Prop :=
   ∀ (u : UserEnv) (ho : List Val → List Val) (aw r : Bool) (cv : Nat) (ws : List IO) (ps : List Nat)
     (b : IO), IsOrder ho → cv ≤ 1 → AllWF ho ws ps b u →
     ∀ (fuel : Nat) (cs : List PChoice) (j : Nat),
@@ -392,6 +544,21 @@ def supClosedNoRunV (v : Nat) : Prop :=
       ((run ho aw r cv ws ps b u fuel cs v).halt = some (.done (.succeeded .unit)) →
         ps.getD j 0 = late → j < ws.length →
         rejected (run ho aw r cv ws ps b u fuel cs v) j = 1)
+
+/-- Statement 2 (variant `v`), keyed form (review batch 23, C2). The run is `runK`: the same
+program with one key per `supervise` call. Part 1: if `supervise` call `n` raised
+`IllegalStateException`, the child of call `n` never started its user code (restarts of call `n`
+included). Part 2 is the part 2 of the first form (per child index `j`; a late child has one
+call). Both values of `r`, every schedule, every map order. -/
+def supClosedNoRunV (v : Nat) : Prop :=
+  ∀ (u : UserEnv) (ho : List Val → List Val) (aw r : Bool) (cv : Nat) (ws : List IO) (ps : List Nat)
+    (b : IO), IsOrder ho → cv ≤ 1 → AllWF ho ws ps b u →
+    ∀ (fuel : Nat) (cs : List PChoice) (n j : Nat),
+      (rejectedC (runK ho aw r cv ws ps b u fuel cs v) n = 1 →
+        runsC (runK ho aw r cv ws ps b u fuel cs v) n = 0) ∧
+      ((runK ho aw r cv ws ps b u fuel cs v).halt = some (.done (.succeeded .unit)) →
+        ps.getD j 0 = late → j < ws.length →
+        rejected (runK ho aw r cv ws ps b u fuel cs v) j = 1)
 
 /-- Statement 3 (variant `v`). -/
 def supRunsOnceV (v : Nat) : Prop :=

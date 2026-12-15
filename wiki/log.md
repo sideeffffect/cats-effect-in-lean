@@ -727,6 +727,20 @@
 - Updated: lean/kernel-evaluation.md (new section: symbolic runs with user functions and cede)
 - Updated: index.md
 
+## [2026-12-15] ingest | Phase 8 batch 8.4, track S (review batch 23 C2, C3; hssmoke draw)
+- Added: raw/project-decisions/2026-12-15-phase8-track-s-notes.md, raw/project-decisions/2026-12-15-phase8-track-s-logs.md
+- Updated: cats-effect/supervisor-model.md (closedNoRun restated with one key per supervise call), cats-effect/dispatcher-model.md (dispsmoke repaired draws, rerun), methodology/phase8-search.md (track S section, limits marked fixed, seed-multiplier gotcha), index.md
+- C2: keyed program progK; kernel closedNoRun_sat, closedNoRun_sat_accepted, closedNoRun_v9; supsmoke 6000 11000000 v0: 0 violations (old per-index form 13). C3: dispsmoke 1000 13000000 v0: all (par, aw, n) triples, 0 violations of open entries. hssmoke 400 13000000 v0: 0; variant 19 1/200, variant 11 0/200. No new bug.
+
+## [2026-12-15] review | Review batch 24: Phase 8 batch 8.4 gate and Phase 8 gate
+- Added: review/2026-12-15-review-batch-24.md, raw/project-decisions/2026-12-15-review-batch-24-notes.md
+- Updated: methodology/phase8-proofs.md (twinSeq plan needs a halting run per side; review verdict), cats-effect/supervisor-model.md (keyed closedNoRun FAITHFUL; part 1 wrong function by reading only), methodology/agent-workflow.md (review log), index.md
+- 2 FAITHFUL (proven: AtomicCell.seqSpec; open: Supervisor.closedNoRun restated). Review 23 C1-C3 closed, C4 open and tightened. Batch 8.4 gate PASS on C1 (CI on 6ec2b33). Phase 8 gate PASS on C1 and C4.
+
+## [2026-12-15] ingest | Paranoid default failures; Phase 8 batch 8.5 start
+- Added: raw/project-decisions/2026-12-15-paranoid-default-failures.md, raw/project-decisions/2026-12-15-phase8-batch5-start.md (decisions 80–81)
+- Updated: methodology/project-plan.md (batch 8.4 gate PASS on C1; Phase 8 gate PASS on C1, C4; batch 8.5 = tracks K and P4)
+
 ## [2026-12-15] ingest | Track K: paranoid workflow, nanoda memory (review batch 23 C4)
 - Added: raw/project-decisions/2026-12-15-track-k-paranoid-nanoda-memory.md
 - Updated: lean/proof-hygiene-and-agent-tooling.md (new section: no `import Lean` in the default target; `fuelFix` for tactic recursion in heavy modules)

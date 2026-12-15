@@ -67,14 +67,19 @@ structure Inp where
   late : List Op
 
 /-- A random input; `pure`: every user program `IO.pure(())`; `seq`: one script, no late ops,
-no cancels; `noClear`: no `clear` in the scripts, no cancels. -/
+no cancels; `noClear`: no `clear` in the scripts, no cancels.
+
+Review batch 23 (note on `hssmoke`), track S: every value reads bits 16 and up of the LCG state
+(`x / 65536`), and the seed multiplier is 2654435761. The old draw `x / 16` read bits 4 and up:
+with `progs.size = 8` a user program used bits 4-6, which have period 128, so the 9 user
+programs of an input were a function of `x0 mod 128` (128 distinct 9-tuples over 3000 inputs). -/
 def gen (seed : Nat) (pure seq noClear : Bool) : Inp := Id.run do
-  let mut x := seed * 7919 + 13
+  let mut x := seed * 2654435761 + 13
   let mut pick : Nat → Nat := fun _ => 0
   let mut r : Array Nat := #[]
   for _ in [0:64] do
     x := next x
-    r := r.push (x / 16)
+    r := r.push (x / 65536)
   pick := fun i => r[i % 64]!
   let prog (i : Nat) : IO := if pure then .pure .unit else progs.getD (pick i % progs.size) (.pure .unit)
   let op (i : Nat) : Op :=
@@ -89,6 +94,26 @@ def gen (seed : Nat) (pure seq noClear : Bool) : Inp := Id.run do
   let late := if seq then [] else (List.range (pick 8 % 3)).map fun k => op (40 + k)
   return { kind := pick 0 % 4, as := [prog 20, prog 21, prog 22], rels := [prog 23, prog 24, prog 25],
            bs := [prog 26, prog 27, prog 28], fs, cs, late }
+
+/-- Input check over the general family of the seeds `b .. b+n-1` (`gen (3 * k)`): distinct
+9-tuples of user programs (`as`, `rels`, `bs`), distinct `kind`s, distinct (`as[0]`, `bs[0]`)
+pairs, and inputs with 2 or more fiber scripts, a cancel, a late op. -/
+def inputCheck (n b : Nat) : Nat × Nat × Nat × Nat × Nat × Nat := Id.run do
+  let mut tuples : Std.HashSet String := {}
+  let mut kinds : Std.HashSet Nat := {}
+  let mut pairs : Std.HashSet String := {}
+  let mut multi := 0
+  let mut canc := 0
+  let mut lates := 0
+  for k in [b:b+n] do
+    let g := gen (3 * k) false false false
+    tuples := tuples.insert (toString (repr (g.as ++ g.rels ++ g.bs)))
+    kinds := kinds.insert g.kind
+    pairs := pairs.insert (toString (repr [g.as.headD (.pure .unit), g.bs.headD (.pure .unit)]))
+    if g.fs.length ≥ 2 then multi := multi + 1
+    if !g.cs.isEmpty then canc := canc + 1
+    if !g.late.isEmpty then lates := lates + 1
+  return (tuples.size, kinds.size, pairs.size, multi, canc, lates)
 
 def wfOk (i : Inp) : Bool :=
   (i.as ++ i.rels ++ i.bs).all fun p => WF.progOK hsLib (fun h => ([] : List Handle).contains h) p
@@ -156,6 +181,12 @@ def main (args : List String) : IO UInt32 := do
     return 3
   let n := (args.head?.bind String.toNat?).getD 200
   let b := (args[1]? >>= String.toNat?).getD 0
+  -- track S (review batch 23 note): input check over 3000 seeds from the base
+  let (tu, ki, pa, mu, ca, la) := inputCheck 3000 b
+  IO.println s!"input check (track S): over 3000 general inputs: {tu} distinct 9-tuples of user programs (old draw: 128), {ki} of 4 kinds, {pa} of 64 (as[0], bs[0]) pairs; {mu} with 2 fiber scripts, {ca} with a cancel, {la} with late ops"
+  if tu < 2900 || ki < 4 || pa < 64 || mu == 0 || ca == 0 || la == 0 then
+    IO.println "FOUND: weak input draw"
+    return 3
   let mut fail := false
   -- track R (batch 8.3): `hssmoke n b var v1 v2 ...`: only the named battery variants, seeds b..
   if args[2]? == some "var" then

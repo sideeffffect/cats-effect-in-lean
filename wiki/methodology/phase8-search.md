@@ -97,8 +97,8 @@ Limits:
 - `twinsmoke` and `ressmoke` part 3 compare exact outcome sets up to 3000 states; a sample over the bound is "inconclusive" (not counted as equal).
 - `ressmoke` parts 1/2 and `bracketsmoke` have small input spaces (242 and 924 inputs); most variety is in the schedules. `bracketsmoke bodypoll` drew 528 of the 924 (44 of the 77 inputs with a `poll` in the body); see the LCG limits below. After the track R fix: 924 of 924.
 - **LCG limits (review batch 22).** The generator `next x = (x * 1103515245 + 12345) % 2^31` has low bits with period `2^k`. (1) `sched` in `bracketsmoke`, `latchsmoke`, `memosmoke`, `supsmoke`, `hssmoke`, `ressmoke`, `mrsmoke` preempts when `x % 4 == 0`: this is exactly every fourth choice, so there are only 4 preemption patterns (the phase), not "probability 1/4". Schedules with no preemption or with an isolated preemption are never drawn. (2) `bracketsmoke` `inp` draws `g = r % 2`, then the acquire `next(r) % 6`: for `bracket` (`g = 0`) the acquire index is always odd, so `pure(5)`, `error(9)` and `sleep(2) >> …` are never drawn (batches 8.1 and 8.2). The wrong functions are still detected, so the searches are not vacuous, but they are smaller than stated. Fix: take values from bits 3 and up (`(x / 8) % m`, as `Gen.rand` in `twinsmoke`/`lawsmoke`/`mrsmoke` does). Review batch 22, C2 and C3. **Fixed in batch 8.3, track R (section above).**
-- **`dispsmoke` draws (review batch 23).** `dispsmoke` was not repaired by track R and has the same low-bit defect. The LCG parity flips at every step, so `aw = !par` in every input, and `n = 1` in every input (a parallel dispatcher with 2 workers is never drawn). The preemption draw `x % 6 == 0` fires only at one index parity per schedule (127 preemption patterns of the first 12 choices over 5000 seeds). So the 1000-run search of the 6 open `std.Dispatcher.*` entries covers half of the `(par, aw)` space and only `n = 1`. Review batch 23, C3.
-- `hssmoke` inputs read bits 4 and up (`x / 16`): the 8 user programs use bits 4–6, so the 9 programs of one input depend on `x0 mod 128` (128 distinct 9-tuples; pairs almost all drawn). Weak, not a hole (review batch 23, N5).
+- **`dispsmoke` draws (review batch 23).** `dispsmoke` was not repaired by track R and has the same low-bit defect. The LCG parity flips at every step, so `aw = !par` in every input, and `n = 1` in every input (a parallel dispatcher with 2 workers is never drawn). The preemption draw `x % 6 == 0` fires only at one index parity per schedule (127 preemption patterns of the first 12 choices over 5000 seeds). So the 1000-run search of the 6 open `std.Dispatcher.*` entries covers half of the `(par, aw)` space and only `n = 1`. Review batch 23, C3. **Fixed in batch 8.4, track S (section below).**
+- `hssmoke` inputs read bits 4 and up (`x / 16`): the 8 user programs use bits 4–6, so the 9 programs of one input depend on `x0 mod 128` (128 distinct 9-tuples; pairs almost all drawn). Weak, not a hole (review batch 23, N5). **Fixed in batch 8.4, track S.**
 - The `twinsmoke` pureUse "wrong function" (a `use` that throws, the CE-0005 input) is an input outside `PureFn` on the unchanged mirror, not a broken `bracketFull`; it shows that the comparison sees a difference (7 of 80).
 - `fatalsmoke` checks codes one at a time; it is not a proof for all codes. The proof needs a lemma that runs do not depend on the error code (registry note).
 - `mrsmoke` variant 150 ("read and write in two steps") breaks `noLostUpdate` only in a few runs: a lost update needs two updates of the same key in a narrow window.
@@ -125,6 +125,24 @@ Fixes (decision 76):
 
 **`std.Supervisor.closedNoRun` (statement defect, no bug).** All 13 violations have `checkRestart = Some(_ => true)`, and the parent of the violating child restarted. A restart runs all of `fa` again (`SV:194-221`). The harness `fa` of a parent contains `supervise(child j)`, so the cells `runs j` and `rejected j` count different calls: the call that raised after the close started nothing; the first call had started child `j`. Cats Effect keeps the promise. The entry stays `open`; restatement with per-call identity is proposed for review. Details: [Supervisor model](../cats-effect/supervisor-model.md). No new bug record (CE-0142..CE-0149 unused).
 
+## Batch 8.4, track S: review batch 23 C2 and C3, `hssmoke` draw
+
+Notes: [track S notes](../../raw/project-decisions/2026-12-15-phase8-track-s-notes.md), [logs](../../raw/project-decisions/2026-12-15-phase8-track-s-logs.md).
+
+- **C2.** `std.Supervisor.closedNoRun` part 1 has one key per `supervise` call (keyed program `progK`, see [Supervisor model](../cats-effect/supervisor-model.md)). Kernel: witness, accepted-call witness, `closedNoRun_v9`. Still `open`; HOLLOW until the next review judges it.
+- **C3.** `dispsmoke`: all draws from `x / 65536`, golden-ratio seed multiplier, printed coverage check (exit 3 if weak), exit 1 on a violation of an open entry or a twin.
+- **`hssmoke`.** `gen` reads `x / 65536`, golden-ratio seed multiplier, printed input check (exit 3 if weak).
+
+| Tool | Run | Result |
+|---|---|---|
+| `supsmoke` | `6000 11000000 v0` | keyed `closedNoRun`: 0 violations; all 7 statements 0, 0 hypothesis failures, 4,903 done, 755 blocked; old per-index form: 13 (the 13 track R seeds; on each, the keyed form holds) |
+| `dispsmoke` | `1000 13000000 v0` | every `(par, aw, n)` triple drawn; 781 preemption patterns, 575 seeds without preemption, 1188 with two in a row (old 127, 0); open entries 0 violations, 0 hypothesis failures; CE-0091 415, CE-0090 407; twins 31/32: 0 |
+| `dispsmoke` | `100 13000000` (variants) | every wrong variant breaks, except `closedRejects` v15 (runs block; kernel break) |
+| `hssmoke` | `400 13000000 v0` | 3000 of 3000 distinct user-program 9-tuples (old 128); 0 violations of the open entries; CE-0100 in 15 runs |
+| `hssmoke` | `200 13000000 var 11 19` | `leaseSafe`: variant 11 0 of 200 (still not detected), variant 19 1 of 200 (old 0) |
+
+No new bug: CE-0142..CE-0149 unused.
+
 ## Gotchas
 
 - A kernel `decide` over an exact outcome set grows fast with `cede`s: the first CE-0141 witness (`cede >> raise`, a 3-`cede` continuation) went over 25 GB. A failing effect with no `cede` gave 430 states.
@@ -134,6 +152,7 @@ Fixes (decision 76):
 - `pkill -f <pattern>` can match the calling shell; kill only known PIDs.
 - A recursive `def` in a `TwinChecks` or `HeavyProofs` module fails `tools/ModuleAxioms.lean` (a `partial` `_unsafe_rec`); write it as a `List.foldl` over `List.range fuel` (track G, `runSchedStatePFixed`).
 - Take random values from the high bits of an LCG mod `2^k` (`x / 65536`): bit `i` has period `2^(i+1)`, so `x % 4` repeats every 4 draws and two low-bit draws in a row are coupled. Print a coverage check (patterns, inputs per class) in the tool itself (track R).
+- A linear seed map (`seed * 7919 + 13`) makes bit 16 of the first draw nearly constant over a short window of consecutive seeds (40 seeds: 8 of 16 patterns of 4 bits). Use the multiplier 2654435761, and print the coverage over the seeds of the run itself (track S).
 - `hssmoke` is slow: 400 runs `v0` take about 30 min; the variant battery takes about 30 min for 20 runs.
 - An exact-set tool (`twinsmoke`) is slow: about 7 min per 100 law samples at depth 3 (bound 3000).
 

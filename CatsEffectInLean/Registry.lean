@@ -1046,7 +1046,25 @@ def registry : List Entry := [
       false in the restart case for a reason in the harness, not in Cats Effect \
       (SV:194-221: restart reruns all of fa). Statement defect; restatement with per-call \
       flags proposed for review \
-      (raw/project-decisions/2026-12-14-phase8-track-r-notes.md). No bug record." },
+      (raw/project-decisions/2026-12-14-phase8-track-r-notes.md). No bug record. \
+      Restated in batch 8.4, track S (review batch 23, C2): part 1 now has one key per \
+      supervise call. The statement runs the keyed program progK (runK): before each \
+      supervise(child j) the harness takes a fresh call number n (tick, one atomic user \
+      call), the source is srcK s j n, and cells 5 and 6 count the user-code starts and \
+      the IllegalStateException flag of call n (a restart reruns the same source, so it \
+      counts under the same n). Old part 1 (supClosedNoRunIdxV, kept, not registered): \
+      rejected j = 1 -> runs j = 0 per child index; new part 1: rejectedC n = 1 -> \
+      runsC n = 0 per call. Part 2 unchanged (per index; a late child has one call). \
+      Both values of r, all schedules, map orders and user programs; no new hypothesis. \
+      Kernel: closedNoRun_sat (late call 0 rejected, never ran, part 2 flag set), \
+      closedNoRun_sat_accepted (an accepted call: runsC 0 = 1), closedNoRun_v9 (add \
+      ignores the close: breaks part 2 of the keyed statement). supsmoke 6000 11000000 v0 \
+      (keyed form checked in every state of its own progK run, same inputs and \
+      schedules): 0 violations of all 7 statements, 0 hypothesis failures; the old \
+      per-index form still fails in 13 plain runs (the 13 seeds of track R) and 13 keyed \
+      runs; supsmoke 1 <seed> find on each of the 13 seeds: keyed part 1 holds, old \
+      form fails. Open; HOLLOW until the next review judges the restatement \
+      (raw/project-decisions/2026-12-15-phase8-track-s-notes.md)." },
   { id := "std.Supervisor.runsOnce"
     rows := ["std.Supervisor.supervise", "std.Supervisor.SupervisorImpl.supervise"]
     prop := ``Props.Phase7.Supervisor.supRunsOnce
