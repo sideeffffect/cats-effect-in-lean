@@ -33,6 +33,9 @@ import CatsEffectInLean.Proofs.Phase7.MapRefAccess
 import CatsEffectInLean.Proofs.Phase8.PollInFinalizer
 import CatsEffectInLean.Props.Phase8.RacePairReport
 import CatsEffectInLean.Props.Phase8.PollInFinalizer
+import CatsEffectInLean.Props.Phase8.ParTraverseFinalizers
+import CatsEffectInLean.Proofs.Phase8.ParTraverseFinalizers
+import CatsEffectInLean.Props.Phase8.GuaranteeCaseBracket
 
 /-!
 # Property registry
@@ -1263,7 +1266,40 @@ def registry : List Entry := [
     note := "Phase 7, batch 7.4, track M. Any factory (shard count >= 1), key k set to a0; fibers run one increment each (update, modify, tryUpdate, tryModify, getAndUpdate, updateAndGet, modifyState, tryModifyState; the function adds 1 or raises); the parent cancels, joins, cedes; every fiber ends (AllEnded); the root reads key k. Claim on every run that stops (fuel, PChoice schedules with preemption): Succeeded(Some(fin)) with a0 + okJoined <= fin <= a0 + okOps (no lost update: Ref.scala:92-96 update 'If another modification occurs between the time the current value is read and subsequently updated, the modification is retried using the new value'; no double update; a raised function writes nothing; try* may fail under contention, so they count only in the upper bound). Satisfiable (MapRefWitness.nlu_sat_chm, nlu_sat_single: five fibers, a preempting schedule). Wrong function: variant 150 (read and write in two steps) loses an update (MapRefWitness.nlu_split_chm, nlu_split_single). Open. Search (Phase 8 batch 8.2, track G): lake exe mrsmoke 30000 7000000 3000: random factory, shard count 1..3, key 0..3, a0 <= 3, 1..5 increment uses (8 valid operations, raising or not), each fiber joined or canceled (AllEnded by construction) with random cedes and order, one random PChoice schedule each: 30,000 runs, all stopped, 0 violations; wrong function variant 150 breaks 51 of 30,000 runs. \
       Track R (batch 8.3; schedules preempt about 1 in 4 from bits 16-17, review batch 22 C3): \
       mrsmoke 30000 11000000: 0 violations; wrong variant 150 breaks 625 of 30,000 (51 of \
-      30,000 with the old schedules)." }
+      30,000 with the old schedules)." },
+  { id := "core.IO.parTraverseN.workersFinished"
+    rows := ["core.IO.parTraverseN", "kernel.GenConcurrent.parTraverseN"]
+    prop := ``Props.Phase8.ParTraverseFinalizers.parTraverseNWorkersFinished
+    status := .refuted
+    thm := some ``Proofs.Phase8.ParTraverseFinalizers.parTraverseNWorkersFinished_refuted
+    bug := some "bugs/CE-0142.yaml"
+    note := "Phase 8, batch 8.6, track N (twin candidate: parTraverseN_ and the cancel path of \
+      parTraverseN wait for every worker; commit a127f71f5b: 'final results don't block on \
+      cancelation'). Harness namespace 150: f(a) = (emit Start(a) *> cede^k *> base).onCancel(emit \
+      Fin(a)), base = IO{emit Done(a); v}, IO{emit Done(a); throw e}, canceled or never. Claim: \
+      when the root completes, count Start(a) <= count Done(a) + count Fin(a) for every input. \
+      All n >= 1, inputs, behaviour tables, HashSet orders, PChoice schedules; no hypothesis on f. \
+      Refuted 2026-12-15 (CE-0142): n = 2, f(1) = never, f(2) = cede *> raise E3, the default \
+      schedule, fuel 150 (decide +kernel): cancelAll completes the result of input 1 with \
+      Errored(e) before it cancels that worker (K/GC:160-163), so the root returns Errored(E3) \
+      before Fin(1). Reproduced on v3.7.1 and series/3.x (parTraverseN_ waits, parTraverseN \
+      does not)." },
+  { id := "core.IO.guaranteeCase.unitBracketCase"
+    rows := ["core.IO.guaranteeCase", "core.IO.bracketCase"]
+    prop := ``Props.Phase8.GuaranteeCaseBracket.guaranteeCaseIsUnitBracketCase
+    status := .«open»
+    note := "Phase 8, batch 8.6, track N (Scaladoc IO.scala:516-518: io.guaranteeCase(f) <-> \
+      IO.unit.bracketCase(_ => io)((_, e) => f(e)), 'This equivalence always holds'). IOEqv of \
+      guaranteeCaseIO (IO.scala:523-530) and bracketCaseIO (IO.scala:370-371, IO.bracketFull \
+      IO.scala:2023-2064), all LibEnv, io, f; use = _ => io, rel calls f on the outcome; WellFormed \
+      of io and of the left side, use and rel user closures (UserFnOK). WellFormed of the right \
+      side is never true (the library closure _ => this, decision 58), so it is not a hypothesis. \
+      Satisfiable (decision 53): Proofs.Phase8.GuaranteeCaseBracket.\
+      guaranteeCaseIsUnitBracketCase_satisfiable; a rel that drops f breaks it (wrongRel_differs). \
+      Real library (spikes/guaranteecase-bracket, TestControl, outside cancel): 21,500 pairs equal, \
+      0 different; wrong rel detected. Model: lake exe twinsmoke 300 0 3 guaranteeCaseIsUnitBracketCase, exact \
+      sets up to 3000 states: 284 equal, 0 different, 16 inconclusive; wrong rel 17 different of 30. Open: needs a simulation proof over \
+      Step/SchedP (different closures and step counts)." }
 ]
 
 end CatsEffectInLean

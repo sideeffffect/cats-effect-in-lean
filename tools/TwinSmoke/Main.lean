@@ -1,4 +1,5 @@
 import CatsEffectInLean.Props.Phase6.Bracket
+import CatsEffectInLean.Props.Phase8.GuaranteeCaseBracket
 import CatsEffectInLean.Model.EnumP
 
 /-!
@@ -26,6 +27,16 @@ Wrong functions (sensitivity, every 10th sample): law: `guaranteeCase(fa)(_ => I
 `guaranteeCase` that drops the finalizer) against `guarantee(fa, fin)`; twin: the same
 `bracketFull` with a `use` that throws when called (the CE-0005 input, outside `PureFn`).
 
+Phase 8 batch 8.6, track N: a third statement, `core.IO.guaranteeCase.unitBracketCase`
+(`guaranteeCaseIsUnitBracketCase`, `Props/Phase8/GuaranteeCaseBracket.lean`, the Scaladoc
+equivalence `IO.scala:516-518`): `io.guaranteeCase(f)` against `IO.unit.bracketCase(_ => io)((_, e) => f(e))`.
+`io` is a random tree; `f` is an outcome-dependent user function: it emits the outcome it gets
+when it is called, then returns a random tree; with probability 1/5 it throws when it gets
+`Canceled` (`guaranteeCase` calls `f(Canceled)` when it builds its region). `rel` is the table
+entry `(_, e) => f(e)` (`UFn.snd`), so `RelIsSnd` holds by construction; `use = _ => io`.
+Seeds: multiplier 2654435761 (track S). Wrong function (every 10th sample): `rel = (_, _) =>
+f(Canceled)` (the wrong outcome).
+
     lake exe twinsmoke [samples] [base] [depth]
 
 Output per statement: `(equal, different, inconclusive (state bound), hypothesis failures)`.
@@ -39,10 +50,15 @@ namespace TwinSmoke
 
 def next (x : Nat) : Nat := (x * 1103515245 + 12345) % 2147483648
 
-/-- A user function: constant result, or `poll => poll(p)`. -/
+/-- A user function: constant result, or `poll => poll(p)`; track N: `oc => { emit(oc); p }`
+(`ocEmit p t`, throws on `Canceled` if `t`), `(_, e) => f(e)` (`snd f`), `(_, _) => f(oc)`
+(`fixedOc f oc`). -/
 inductive UFn where
   | const (r : UserResult)
   | pollThen (p : IO)
+  | ocEmit (p : IO) (throwOnCanceled : Bool)
+  | snd (f : Nat)
+  | fixedOc (f : Nat) (oc : Val)
 
 /-- The user table: index `n` is user id `2 n`. -/
 structure Gen where
@@ -98,6 +114,21 @@ def ucall (tab : Array UFn) (id : Nat) (a : Val) : UserResult :=
   | some (.pollThen p) =>
     match a with
     | .poll m q => { out := .prog (IO.applyPoll p m q) }
+    | _ => { out := .throw { code := 0 } }
+  | some (.ocEmit p t) =>
+    if t && a == .ocCanceled then { effects := [.emit a], out := .throw { code := 4 } }
+    else { effects := [.emit a], out := .prog p }
+  | some (.snd f) =>
+    match a, tab[f / 2]? with
+    | .pair _ oc, some (.ocEmit p t) =>
+      if t && oc == .ocCanceled then { effects := [.emit oc], out := .throw { code := 4 } }
+      else { effects := [.emit oc], out := .prog p }
+    | _, _ => { out := .throw { code := 0 } }
+  | some (.fixedOc f oc) =>
+    match tab[f / 2]? with
+    | some (.ocEmit p t) =>
+      if t && oc == .ocCanceled then { effects := [.emit oc], out := .throw { code := 4 } }
+      else { effects := [.emit oc], out := .prog p }
     | _ => { out := .throw { code := 0 } }
   | none => { out := .throw { code := 0 } }
 
@@ -158,6 +189,28 @@ def twin (s depth : Nat) (wrongToo : Bool) : Nat × Nat × String := Id.run do
   let w := if wrongToo then cmp env bound (bracketFullIO acq useBad rel) (defaultBracketFullIO acq useBad rel) else 3
   return (c, w, if c == 1 then s!"twin sample {s}: acq {pk} {repr a}, use {repr u}, rel {repr r}" else "")
 
+/-- Track N sample `s` of `guaranteeCaseIsUnitBracketCase`. -/
+def gcb (s depth : Nat) (wrongToo : Bool) : Nat × Nat × String := Id.run do
+  let g : Gen := { x := next (s * 2654435761 + 17), tab := #[.const { out := .throw { code := 0 } }] }
+  let (io, g) := genIO depth g
+  let (p, g) := genIO depth g
+  let (t, g) := g.rand 5
+  let (k, g) := g.addFn (.ocEmit p (t == 0))
+  let (use, g) := g.add { out := .prog io }
+  let (rel, g) := g.addFn (.snd k)
+  let (relBad, g) := g.addFn (.fixedOc k .ocCanceled)
+  let ioOf : Val → IO := fun v => if v == .nat 0 then io else if v == .nat 1 then .pure .unit else .error { code := 999 }
+  let env := envOf g.tab ioOf
+  let lhs := guaranteeCaseIO (.ext (.nat 0)) k
+  let rhs := bracketCaseIO (.ext (.nat 1)) use rel
+  -- `UserFnOK use`, `UserFnOK rel` (even ids, no captured handle); `WellFormed` of the right
+  -- side as a root is never true (decision 58), see `Props/Phase8/GuaranteeCaseBracket.lean`
+  let ufOK (id : Nat) : Bool := id % 2 == 0 && WF.capOK lib (fun _ => false) id
+  if !(wf lhs && wf io && wf p && ufOK use && ufOK rel) then return (3, 3, "")
+  let c := cmp env bound lhs rhs
+  let w := if wrongToo then cmp env bound lhs (bracketCaseIO (.ext (.nat 1)) use relBad) else 3
+  return (c, w, if c == 1 then s!"gcb sample {s}: io {repr io}, f {t == 0} {repr p}" else "")
+
 end TwinSmoke
 
 open TwinSmoke in
@@ -165,11 +218,14 @@ def main (args : List String) : IO UInt32 := do
   let n := (args.getD 0 "100").toNat!
   let b := (args.getD 1 "0").toNat!
   let depth := (args.getD 2 "3").toNat!
+  -- optional 4th argument: run only the family with this name
+  let only := args.getD 3 ""
   let out (m : String) : IO Unit := do IO.println m; (← IO.getStdout).flush
   out s!"twinsmoke samples {n} base {b} depth {depth} bound {bound}"
   let mut found := 0
   let mut sensOK := true
-  for (name, f) in [("guaranteeIsGuaranteeCase", law), ("bracketFullIsKernelDefaultPureUse", twin)] do
+  for (name, f) in [("guaranteeIsGuaranteeCase", law), ("bracketFullIsKernelDefaultPureUse", twin),
+      ("guaranteeCaseIsUnitBracketCase", gcb)].filter (fun p => only == "" || p.1 == only) do
     let mut c := #[0, 0, 0, 0]
     let mut w := #[0, 0, 0, 0]
     for s in [b:b+n] do

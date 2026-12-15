@@ -766,3 +766,7 @@
 ## [2026-12-15] ingest | Phase 8 batch 8.6 track Q (root side of start-then-join)
 - Added: raw/project-decisions/2026-12-15-phase8-track-q-notes.md
 - Updated: methodology/phase8-proofs.md (track Q section: JoinRoot theorems, tools, open parts, twinSeq reproducer memory), lean/kernel-evaluation.md (msym_run, msym_eq, projection blockers, parse workaround), index.md
+
+## [2026-12-15] ingest | Phase 8 batch 8.6 track N: new candidates
+- Added: raw/project-decisions/2026-12-15-phase8-track-n-notes.md (7 candidates ranked; CE-0142; N4 smoke; vacuous WellFormed found)
+- Updated: methodology/phase8-search.md (track N section, gotchas), cats-effect/partraverse-model.md (CE-0142), cats-effect/bracket-model.md (guaranteeCase as unit.bracketCase), cats-effect/semantics.md (N3, N5 deliberate; CE-0142), index.md

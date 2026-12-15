@@ -1,7 +1,7 @@
 # guarantee and bracket model, and CE-0005
 
 > Sources: Cats Effect source at v3.7.1 (`IO.scala:338-371`, `:496-530`, `:967-972`, `:1826-1830`, `:2023-2064`; `kernel/.../MonadCancel.scala:344-456`; `laws/.../MonadCancelLaws.scala:28-29`); own Lean work and scala-cli runs, 2026-11-10
-> Raw: [Review batch 6 notes](../../raw/project-decisions/2026-11-14-review-batch-6-notes.md); [Track G notes](../../raw/cats-effect/2026-11-10-track-g-bracket-notes.md); [Review 4 fix notes](../../raw/cats-effect/2026-11-10-track-g-review4-fix-notes.md)
+> Raw: [Review batch 6 notes](../../raw/project-decisions/2026-11-14-review-batch-6-notes.md); [Track G notes](../../raw/cats-effect/2026-11-10-track-g-bracket-notes.md); [Review 4 fix notes](../../raw/cats-effect/2026-11-10-track-g-review4-fix-notes.md); [Phase 8 track N notes](../../raw/project-decisions/2026-12-15-phase8-track-n-notes.md)
 
 ## Overview
 
@@ -49,6 +49,7 @@ Phase 6, track G. The model mirrors `IO#guarantee`, `IO#guaranteeCase`, `IO#brac
 | `core.IO.bracketFull.kernelDefaultTwin.pureUse` | open | ordinary inputs; needs a simulation proof |
 | `laws.MonadCancelLaws.guaranteeIsGuaranteeCase.IO` | open | 14 smoke pairs, wrong-function test |
 | `core.IO.bracket.releaseOnce` | open | parent cancels child (decision 50); harness counters: cell 0 acquire done, cell 1 release started; claim cell 1 = cell 0 |
+| `core.IO.guaranteeCase.unitBracketCase` | open | Phase 8 track N; Scaladoc `IO.scala:516-518` (section below) |
 | `core.IO.guarantee.finalizerOnce` | open | same harness; cell 0 `fa` started, cell 1 finalizer started; claim cell 1 ≤ 1 and cell 0 ≤ cell 1 |
 
 ### Review batch 4: restated invariants (decisions 53, 54)
@@ -65,6 +66,10 @@ The new form: the test program is a harness (`henv`, closures `HLam`, namespace 
 Why open: a proof for all programs needs a simulation or a state invariant over `Sched.tickP` and all of `Step.lean`. Not done.
 
 Earlier caveat (track Res, 2026-11-10): `MarkersOnly` also restricted odd (library) ids, so the old invariants could be vacuous. Review batch 4 confirmed it. Resolved by the harness restatement above (no `MarkersOnly` any more) The shared harness-privacy module is now `Props/Phase6/HarnessPrivacy.lean` (decision 56).
+
+### Phase 8 track N: `guaranteeCase` as `IO.unit.bracketCase` (2026-12-15)
+
+`IO.scala:516-518` says `io.guaranteeCase(f) <-> IO.unit.bracketCase(_ => io)((_, e) => f(e))`, "This equivalence always holds". Statement `Props/Phase8/GuaranteeCaseBracket.lean`: every `LibEnv`, `io`, `f`; `use` is `_ => io` (`constProg`), `rel` calls `f` on the outcome (`RelIsSnd`); `WellFormed` of `io` and of the left side; `use`, `rel` user closures with available captures (`UserFnOK`). Conclusion `IOEqv` (exact outcome sets). The first form had `WellFormed` of the right side: never true, because the right side names the library closure `_ => this` (decision 58). The satisfiability witness found it (`Proofs/Phase8/GuaranteeCaseBracketWitness.lean`); a `rel` that drops `f` breaks the conclusion. Open: needs a simulation proof (the two sides have different step counts). Smoke: [Phase 8 search](../methodology/phase8-search.md#batch-86-track-n-new-candidates-in-modelled-areas-2026-12-15).
 
 ## Difftest (format v2)
 

@@ -1,0 +1,103 @@
+id: CE-0142
+title: "parTraverseN returns the error of a failed task before the canceled sibling tasks have run their finalizers"
+status: draft  # found in Phase 8 batch 8.6, track N (2026-12-15): twin candidate (parTraverseN vs parTraverseN_); reproduced on v3.7.1, series/3.x and series/3.7.x; refuted in Lean (2026-12-15); upstream fix open (PR #4736)
+priority: medium
+kind: twin-divergence
+area: kernel
+files:
+  - kernel/shared/src/main/scala/cats/effect/kernel/GenConcurrent.scala:154-164  # cancelAll: result.complete(causeOC).ifM(fiber.cancel, F.unit): the result is completed before the cancel
+  - kernel/shared/src/main/scala/cats/effect/kernel/GenConcurrent.scala:192-203  # Errored branch: result.complete(oc) <* cancelAll(Some(e)), comment "final results don't block on cancelation"
+  - kernel/shared/src/main/scala/cats/effect/kernel/GenConcurrent.scala:228-237  # the caller reads result.get, embed raises e
+  - kernel/shared/src/main/scala/cats/effect/kernel/GenConcurrent.scala:245      # results.flatMap(_.sequence).onCancel(cancelAllAndJoin): only the cancel path joins the workers
+  - kernel/shared/src/main/scala/cats/effect/kernel/GenConcurrent.scala:308-316  # twin parTraverseN_: awaitAll races preempt.get.void *> cancelAll (cancel waits for the finalizers)
+  - core/shared/src/main/scala/cats/effect/IO.scala:1593-1594                    # IO.parTraverseN = _asyncForIO.parTraverseN (no override)
+functions:
+  - GenConcurrent.parTraverseN (kernel default; IO.parTraverseN, parTraverseN syntax)
+  - derived: GenConcurrent.parSequenceN, parReplicateAN, IO.parSequenceN, IO.parReplicateAN
+summary: >
+  When a task of `parTraverseN` fails, the failed task's `guaranteeCase` finalizer runs
+  `result.complete(oc) <* cancelAll(Some(e))`. `cancelAll` completes the result `Deferred` of each
+  sibling with `Errored(e)` and only after that cancels the sibling fiber. The caller waits in
+  `results.flatMap(_.sequence)` on the result of the first unfinished input. The completion wakes
+  it, `embed` raises `e`, and `parTraverseN` returns `Errored(e)` while the canceled siblings are
+  still running their finalizers (`onCancel`, `guarantee`, `bracket` release, `Resource` release).
+  Nothing joins them on the error path: only the cancel path (`onCancel(cancelAllAndJoin)`) joins
+  the supervised fibers. The twin `parTraverseN_` waits for every worker in the error case, and so
+  does `parTraverse` (via `both`).
+likelihood: >
+  Medium. It needs one failing task and at least one other task that is still running and has a
+  finalizer that takes time (any finalizer that is not instant). This is an ordinary use of
+  `parTraverseN` (for example tasks that hold a connection or a file via `Resource`). The effect:
+  code after the failed `parTraverseN` (for example the release of an outer `Resource`, such as a
+  connection pool or a client) can run concurrently with the finalizers of the tasks, which may
+  then use a closed resource; the fibers outlive the call. No hang, no lost error.
+maybe_intended: >
+  Unlikely. The maintainers state the opposite intent: commit a127f71f5b ("Fixed finalizer
+  backpressure in error cases of parTraverseN", 2026-06-22) replaced `cancelAll(Some(e)).start` by
+  `cancelAll(Some(e))` with the comment "we can't fire-and-forget this one because final results
+  don't block on cancelation". The twin `parTraverseN_` has the IOSuite test "parTraverseN_ - run
+  finalizers when a task errors after everything started", and `parTraverseN` has the self-cancel
+  test "parTraverseN - wait for sibling finalizers after a task self-cancels". The open upstream
+  pull request #4736 ("Fix parTraverseN race", 2026-12-05) describes this exact behaviour as a
+  leak and fixes it. Against: the Scaladoc of `parTraverseN` does not say in words that the
+  finalizers of the other tasks finish before the error is raised.
+reproducer: reproducers/CE-0142/Repro.scala
+output:
+  # scripts/run_reproducers.sh CE-0142 (scala-cli), 2026-12-15
+  v3.7.1: |
+    (A) outcome=Errored(cats.effect.repro0142.Repro$Boom$: boom) siblingFinalizerDone=true
+    (B) outcome=Errored(cats.effect.repro0142.Repro$Boom$: boom) siblingFinalizerDone=false
+    (C) outcome=Canceled() siblingFinalizerDone=true
+    A=true B=false C=true
+    REPRODUCED CE-0142
+  # series/3.x = 3.7.1-89-de84c01 (publishLocal snapshot of origin/series/3.x de84c01f76).
+  # origin/series/3.x head on 2026-12-15 is afba151302; GenConcurrent.scala is the same as at
+  # v3.7.1 in both (the commits after de84c01f76 change imports in other files only).
+  series/3.x: |
+    (A) outcome=Errored(cats.effect.repro0142.Repro$Boom$: boom) siblingFinalizerDone=true
+    (B) outcome=Errored(cats.effect.repro0142.Repro$Boom$: boom) siblingFinalizerDone=false
+    (C) outcome=Canceled() siblingFinalizerDone=true
+    A=true B=false C=true
+    REPRODUCED CE-0142
+  # series/3.7.x = 3.7.1-15-2f94201 (publishLocal snapshot); origin/series/3.7.x head 518f1bd085
+  # (2026-12-14) has the same GenConcurrent.scala as v3.7.1.
+  series/3.7.x: |
+    A=true B=false C=true
+    REPRODUCED CE-0142
+expected: |
+  (B) prints siblingFinalizerDone=true, as (A) (parTraverseN_) and (C) (self-cancel) do: when
+  parTraverseN returns, every started task has finished, also when one task failed. The last line
+  is then NOT REPRODUCED CE-0142.
+promised_by:
+  - "Twin (AGENTS.md, properties (a)): GenConcurrent.parTraverseN_ (GenConcurrent.scala:308-316) and IO.parTraverse (GenSpawn.both, GenSpawn.scala:474-490) cancel the other tasks and wait for them before they raise the error."
+  - "The cancel path of parTraverseN itself: onCancel(cancelAllAndJoin) (GenConcurrent.scala:166-168, :245); IOSuite 'parTraverseN - wait for sibling finalizers after a task self-cancels' (IOSuite.scala:1825-1892)."
+  - "Commit a127f71f5b comment at GenConcurrent.scala:198: 'we can't fire-and-forget this one because final results don't block on cancelation'."
+  - "MonadCancel/GenSpawn backpressure rule: cancel returns after the finalizers ran (semantics.md); a combinator that cancels its children is expected to wait for them."
+cause: >
+  In `cancelAll` the per-sibling step is `result.complete(causeOC).ifM(fiber.cancel, F.unit)`: the
+  completion of the result (which the caller waits on) comes before the cancel of the fiber, and
+  the caller does not join the workers on the error path. So "final results don't block on
+  cancelation" is still true after a127f71f5b: the failed task's finalizer now waits for
+  `cancelAll`, but the caller does not wait for that finalizer.
+possible_fix: >
+  Join the supervised fibers before the error is raised, as the cancel path does. Upstream pull
+  request #4736 (open) replaces `.onCancel(cancelAllAndJoin)` by
+  `guaranteeCase { case Errored(_) => joinAll; case Canceled() => cancelAllAndJoin; case _ => unit }`
+  and drops the `.start` of `cancelAll(None)` in the Canceled branch. The Lean fixed twin
+  (Model/ParTraverseFixed.lean, a fix in that style) meets the statement on the refuting input
+  (Proofs/Phase8/ParTraverseFinalizersFixed.lean) and in the random search (lake exe ptfinsmoke),
+  and it keeps the Phase 6 outcome claims (statements 5-7) on the same runs.
+duplicates:
+  upstream:
+    - "typelevel/cats-effect#4736 (open pull request, 2026-12-05, 'Fix parTraverseN race'): describes this behaviour ('we don't actually wait for that cancelation fiber, or fibers in general to clean up before returning. This results in fibers leaking past the parTraverseN') and fixes it; not merged on 2026-12-15. No issue is linked."
+  related:
+    - "typelevel/cats-effect#4451 (merged) 'Rewrote parTraverseN and parTraverseN_ for better performance': the current implementation"
+    - "typelevel/cats-effect#4702 (closed) 'Fix flaky parTraverseN interrupt on errors test'"
+    - "typelevel/cats-effect#4434 (closed) 'parTraverseN performance problems in presence of errors or other cancellations'"
+    - "typelevel/cats-effect#4262 (open) 'parTraverseN fairness': a different topic"
+  queries:
+    - "gh search issues/prs --repo typelevel/cats-effect (2026-12-15): 'parTraverseN finalizer', 'parTraverseN error cancel', 'parTraverseN backpressure', 'parTraverseN returns before', 'parTraverseN cancelAll', 'parTraverseN leak', 'parTraverseN sibling', 'parTraverseN_ parTraverseN error': no results"
+    - "gh search issues --repo typelevel/cats-effect 'parTraverseN' (6 results) and gh search prs 'parTraverseN' (18 results): PR #4736 is the same defect; the others are related or different"
+lean:
+  property: CatsEffectInLean.Props.Phase8.ParTraverseFinalizers.parTraverseNWorkersFinished
+  theorem: CatsEffectInLean.Proofs.Phase8.ParTraverseFinalizers.parTraverseNWorkersFinished_refuted

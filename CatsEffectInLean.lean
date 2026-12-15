@@ -2,6 +2,9 @@
 -- Import modules here that should be built as part of the library.
 import CatsEffectInLean.Basic
 import CatsEffectInLean.Registry
+import CatsEffectInLean.Model.ParTraverseFixed
+import CatsEffectInLean.Proofs.Phase8.ParTraverseFinalizersFixed
+import CatsEffectInLean.Proofs.Phase8.GuaranteeCaseBracketWitness
 import CatsEffectInLean.Model.Val
 import CatsEffectInLean.Model.Syntax
 import CatsEffectInLean.Model.Fiber

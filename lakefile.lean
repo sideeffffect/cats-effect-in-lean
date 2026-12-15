@@ -164,6 +164,13 @@ lean_exe ptsmoke where
   srcDir := "tools"
   root := `PtSmoke.Main
 
+-- Phase 8 batch 8.6, track N: random search of `parTraverseNWorkersFinished` (CE-0142) on v3.7.1
+-- and on the fixed twin `Model/ParTraverseFixed.lean`. `lake exe ptfinsmoke [runs] [base]`.
+-- Test code, not part of the library.
+lean_exe ptfinsmoke where
+  srcDir := "tools"
+  root := `PtFinSmoke.Main
+
 -- Random-schedule smoke test of the `Queue` statements (Phase 7, track Q).
 -- `lake exe qsmoke [cases] [runs] [seed]`. Test code, not part of the library.
 lean_exe qsmoke where

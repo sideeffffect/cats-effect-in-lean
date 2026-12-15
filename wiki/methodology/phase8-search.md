@@ -1,4 +1,4 @@
-# Phase 8 search: batch 8.1 track E (open entries, three candidates), batch 8.2 track G (follow-ups, gap search) and batch 8.3 track R (search repair) (2026-12-14)
+# Phase 8 search: batch 8.1 track E (open entries, three candidates), batch 8.2 track G (follow-ups, gap search), batch 8.3 track R (search repair) and batch 8.6 track N (new candidates) (2026-12-15)
 
 > Sources: Cats Effect v3.7.1 source (`IOFiber.scala`, `IOSuite.scala`, `MonadCancel.scala`), the Lean model, the search tools in `tools/`, reproducers `reproducers/CE-0140`, `reproducers/CE-0141`, read-only `gh search` on typelevel/cats-effect
 > Raw: [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [Phase 8 track R logs](../../raw/project-decisions/2026-12-14-phase8-track-r-logs.md)
@@ -143,6 +143,24 @@ Notes: [track S notes](../../raw/project-decisions/2026-12-15-phase8-track-s-not
 
 No new bug: CE-0142..CE-0149 unused.
 
+## Batch 8.6, track N: new candidates in modelled areas (2026-12-15)
+
+Phase 8 step 1 for modelled areas: promised behaviours with no registry entry. Sources in order: (a) twins, (b) undisputed invariants, (c) Scaladoc read in context. Raw: [track N notes](../../raw/project-decisions/2026-12-15-phase8-track-n-notes.md).
+
+| # | Candidate (source) | Value / feasibility | Outcome |
+|---|---|---|---|
+| N1 | `parTraverseN`: when the root completes, every started worker is finished (twin of `parTraverseN_`, `parTraverse` and of the cancel path; `K/GC:145-249`, `K/GC:263-337`; commit `a127f71f5b`) | high / high | **refuted, CE-0142** (`core.IO.parTraverseN.workersFinished`); duplicate of open upstream PR #4736 |
+| N4 | `io.guaranteeCase(f) <-> IO.unit.bracketCase(_ => io)((_, e) => f(e))`, "This equivalence always holds" (`IO.scala:516-518`; `:490` for `guarantee`/`bracket`) | medium / medium | **open** (`core.IO.guaranteeCase.unitBracketCase`); no counterexample in the model or the real library |
+| N2 | `parTraverseN_(f) ≡ parTraverseN(f).void` outcome twin (`K/GC:263-337`) | high / low (`parTraverseN_` not mirrored; needs a mirror and a 50k difftest) | deferred |
+| N3 | `IO#guaranteeCase` vs kernel `guaranteeCase` (finalizer error in the error case; commits `40a7dde791`, `4764d05e48`) | low / high | deliberate (reported only by IO); not stated |
+| N5 | `parTraverseN`: "no task starts after an error" (`K/GC:137-138`) | low | deliberate: `IOSuite.scala:1671-1715` accepts a worker that starts and is canceled; not stated |
+| N6 | `Resource.both` passes the `ExitCase` to both sides (`Resource.scala:248-258`) | medium / low (cost) | 6 real-library probes match the doc (`spikes/resource-both`); not registered |
+| N7 | `Queue.unbounded` capacity `Int.MaxValue` | — | track Q area |
+
+N1 details: [parTraverseN model](../cats-effect/partraverse-model.md#ce-0142-workers-not-finished-phase-8-batch-86-track-n). `lake exe ptfinsmoke` (new): draws `n` 1..3, 1..6 inputs, behaviour per input (cedes 0..2, then `pure`, two errors, `canceled`, `never`), three `HashSet` orders, 600 schedule choices (preempt 1 in 4 from bits 16-17), fuel 20,000; prints the coverage. `ptfinsmoke 20000 0`: 1377 patterns, 17,210 completed runs, v3.7.1 668 violations, fixed twin 0; `ptfinsmoke 20000 5000000`: 1308 patterns, 17,240 completed, 677 and 0. The outcome claims of statements 5–7 hold on both models in all runs. Exit 2 if v3.7.1 shows no violation (the tool sees the bug), exit 1 if the fixed twin breaks.
+
+N4 details: [guarantee and bracket model](../cats-effect/bracket-model.md). Real library (`spikes/guaranteecase-bracket/Smoke.scala`, TestControl, random single-fiber programs, an `f` that reads the outcome and throws on `Canceled` with probability 1/5, outside cancel at none/0/1/2/3 s): 300 seeds base 0 and 4000 seeds base 100000: 1500 and 20,000 equal pairs, 0 different; the wrong `rel` `(_, _) => f(Canceled)` differs in 86 of 150 and 1152 of 2000. Model (`twinsmoke ... guaranteeCaseIsUnitBracketCase`, exact sets, bound 3000): 300 samples (depth 3, base 0): 284 equal, 0 different, 16 inconclusive, 0 hypothesis failures; wrong `rel` `_ => f(Canceled)` (every 10th sample): 17 different of 30..
+
 ## Gotchas
 
 - A kernel `decide` over an exact outcome set grows fast with `cede`s: the first CE-0141 witness (`cede >> raise`, a 3-`cede` continuation) went over 25 GB. A failing effect with no `cede` gave 430 states.
@@ -154,6 +172,8 @@ No new bug: CE-0142..CE-0149 unused.
 - Take random values from the high bits of an LCG mod `2^k` (`x / 65536`): bit `i` has period `2^(i+1)`, so `x % 4` repeats every 4 draws and two low-bit draws in a row are coupled. Print a coverage check (patterns, inputs per class) in the tool itself (track R).
 - A linear seed map (`seed * 7919 + 13`) makes bit 16 of the first draw nearly constant over a short window of consecutive seeds (40 seeds: 8 of 16 patterns of 4 bits). Use the multiplier 2654435761, and print the coverage over the seeds of the run itself (track S).
 - `hssmoke` is slow: 400 runs `v0` take about 30 min; the variant battery takes about 30 min for 20 runs.
+- `WellFormed lib [] env (bracketCaseIO …)` is never true: `IO#bracketCase` names the library closure `_ => this` (odd id), and a library closure is available only if held (decision 58). A statement must not have it as a hypothesis (it is vacuous); state `WellFormed` of the user parts instead (track N, found by the satisfiability witness).
+- `twinsmoke` prints a family only at its end; the 4th argument runs one family (track N).
 - An exact-set tool (`twinsmoke`) is slow: about 7 min per 100 law samples at depth 3 (bound 3000).
 
 ## See Also
