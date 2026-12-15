@@ -169,7 +169,9 @@ lean_lib HeavyProofs where
     `CatsEffectInLean.Proofs.Phase8.FamFrame,
     -- batch 8.11, track Q6: root chains with TrA0/TrD, the coupling core (import Lean)
     `CatsEffectInLean.Proofs.Phase8.QueueFam3,
-    `CatsEffectInLean.Proofs.Phase8.QueueConcCore]
+    `CatsEffectInLean.Proofs.Phase8.QueueConcCore,
+    `CatsEffectInLean.Proofs.Phase8.QueueConcChild,
+    `CatsEffectInLean.Proofs.Phase8.QueueConcSpec]
 
 lean_exe audit_heavy where
   srcDir := "tools"

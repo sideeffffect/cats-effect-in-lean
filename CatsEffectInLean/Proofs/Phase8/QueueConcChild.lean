@@ -45,6 +45,13 @@ structure NBD (q : List Val) (op : Op) (rest : List Op) where
     (f H).timers = H.timers ∧ (f H).handles = H.handles
   ok : Ok q'
 
+/-- The suspended state `X` of an op that blocks, started at frame `w`: the root's view is
+the frame's. -/
+def BlkW (X : LS) (w : CFr CM) : Prop :=
+  X.2 = .endFiber ∧ X.1.fib.outcome = none ∧ X.1.fib.id = 1 ∧ X.1.fibers = w.fs ∧ X.1.fib.callbacks = w.cbs ∧
+    X.1.heap.ready = w.H.ready ∧ X.1.heap.broken = w.H.broken ∧ X.1.heap.timers = w.H.timers ∧
+    w.H.handles ≤ X.1.heap.handles ∧ RootKeep w.H X.1.heap
+
 /-- An op that blocks, at contents `q`: three chains to a suspended state. -/
 structure BlkD (q : List Val) (op : Op) (rest : List Op) where
   B : Nat → CFr CM → LS
@@ -56,8 +63,7 @@ structure BlkD (q : List Val) (op : Op) (rest : List Op) where
   hC : ∀ c hd, FC (HasCell c) (C c hd) (D c hd)
   tB : ∀ c, TrC (B c)
   tC : ∀ c hd, TrC (C c hd)
-  tD : ∀ c hd, TrC (D c hd)
-  dEnd : ∀ c hd w, (D c hd w).2 = .endFiber
+  dF : ∀ c hd w, HasCell c w → BlkW (D c hd w) w
   dOut : ∀ c hd w, events (D c hd w).1.heap.out = events w.H.out ++ blockEvs op
   spec : specOp r q op = none
 
@@ -89,8 +95,6 @@ inductive CSeg (o : Nat) (r : Rule) (s₀ : List Op) (sv : List Val → Val) (Ok
         (fun w => BK r s₀ w.H.out q (op :: rest)) (5 * rest.length + 3)
   | bC (q : List Val) (op : Op) (rest : List Op) (d : BlkD o r sv q op rest) (c hd : Nat) :
       CSeg o r s₀ sv Ok (HasCell c) (d.C c hd) (d.D c hd) (fun w => BK r s₀ w.H.out q (op :: rest)) (5 * rest.length + 2)
-  | bD (q : List Val) (op : Op) (rest : List Op) (d : BlkD o r sv q op rest) (c hd : Nat) :
-      CSeg o r s₀ sv Ok (HasCell c) (d.D c hd) (d.D c hd) (fun w => BK r s₀ w.H.out q (op :: rest)) (5 * rest.length + 1)
   | cS (q : List Val) (rest : List Op) :
       CSeg o r s₀ sv Ok (fun _ => True) (cBV o (sv q) ((Op.cede :: rest).map Op.toVal))
         (cedeF o (sv q) (rest.map Op.toVal)) (fun w => BK r s₀ w.H.out q (.cede :: rest) ∧ Ok q)
@@ -98,6 +102,14 @@ inductive CSeg (o : Nat) (r : Rule) (s₀ : List Op) (sv : List Val → Val) (Ok
   | cT (q : List Val) (rest : List Op) :
       CSeg o r s₀ sv Ok (fun _ => True) (cedeF o (sv q) (rest.map Op.toVal)) (cedeF o (sv q) (rest.map Op.toVal))
         (fun w => BK r s₀ w.H.out q (.cede :: rest) ∧ Ok q) (5 * rest.length + 3)
+
+theorem rootKeep_set {H H' : Heap} {c : Nat} {x : ContState} (hc : H.conts[c]? = some cellC)
+    (e : H'.conts = H.conts.set c x) : RootKeep H H' := by
+  intro i v hv h0
+  rw [e, List.getElem?_set]
+  by_cases ei : c = i
+  · subst ei; rw [hc] at hv; cases hv; simp [cellC] at h0
+  · simp [ei, hv]
 
 /-- A child position: a family on a segment, with precondition and bookkeeping, transparent. -/
 def CP (o : Nat) (r : Rule) (s₀ : List Op) (sv : List Val → Val) (Ok : List Val → Prop)
@@ -112,7 +124,6 @@ theorem cseg_chain {P : CFr CM → Prop} {S T : CFr CM → LS} {J : CFr CM → P
   | bA q op rest d => exact d.hA
   | bB q op rest d c => exact d.hB c
   | bC q op rest d c hd => exact d.hC c hd
-  | bD => exact .refl _
   | cS q rest => exact cede_F o (sv q) (rest.map Op.toVal)
   | cT => exact .refl _
 
@@ -125,7 +136,6 @@ theorem cseg_trS {P : CFr CM → Prop} {S T : CFr CM → LS} {J : CFr CM → Pro
   | bnd | nb | bA | cS => exact cBV_trC _ _ _
   | bB q op rest d c => exact d.tB c
   | bC q op rest d c hd => exact d.tC c hd
-  | bD q op rest d c hd => exact d.tD c hd
   | cT => exact cedeF_trC _ _
 
 /-- Precondition and bookkeeping read only the child's cells and owned fields. -/
@@ -137,7 +147,6 @@ theorem cseg_frame {P : CFr CM → Prop} {S T : CFr CM → LS} {J : CFr CM → P
   | bnd | nb | bA | cS | cT => exact ⟨trivial, hJ⟩
   | bB q op rest d c => exact ⟨hr c hP, hJ⟩
   | bC q op rest d c hd => exact ⟨hr c hP, hJ⟩
-  | bD q op rest d c hd => exact ⟨hr c hP, hJ⟩
 
 /-- The frame relation of a cut: the root's view is kept. -/
 def FrRel (w w' : CFr CM) : Prop :=
@@ -193,12 +202,13 @@ position. -/
 theorem cseg_end (hd : Disp o r sv Ok) {P : CFr CM → Prop} {S T : CFr CM → LS} {J : CFr CM → Prop} {n : Nat}
     (h : CSeg o r s₀ sv Ok P S T J n) (w : CFr CM) (hP : P w) (hJ : J w) :
     (∃ P' S' T' J' n' w', CSeg o r s₀ sv Ok P' S' T' J' n' ∧ n' < n ∧ T w = S' w' ∧ P' w' ∧ J' w' ∧ FrRel w w') ∨
-    (TrC T ∧ Term o r s₀ sv Ok (T w)) := by
+    (TrC T ∧ Term o r s₀ sv Ok (T w)) ∨
+    (BlkW (T w) w ∧ events (T w).1.heap.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = true) := by
   cases h with
   | bnd q rest =>
     obtain ⟨hb, hok⟩ := hJ
     cases rest with
-    | nil => exact .inr ⟨cBV_trC _ _ _, .inr (.inr ⟨q, w, rfl, hb, hok⟩)⟩
+    | nil => exact .inr (.inl ⟨cBV_trC _ _ _, .inr (.inr ⟨q, w, rfl, hb, hok⟩)⟩)
     | cons op rest' =>
       by_cases hc : op = .cede
       · subst hc
@@ -219,11 +229,9 @@ theorem cseg_end (hd : Disp o r sv Ok) {P : CFr CM → Prop} {S T : CFr CM → L
     exact .inl ⟨_, _, _, _, _, _, .bC q op rest d c w.H.handles, by omega, rfl, hP, hJ,
       rfl, rfl, rfl, rfl, rfl, Nat.le_succ _, rootKeep_refl _ _ rfl⟩
   | bC q op rest d c hd' =>
-    exact .inl ⟨_, _, _, _, _, w, .bD q op rest d c hd', by omega, rfl, hP, hJ, FrRel.refl w⟩
-  | bD q op rest d c hd' =>
-    refine .inr ⟨d.tD c hd', .inr (.inl ⟨d.dEnd c hd' w, bk_block hJ d.spec (d.dOut c hd' w)⟩)⟩
+    exact .inr (.inr ⟨d.dF c hd' w hP, bk_block hJ d.spec (d.dOut c hd' w)⟩)
   | cS q rest => exact .inl ⟨_, _, _, _, _, w, .cT q rest, by omega, rfl, trivial, hJ, FrRel.refl w⟩
-  | cT q rest => exact .inr ⟨cedeF_trC _ _, .inl (cedeT_ok q rest w hJ.1 hJ.2)⟩
+  | cT q rest => exact .inr (.inl ⟨cedeF_trC _ _, .inl (cedeT_ok q rest w hJ.1 hJ.2)⟩)
 
 /-- Every child position is classified. -/
 theorem cnorm (hd : Disp o r sv Ok) (U : CFr CM → LS) (w : CFr CM) (hU : CP o r s₀ sv Ok U w) :
@@ -232,19 +240,30 @@ theorem cnorm (hd : Disp o r sv Ok) (U : CFr CM → LS) (w : CFr CM) (hU : CP o 
   induction n using Nat.strongRecOn generalizing P S T J U w with
   | _ n ih =>
     rcases onF_next hon with rfl | ⟨_, U', hst, hon'⟩
-    · rcases cseg_end hd hs w hP hJ with ⟨P', S', T', J', n', w', hs', hlt, e, hP', hJ', -⟩ | ⟨-, hterm⟩
+    · rcases cseg_end hd hs w hP hJ with ⟨P', S', T', J', n', w', hs', hlt, e, hP', hJ', -⟩ | ⟨-, hterm⟩ |
+          ⟨hbw, hev, hfl⟩
       · rw [e]
         exact ih n' hlt S' w' P' S' T' J' hs' (onF_start (cseg_chain hs')) hP' hJ' (cseg_trS hs')
       · rcases hterm with h | h | h
         · exact .inr (.inl h)
-        · exact .inr (.inr (.inl h))
-        · exact .inr (.inr (.inr h))
+        · exact .inr (.inr (.inr (.inl h)))
+        · exact .inr (.inr (.inr (.inr h)))
+      · exact .inr (.inr (.inr (.inl ⟨hbw.1, hev, hfl⟩)))
     · have hms := hst w hP
       rcases onF_next hon' with rfl | ⟨htr', -⟩
-      · rcases cseg_end hd hs w hP hJ with ⟨P', S', T', J', n', w', hs', -, e, hP', hJ', hfr⟩ | ⟨htT, -⟩
+      · rcases cseg_end hd hs w hP hJ with ⟨P', S', T', J', n', w', hs', -, e, hP', hJ', hfr⟩ | ⟨htT, -⟩ |
+            ⟨⟨b1, b2, b3, b4, b5, b6, b7, b8, b9, b10⟩, hev, hfl⟩
         · refine .inl ⟨S', w', e ▸ hms, ⟨_, _, _, _, _, hs', onF_start (cseg_chain hs'), hP', hJ', cseg_trS hs'⟩,
             schg_of htU (cseg_trS hs') hfr⟩
         · exact .inl ⟨U', w, hms, ⟨_, _, _, _, _, hs, hon', hP, hJ, htT⟩, schg_of htU htT (FrRel.refl w)⟩
+        · have eh := trC_heap htU w
+          refine .inr (.inr (.inl ⟨U' w, hms, b1, b2, b3, by rw [b4, trC_fibers htU w], by rw [b5, trC_cbs htU w],
+            ?_, ?_, ?_, ?_, ?_, hev, hfl⟩))
+          · rw [b6, eh]; rfl
+          · rw [b7, eh]; rfl
+          · rw [b8, eh]; rfl
+          · rw [eh]; exact b9
+          · rw [eh]; exact b10
       · exact .inl ⟨U', w, hms, ⟨_, _, _, _, _, hs, hon', hP, hJ, htr'⟩, schg_of htU htr' (FrRel.refl w)⟩
 
 /-- The child interface from a dispatcher and the drain chains. -/

@@ -89,11 +89,20 @@ def CedeOK (s : LS) : Prop :=
     ∃ U' w', resume {} cmm qenv (cedeEntry s cbs h fs) = .continue ⟨(U' w').1, (U' w').2, 512, 1024, false⟩ ∧
       CP U' w' ∧ (U' w').1.heap = h ∧ (U' w').1.fibers = fs ∧ (U' w').1.fib.callbacks = cbs
 
-/-- What one child position does next: a step to a position (`SChg`), a `cede`, a block (the
-spec blocks with the trace so far), or the end of the script. -/
+/-- A step of the child from `s` to a suspended state `X` (an op that blocks): the root's view
+is kept, and the trace is the spec, which blocks. -/
+def BlkX (s X : LS) : Prop :=
+  X.2 = .endFiber ∧ X.1.fib.outcome = none ∧ X.1.fib.id = 1 ∧ X.1.fibers = s.1.fibers ∧
+    X.1.fib.callbacks = s.1.fib.callbacks ∧ X.1.heap.ready = s.1.heap.ready ∧ X.1.heap.broken = s.1.heap.broken ∧
+    X.1.heap.timers = s.1.heap.timers ∧ s.1.heap.handles ≤ X.1.heap.handles ∧ RootKeep s.1.heap X.1.heap ∧
+    events X.1.heap.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = true
+
+/-- What one child position does next: a step to a position (`SChg`), a `cede`, a step to a
+suspended state, a block (the spec blocks with the trace so far), or the end of the script. -/
 def CNorm (s : LS) : Prop :=
   (∃ U' w', MStep {} cmm qenv s (U' w') ∧ CP U' w' ∧ SChg s (U' w')) ∨
   CedeOK CP s ∨
+  (∃ X, MStep {} cmm qenv s X ∧ BlkX r s₀ s X) ∨
   (s.2 = .endFiber ∧ events s.1.heap.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = true) ∨
   (∃ q w, s = cBV o (sv q) [] w ∧ BK r s₀ s.1.heap.out q [] ∧ Ok q)
 
@@ -586,6 +595,9 @@ inductive Run : Exec CM → IO → Prop
       Run (jp8 o rt H [g, c] ci hd).1 (jp8 o rt H [g, c] ci hd).2
   | cb (U : CFr CM → LS) (w : CFr CM) (g c0 : Fiber CM) (b0 : Bool) : I.CP U w → w.fs = [g, c0] →
       HOK (U w).1.heap → RLb (U w).1.heap.ready b0 false → RB (o := o) g w.cbs (U w).1.heap b0 → Run (U w).1 (U w).2
+  | cblk (X : LS) (g c0 : Fiber CM) (b0 : Bool) : X.2 = .endFiber → X.1.fib.outcome = none → X.1.fib.id = 1 →
+      X.1.fibers = [g, c0] → HOK X.1.heap → RLb X.1.heap.ready b0 false → RB (o := o) g X.1.fib.callbacks X.1.heap b0 →
+      events X.1.heap.out = (specRun r [] s₀).1 → (specRun r [] s₀).2 = true → Run X.1 X.2
   | cdone (s : LS) (g c0 : Fiber CM) (b0 : Bool) : s.2 = .endFiber → s.1.fib = childDone → s.1.fibers = [g, c0] →
       HOK2 s.1.heap → RLb s.1.heap.ready b0 false → RC I g s.1.heap b0 → Run s.1 s.2
   | rc (k : RK) (w : RFr CM) (q : List Val) : w.c = childDone → HOK2 w.H → w.H.ready = [] → ProtoD k w.H →
@@ -759,6 +771,7 @@ theorem run_yield {x : Exec CM} {t : IO} (hr : Run I io x t) (ht : t ≠ .endFib
   | rb k w b1 hh hl hc hp => exact yield_rb I io k w b1 hh hl hc hp
   | jp8 => exact absurd rfl ht
   | cb U w g c0 b0 hp hfs hh hl hb => exact yield_cb I io U w g c0 b0 hp hfs hh hl hb
+  | cblk X g c0 b0 hs => exact absurd hs ht
   | cdone s g c0 b0 hs => exact absurd hs ht
   | rc k w q hc hh hrd hp hf =>
     obtain ⟨e1, e2⟩ := yield_R (rS_trR o k) w
@@ -827,8 +840,8 @@ theorem step_cb (U : CFr CM → LS) (w : CFr CM) (g c0 : Fiber CM) (b0 : Bool) (
   have hcbs : (U w).1.fib.callbacks = w.cbs := trC_cbs htr w
   have hid : (U w).1.fib.id = 1 := (htr.2 w).2.1
   have hout : (U w).1.fib.outcome = none := (htr.2 w).2.2
-  rcases I.cls U w hp with ⟨U', w', hms, hp', e1, e2, e3, e4, e5, e6, e7⟩ | ⟨hmc, hcf⟩ | ⟨hend, hev, hfl⟩ |
-      ⟨q, w1, e, hbk, hok⟩
+  rcases I.cls U w hp with ⟨U', w', hms, hp', e1, e2, e3, e4, e5, e6, e7⟩ | ⟨hmc, hcf⟩ |
+      ⟨X, hms, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12⟩ | ⟨hend, hev, hfl⟩ | ⟨q, w1, e, hbk, hok⟩
   · -- a step to a position
     refine MultiFiber.goodRes_of_mStep hms ?_ (by rw [e4]; exact hh.1) hy n a
     have htr' := I.trc U' w' hp'
@@ -849,6 +862,12 @@ theorem step_cb (U : CFr CM → LS) (w : CFr CM) (g c0 : Fiber CM) (b0 : Bool) (
     · show RB (o := o) g (U w).1.fib.callbacks _ b0
       rw [hcbs]
       exact rb_child hb (rootKeep_refl _ _ rfl)
+  · -- a step to a suspended state
+    refine MultiFiber.goodRes_of_mStep hms ?_ (by rw [x7]; exact hh.1) hy n a
+    refine Run.cblk X g c0 b0 x1 x2 x3 (by rw [x4, hfib]) ⟨by rw [x7]; exact hh.1, by rw [x8]; exact hh.2.1,
+      Nat.le_trans hh.2.2 x9⟩ (by rw [x6]; exact hl) ?_ x11 x12
+    rw [x5, hcbs]
+    exact rb_child hb x10
   · -- a block
     have e : ((U w).1, (U w).2) = ((U w).1, IO.endFiber) := by rw [hend]
     rw [show (U w).2 = .endFiber from hend, step_end_none _ _ _ hout]
@@ -894,6 +913,16 @@ theorem step_cb (U : CFr CM → LS) (w : CFr CM) (g c0 : Fiber CM) (b0 : Bool) (
       refine MultiFiber.goodRes_of_mStep (end_wait_M o o (I.sv q) hd' ci (hd' + 1) rt1 rt c0 H1 hw) ?_ hh.1
         (by rw [← e]; exact hy) n a
       exact Run.cdone _ _ c0 true rfl rfl rfl ⟨hh.1, hh.2.1⟩ (rlb_append0 hl) (.woken rt ci (hd' + 1) _ q ⟨hbk, rfl, hok⟩)
+
+theorem step_cblk (X : LS) (g c0 : Fiber CM) (b0 : Bool) (hs : X.2 = .endFiber) (hout : X.1.fib.outcome = none)
+    (hid : X.1.fib.id = 1) (hfs : X.1.fibers = [g, c0]) (hh : HOK X.1.heap) (hl : RLb X.1.heap.ready b0 false)
+    (hb : RB (o := o) g X.1.fib.callbacks X.1.heap b0) (hev : events X.1.heap.out = (specRun r [] s₀).1)
+    (hfl : (specRun r [] s₀).2 = true) (n a : Nat) : GR I io (step {} cmm qenv true ⟨X.1, X.2, n, a, false⟩) := by
+  rw [hs, step_end_none _ _ _ hout]
+  refine ⟨hh.1, ?_⟩
+  show Idle I io (X.1.fibers.set X.1.fib.id X.1.fib) X.1.heap
+  rw [hfs, hid]
+  exact .b g _ _ b0 false hh hl (.blocked _ _ hout hev hfl) hb
 
 theorem step_cdone (s : LS) (g c0 : Fiber CM) (b0 : Bool) (hs : s.2 = .endFiber) (hf : s.1.fib = childDone)
     (hfs : s.1.fibers = [g, c0]) (hh : HOK2 s.1.heap) (hl : RLb s.1.heap.ready b0 false) (hc : RC I g s.1.heap b0)
@@ -971,6 +1000,7 @@ theorem run_step {x : Exec CM} {t : IO} (hr : Run I io x t) (n a : Nat) :
   | rb k w b1 hh hl hc hp => exact step_rb I io k w b1 hh hl hc hp n a
   | jp8 rt H g c ci hd b1 hh hl hc hcb hd1 hcell => exact step_jp8 I io rt H g c ci hd b1 hh hl hc hcb hd1 hcell n a
   | cb U w g c0 b0 hp hfs hh hl hb => exact step_cb I io U w g c0 b0 hp hfs hh hl hb n a
+  | cblk X g c0 b0 hs hout hid hfs hh hl hb hev hfl => exact step_cblk I io X g c0 b0 hs hout hid hfs hh hl hb hev hfl n a
   | cdone s g c0 b0 hs hf hfs hh hl hc => exact step_cdone I io s g c0 b0 hs hf hfs hh hl hc n a
   | rc k w q hc hh hrd hp hf => exact step_rc I io k w q hc hh hrd hp hf n a
   | p V φ hV hh hrd => exact step_p I io V φ hV hh hrd n a
