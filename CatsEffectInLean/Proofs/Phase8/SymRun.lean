@@ -1,5 +1,6 @@
 import Lean
 import CatsEffectInLean.Proofs.Phase8.SeqEnv
+import CatsEffectInLean.Proofs.Phase8.FuelFix
 
 /-!
 # Symbolic runs of one fiber (Phase 8 batch 8.3, track P2)
@@ -79,15 +80,21 @@ def matchUserId? (e : Expr) : Option Expr :=
     if v.isAppOfArity ``valToNat 1 then some (v.getArg! 0) else none
   else none
 
-/-- Delta-unfold the head of `e` until it has the form `2 * valToNat c (+ 1)`. -/
-partial def unfoldToId (e : Expr) (n : Nat := 30) : MetaM (Option Expr) := do
-  if (matchLibId? e).isSome || (matchUserId? e).isSome then return some e
-  if n == 0 then return none
-  let e' ← whnfCore e
-  if e' != e then return ← unfoldToId e' (n - 1)
-  match ← unfoldDefinition? e with
-  | some e' => unfoldToId e' (n - 1)
-  | none => return none
+/-- Delta-unfold the head of `e` until it has the form `2 * valToNat c (+ 1)`, at most `n` steps.
+A loop, not a recursive `def` (heavy module: no `partial` constant, `FuelFix.lean`). -/
+def unfoldToId (e0 : Expr) (n : Nat := 30) : MetaM (Option Expr) := do
+  let mut e := e0
+  for i in [0:n+1] do
+    if (matchLibId? e).isSome || (matchUserId? e).isSome then return some e
+    if i == n then return none
+    let e' ← whnfCore e
+    if e' != e then
+      e := e'
+    else
+      match ← unfoldDefinition? e with
+      | some e' => e := e'
+      | none => return none
+  return none
 
 /-- `congrArg f h : f a = f b` for `f : α → β`, built without checks (the kernel checks it). -/
 def congrArgND (α β f a b h : Expr) : MetaM Expr := do
@@ -229,8 +236,10 @@ def hypInst? (c : Ctx) (P : Expr) : MetaM (Option Expr) := do
 
 /-- Find one thing that blocks the kernel evaluation of `e1` (a kernel whnf) and a rewrite for it.
 The caller rewrites `t` in `eNew` with one motive (a rewrite inside a blocker can change the type
-of the blocker, for example of a `brecOn` tuple, so it is not done blocker by blocker). -/
-partial def unblock (c : Ctx) (e1 : Expr) (depth : Nat := 0) : MetaM (Option Rw) := do
+of the blocker, for example of a `brecOn` tuple, so it is not done blocker by blocker).
+Recursive calls through `self` (`FuelFix.lean`). -/
+def unblockStep (self : Ctx → Expr → Nat → MetaM (Option Rw)) (c : Ctx) (e1 : Expr) (depth : Nat) :
+    MetaM (Option Rw) := do
   if depth > 40 then return none
   -- the evaluation stops at a call of the dispatch family: `G k id arg v`
   if e1.getAppFn == c.G && e1.getAppNumArgs ≥ 2 then
@@ -338,7 +347,7 @@ partial def unblock (c : Ctx) (e1 : Expr) (depth : Nat := 0) : MetaM (Option Rw)
           return some ⟨e1, b, it, pb⟩
     let b1 ← kwhnf b
     if ← isCtorApp b1 then continue
-    if let some rw ← unblock c b1 (depth + 1) then
+    if let some rw ← self c b1 (depth + 1) then
       -- `b = b1` by whnf; rewrite `b` in `e1`
       return some { rw with eNew := replaceSub e1 b rw.eNew }
     -- a test that `simp` decides
@@ -347,8 +356,13 @@ partial def unblock (c : Ctx) (e1 : Expr) (depth : Nat := 0) : MetaM (Option Rw)
         return some ⟨e1, b, b', pb⟩
   return none
 
-/-- The chain of blockers of `e1` (for the error message of a stuck step). -/
-partial def explain (e1 : Expr) (n : Nat := 0) : MetaM String := do
+/-- `unblockStep` with 64 levels: the depth check (`depth > 40`) ends the recursion first. -/
+def unblock (c : Ctx) (e1 : Expr) (depth : Nat := 0) : MetaM (Option Rw) :=
+  fuelFix 64 (fun _ _ _ => throwError "unblock: recursion depth 64 reached") unblockStep c e1 depth
+
+/-- The chain of blockers of `e1` (for the error message of a stuck step). Recursive calls
+through `self`. -/
+def explainStep (self : Expr → Nat → MetaM String) (e1 : Expr) (n : Nat) : MetaM String := do
   if n > 30 then return "..."
   let f := e1.getAppFn
   let hd := if f.isConst then toString f.constName! else toString (e1.ctorName)
@@ -367,7 +381,11 @@ partial def explain (e1 : Expr) (n : Nat := 0) : MetaM String := do
   | none => return s!"[{hd}] {(← ppExpr e1).pretty.take 400}"
   | some b =>
     let b1 ← kwhnf b
-    return s!"[{hd}] major «{(← ppExpr b).pretty.take 200}» -> " ++ (← explain b1 (n+1))
+    return s!"[{hd}] major «{(← ppExpr b).pretty.take 200}» -> " ++ (← self b1 (n+1))
+
+/-- `explainStep` with 40 levels: the check `n > 30` ends the recursion first. -/
+def explain (e1 : Expr) (n : Nat := 0) : MetaM String :=
+  fuelFix 40 (fun _ _ => throwError "explain: recursion depth 40 reached") explainStep e1 n
 
 abbrev SymM := StateRefT (Std.HashMap Expr (Expr × Option Expr)) (StateRefT Nat MetaM)
 
@@ -386,30 +404,12 @@ def isDataArg (e : Expr) : MetaM Bool := do
   if (← isClass? ty).isSome then return false
   return true
 
-mutual
+/-! The normal form (`symNorm`). Before track K a `mutual` block of `partial def`s; now each
+function takes `rec`, the recursive `symNorm`, and `symNorm` is one `fuelFix` (`FuelFix.lean`). -/
 
-/-- The normal form of `e` and a proof of `e = nf` (`none`: definitional). -/
-partial def symNorm (c : Ctx) (e : Expr) : SymM (Expr × Option Expr) := do
-  if let some r := (← get)[e]? then return r
-  let r ← symNorm' c e
-  modify fun m => m.insert e r
-  return r
+abbrev NormFn := Ctx → Expr → SymM (Expr × Option Expr)
 
-partial def symNorm' (c : Ctx) (e : Expr) : SymM (Expr × Option Expr) := do
-  if e.isFVar then return (e, none)
-  if ← isNatTy e then return ← natNorm c e
-  let e1 ← kwhnf e
-  if ← isCtorApp e1 then return ← ctorNorm c e1
-  match ← unblock c e1 with
-  | some rw =>
-    let eN := normEnv c rw.eNew
-    let (e2, p) ← rewriteIn eN rw.t rw.r rw.h
-    let p ← mkExpectedTypeHint p (← mkEq e e2)
-    let (e3, p3) ← symNorm c e2
-    return (e3, ← transO (some p) p3)
-  | none => stuckNorm c e
-
-partial def ctorNorm (c : Ctx) (e1 : Expr) : SymM (Expr × Option Expr) := do
+def ctorNorm (rec : NormFn) (c : Ctx) (e1 : Expr) : SymM (Expr × Option Expr) := do
   match e1 with
   | .lit _ => return (e1, none)
   | _ => pure ()
@@ -421,7 +421,7 @@ partial def ctorNorm (c : Ctx) (e1 : Expr) : SymM (Expr × Option Expr) := do
   let mut accPf : Option Expr := none
   for i in [ci.numParams:args.size] do
     let a := args[i]!
-    let (a', pa) ← if ← isDataArg a then symNorm c a else pure (a, none)
+    let (a', pa) ← if ← isDataArg a then rec c a else pure (a, none)
     newArgs := newArgs.set! i a'
     accPf ← match accPf, pa with
       | none, none => pure none
@@ -431,8 +431,97 @@ partial def ctorNorm (c : Ctx) (e1 : Expr) : SymM (Expr × Option Expr) := do
     acc := mkApp acc a
   return (mkAppN f newArgs, accPf)
 
-partial def natNorm (c : Ctx) (e : Expr) : SymM (Expr × Option Expr) := do
-  let (r, p) ← natNorm' c e
+def stuckNorm' (rec : NormFn) (c : Ctx) (e : Expr) : SymM (Expr × Option Expr) := do
+  let e0 ← whnfCore e
+  if e0 != e then
+    let (e1, p1) ← rec c e0
+    return (e1, p1)
+  if let some (e', p) ← simpStep c e0 then
+    let (e'', p2) ← rec c e'
+    return (e'', ← transO (some p) p2)
+  let f := e0.getAppFn
+  if !(f.isConst || f.isFVar) then return (e0, none)
+  let args := e0.getAppArgs
+  let mut newArgs := args
+  let mut acc : Expr := f
+  let mut accPf : Option Expr := none
+  for i in [0:args.size] do
+    let a := args[i]!
+    let (a', pa) ← if ← isDataArg a then rec c a else pure (a, none)
+    newArgs := newArgs.set! i a'
+    accPf ← match accPf, pa with
+      | none, none => pure none
+      | some p, none => some <$> mkCongrFun p a
+      | none, some q => some <$> mkCongrArg acc q
+      | some p, some q => some <$> mkCongr p q
+    acc := mkApp acc a
+  let e1 := mkAppN f newArgs
+  if e1 == e0 then return (e0, none)
+  -- the arguments changed: maybe it reduces now
+  let e2 ← whnfCore e1
+  if e2 != e1 then
+    let (e3, p3) ← rec c e2
+    return (e3, ← transO accPf p3)
+  let e1w ← kwhnf e1
+  if ← isCtorApp e1w then
+    let (e3, p3) ← rec c e1
+    return (e3, ← transO accPf p3)
+  if let some (e', p) ← simpStep c e1 then
+    let (e'', p2) ← rec c e'
+    return (e'', ← transO accPf (← transO (some p) p2))
+  return (e1, accPf)
+
+/-- A term that the kernel cannot evaluate further: keep its head, normalize the arguments,
+apply the `simp` set. -/
+def stuckNorm (rec : NormFn) (c : Ctx) (e : Expr) : SymM (Expr × Option Expr) := do
+  if (← getThe Nat) > 60 then throwError "stuckNorm loop at {(← ppExpr e).pretty.take 300} // {e.dbgToString.take 600}"
+  modifyThe Nat (· + 1)
+  let r ← stuckNorm' rec c e
+  modifyThe Nat (· - 1)
+  return r
+
+def natNorm' (rec : NormFn) (c : Ctx) (e : Expr) : SymM (Expr × Option Expr) := do
+  if !e.hasFVar then
+    if e.nat?.isSome then return (e, none)
+    match (← kwhnf e) with
+    | .lit (.natVal n) => return (mkNatLit n, none)
+    | e' =>
+      -- `Nat.zero`, `Nat.succ …` (a pattern match on a numeral can give these)
+      -- a loop, not a `let rec` (heavy module: no `partial` constant): at most 65 `Nat.succ`
+      let lit? (x0 : Expr) : MetaM (Option Nat) := do
+        let mut x := x0
+        let mut k := 0
+        for _ in [0:65] do
+          let x' ← kwhnf x
+          match x' with
+          | .lit (.natVal n) => return some (n + k)
+          | _ =>
+            if x'.isConstOf ``Nat.zero then return some k
+            if x'.isAppOfArity ``Nat.succ 1 then
+              x := x'.appArg!
+              k := k + 1
+            else return none
+        return none
+      match ← lit? e' with
+      | some n => return (mkNatLit n, none)
+      | none => throwError "natNorm: closed Nat not a literal: {e'}"
+  if let some eu ← unfoldToId e then
+    if let some v := matchLibId? eu then
+      let (v', pv) ← rec c v
+      let r := replaceSub eu v v'
+      match pv with
+      | none => return (r, none)
+      | some pv => return (r, some (← rewriteIn eu v v' pv).2)
+    if let some v := matchUserId? eu then
+      let (v', pv) ← rec c v
+      let r := replaceSub eu v v'
+      match pv with
+      | none => return (r, none)
+      | some pv => return (r, some (← rewriteIn eu v v' pv).2)
+  stuckNorm rec c e
+
+def natNorm (rec : NormFn) (c : Ctx) (e : Expr) : SymM (Expr × Option Expr) := do
+  let (r, p) ← natNorm' rec c e
   -- a literal, if the whnf gives one: a closed term (kernel whnf; a free variable can sit in a
   -- projection that the kernel removes), or a match on a constructor (Meta whnf, for example
   -- `(SOp.rel (m + 1)).tag`). Not the kernel whnf of arithmetic with a free variable: it counts in
@@ -462,90 +551,31 @@ partial def natNorm (c : Ctx) (e : Expr) : SymM (Expr × Option Expr) := do
     | _ => return (r, p)
   return (r, p)
 
-partial def natNorm' (c : Ctx) (e : Expr) : SymM (Expr × Option Expr) := do
-  if !e.hasFVar then
-    if e.nat?.isSome then return (e, none)
-    match (← kwhnf e) with
-    | .lit (.natVal n) => return (mkNatLit n, none)
-    | e' =>
-      -- `Nat.zero`, `Nat.succ …` (a pattern match on a numeral can give these)
-      let rec lit? (x : Expr) (d : Nat) : MetaM (Option Nat) := do
-        if d > 64 then return none
-        let x ← kwhnf x
-        match x with
-        | .lit (.natVal n) => return some n
-        | _ =>
-          if x.isConstOf ``Nat.zero then return some 0
-          if x.isAppOfArity ``Nat.succ 1 then return (← lit? x.appArg! (d + 1)).map (· + 1)
-          return none
-      match ← lit? e' 0 with
-      | some n => return (mkNatLit n, none)
-      | none => throwError "natNorm: closed Nat not a literal: {e'}"
-  if let some eu ← unfoldToId e then
-    if let some v := matchLibId? eu then
-      let (v', pv) ← symNorm c v
-      let r := replaceSub eu v v'
-      match pv with
-      | none => return (r, none)
-      | some pv => return (r, some (← rewriteIn eu v v' pv).2)
-    if let some v := matchUserId? eu then
-      let (v', pv) ← symNorm c v
-      let r := replaceSub eu v v'
-      match pv with
-      | none => return (r, none)
-      | some pv => return (r, some (← rewriteIn eu v v' pv).2)
-  stuckNorm c e
+def symNorm' (rec : NormFn) (c : Ctx) (e : Expr) : SymM (Expr × Option Expr) := do
+  if e.isFVar then return (e, none)
+  if ← isNatTy e then return ← natNorm rec c e
+  let e1 ← kwhnf e
+  if ← isCtorApp e1 then return ← ctorNorm rec c e1
+  match ← unblock c e1 with
+  | some rw =>
+    let eN := normEnv c rw.eNew
+    let (e2, p) ← rewriteIn eN rw.t rw.r rw.h
+    let p ← mkExpectedTypeHint p (← mkEq e e2)
+    let (e3, p3) ← rec c e2
+    return (e3, ← transO (some p) p3)
+  | none => stuckNorm rec c e
 
-/-- A term that the kernel cannot evaluate further: keep its head, normalize the arguments,
-apply the `simp` set. -/
-partial def stuckNorm (c : Ctx) (e : Expr) : SymM (Expr × Option Expr) := do
-  if (← getThe Nat) > 60 then throwError "stuckNorm loop at {(← ppExpr e).pretty.take 300} // {e.dbgToString.take 600}"
-  modifyThe Nat (· + 1)
-  let r ← stuckNorm' c e
-  modifyThe Nat (· - 1)
-  return r
+/-- Recursion depth bound of `symNorm` (a `partial def` before track K). -/
+def symNormFuel : Nat := 10000
 
-partial def stuckNorm' (c : Ctx) (e : Expr) : SymM (Expr × Option Expr) := do
-  let e0 ← whnfCore e
-  if e0 != e then
-    let (e1, p1) ← symNorm c e0
-    return (e1, p1)
-  if let some (e', p) ← simpStep c e0 then
-    let (e'', p2) ← symNorm c e'
-    return (e'', ← transO (some p) p2)
-  let f := e0.getAppFn
-  if !(f.isConst || f.isFVar) then return (e0, none)
-  let args := e0.getAppArgs
-  let mut newArgs := args
-  let mut acc : Expr := f
-  let mut accPf : Option Expr := none
-  for i in [0:args.size] do
-    let a := args[i]!
-    let (a', pa) ← if ← isDataArg a then symNorm c a else pure (a, none)
-    newArgs := newArgs.set! i a'
-    accPf ← match accPf, pa with
-      | none, none => pure none
-      | some p, none => some <$> mkCongrFun p a
-      | none, some q => some <$> mkCongrArg acc q
-      | some p, some q => some <$> mkCongr p q
-    acc := mkApp acc a
-  let e1 := mkAppN f newArgs
-  if e1 == e0 then return (e0, none)
-  -- the arguments changed: maybe it reduces now
-  let e2 ← whnfCore e1
-  if e2 != e1 then
-    let (e3, p3) ← symNorm c e2
-    return (e3, ← transO accPf p3)
-  let e1w ← kwhnf e1
-  if ← isCtorApp e1w then
-    let (e3, p3) ← symNorm c e1
-    return (e3, ← transO accPf p3)
-  if let some (e', p) ← simpStep c e1 then
-    let (e'', p2) ← symNorm c e'
-    return (e'', ← transO accPf (← transO (some p) p2))
-  return (e1, accPf)
-
-end
+/-- The normal form of `e` and a proof of `e = nf` (`none`: definitional), cached per run. -/
+def symNorm : NormFn :=
+  fuelFix symNormFuel (fun _ _ => throwError "symNorm: recursion depth {symNormFuel} reached")
+    fun rec c e => do
+      if let some r := (← get)[e]? then return r
+      let r ← symNorm' rec c e
+      modify fun m => m.insert e r
+      return r
 
 /-- The simp set of the symbolic runs. -/
 def simpNames : List Name :=

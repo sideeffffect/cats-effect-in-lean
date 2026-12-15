@@ -726,3 +726,9 @@
 - Updated: methodology/phase8-proofs.md (track P3 section: cede steps, free function ids, cede loop by induction, profiles, layout; ranking 4a proven, 4b open; real-library check of acSeqSpec; limits: two-fiber lemma missing for the queue family)
 - Updated: lean/kernel-evaluation.md (new section: symbolic runs with user functions and cede)
 - Updated: index.md
+
+## [2026-12-15] ingest | Track K: paranoid workflow, nanoda memory (review batch 23 C4)
+- Added: raw/project-decisions/2026-12-15-track-k-paranoid-nanoda-memory.md
+- Updated: lean/proof-hygiene-and-agent-tooling.md (new section: no `import Lean` in the default target; `fuelFix` for tactic recursion in heavy modules)
+- Updated: methodology/phase8-proofs.md (SyncHandoff and MutexSeqSpec modules are heavy)
+- Updated: index.md

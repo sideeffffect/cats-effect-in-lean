@@ -31,9 +31,6 @@ import CatsEffectInLean.Proofs.Phase7.DequeueTakeN
 import CatsEffectInLean.Props.Phase7.MapRef
 import CatsEffectInLean.Proofs.Phase7.MapRefAccess
 import CatsEffectInLean.Proofs.Phase8.PollInFinalizer
-import CatsEffectInLean.Proofs.Phase8.SyncHandoff
-import CatsEffectInLean.Proofs.Phase8.MutexSeqSpec
-import CatsEffectInLean.Proofs.Phase8.ACSeqStep
 import CatsEffectInLean.Props.Phase8.RacePairReport
 import CatsEffectInLean.Props.Phase8.PollInFinalizer
 
@@ -858,22 +855,6 @@ def registry : List Entry := [
       is a different claim and is not registered. v3.7.1 has no Mutex AsyncImpl any more (LockQueue, \
       commit 8deb2fdabe). Satisfiable (mutexSemaphoreTwin_satisfiable). semsmoke samples both sides. \
       Open." },
-  { id := "std.Mutex.lock.seqSpec"
-    rows := ["std.Mutex.apply", "std.Mutex.lock", "std.Mutex.ConcurrentImpl.lock", "std.LockQueue.lock"]
-    prop := ``Props.Phase7.Semaphore.mutexSeqSpec
-    status := .proven
-    thm := ``Proofs.Phase8.MutexSeq.mutexSeqSpec_proven
-    note := "Sequential specification (review batch 14, B1): one fiber runs a script of lock.use(_ => ()) \
-      and lock.use(_ => lock.use(_ => ())); every lock.use on a free lock succeeds, and the nested one \
-      deadlocks as Mutex.scala:41-42 documents (blocked). All scripts and schedules; no user code. \
-      Satisfiable (mutexSeqSpec_satisfiable). Proven (Phase 8 batch 8.3, track P2) for all scripts and \
-      all PChoice schedules: (i) the single-fiber schedule lemma SingleFiber.outcomes_of_good (with one \
-      fiber a preemption only re-queues it; an invariant over the scheduler states), (ii) four segments \
-      over families with the rest of the script, the Deferred table and the trace free (initSeg, lockSeg: \
-      20 steps, one new WaitingCell, lock free again; nestedSeg: blocked; emptySeg: Succeeded(())), each \
-      closed by the symbolic run tactic sym_run (Proofs/Phase8/SymRun) and checked by the kernel. Real \
-      library (spikes/mutex-seq): 511 scripts of length <= 8, FIFO, TestControl 4 seeds and the default \
-      runtime, all meet the statement on v3.7.1 and series/3.x 3.7.1-89-de84c01." },
   { id := "std.CountDownLatch.awaitNotEarly"
     rows := ["std.CountDownLatch.apply", "std.CountDownLatch.State.initial", "std.CountDownLatch.release", "std.CountDownLatch.await", "std.CountDownLatch.ConcurrentCountDownLatch.release", "std.CountDownLatch.ConcurrentCountDownLatch.await"]
     prop := ``Props.Phase7.CountDownLatch.cdlAwaitNotEarly
@@ -988,26 +969,6 @@ def registry : List Entry := [
       hangs, drops or doubles its effect breaks it. All Async kinds, under sequential consistency. Satisfiable \
       (QueueWitness.seqSpec_satisfiable). Battery: QueueBatteryAsync (BoundedAsyncQueue, 18 rows). Smoke: \
       qsmoke (every kind). Open. Phase 8 batch 8.4, track P3: not proven. The P2/P3 method (SingleFiber.halts_of_good, outcomes_of_good and sym_run segments) does not apply: the harness runs the script in a child fiber that the root starts and joins (runs k [s] [] (.join [0])), so two fibers are live and a PChoice can preempt either one. Missing lemma: a two-fiber schedule lemma for start-one-child-then-join (every PChoice run of the root's start and join around the child's script halts with the observation of the run where the child runs alone, then the root's join completes). Further missing: the ring-buffer invariant of BoundedAsyncQueue/UnboundedAsyncQueue (head and tail counters, slot array) related to the spec's FIFO list, with the index arithmetic modulo the capacity for any cap < asyncLimit." },
-  { id := "std.Queue.Synchronous.tryHandoff"
-    rows := ["std.Queue.synchronous", "std.Queue.Synchronous.tryTake", "std.Queue.Synchronous.tryOffer", "std.Queue.Synchronous.offer", "std.Queue.Synchronous.take"]
-    prop := ``Props.Phase7.Queue.syncHandoff
-    status := .proven
-    thm := ``Proofs.Phase8.SyncHandoff.syncHandoff_proven
-    note := "Decision 63 gap (Synchronous#tryTake drops) and review batch 13 G1 (Synchronous#tryOffer always \
-      false), closed: Scaladoc QueueSource tryTake (dequeue if one is available without fiber blocking), \
-      QueueSink tryOffer (enqueue without semantically blocking) and synchronous (an element passes when a \
-      taker and an offerer meet, both are freed, Queue.scala:139-148); code Queue.scala:274-290, :347-353 \
-      hands the element over. A per-run claim over all schedules cannot tell a broken try* from one that ran \
-      before the partner registered, so the statement uses the FIFO replay schedule: the waiting partner \
-      suspends before the try* fiber starts. For every element x and fuel: tryTake = Some(x) (resp. tryOffer \
-      = true and the taker took x), both joins Succeeded, root Succeeded. Satisfiable \
-      (QueueWitness.syncHandoff_satisfiable). Wrong functions: tryTake drops (sync_tryTake_drops), tryOffer \
-      always false (sync_tryOffer_false_breaks), tryOffer drops (sync_tryOffer_drops_handoff), kernel-checked. \
-      Proven (Phase 8 track P): for every x and fuel; the run is a chain of 65 (A) and 75 (B) scheduler \
-      states with x free (Proofs/Phase8/SyncHandoffA, SyncHandoffB, made by scripts/sync_handoff), each \
-      step closed by the step_norm tactic (SyncHandoffTactic) and checked by the kernel. Real library \
-      (spikes/sync-handoff/HandoffCheck.scala, FIFO executor = schedule []): 225 elements plus null, A and B \
-      meet the statement on v3.7.1 and series/3.x 3.7.1-89-de84c01." },
   { id := "std.CountDownLatch.awaitCompletes"
     rows := ["std.CountDownLatch.apply", "std.CountDownLatch.State.initial", "std.CountDownLatch.release", "std.CountDownLatch.await", "std.CountDownLatch.ConcurrentCountDownLatch.release", "std.CountDownLatch.ConcurrentCountDownLatch.await"]
     prop := ``Props.Phase7.CountDownLatch.cdlAwaitCompletes

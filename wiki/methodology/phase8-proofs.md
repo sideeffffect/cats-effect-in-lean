@@ -41,7 +41,7 @@ The statement fixes the schedule (`[]`) and quantifies over the element `x` and 
 3. **Close each step** with `step_norm` (`SyncHandoffTactic.lean`). It keeps the user env abstract, evaluates with kernel whnf up to each closure call, and rewrites the call with the codec roundtrip lemma `henv_callV_lib`.
 4. **Fuel.** `obs_of_chain`: with schedule `[]` only the listed states are reachable for any fuel, and only the last is halted.
 
-Cost: about 70 s and 1.8 GB for all three modules. Not a heavy module.
+Cost: about 70 s and 1.8 GB for all three modules. Heavy modules since track K (2026-12-15): `SyncHandoffTactic` imports Lean, and the Lean library in the default target broke the nanoda kernel of `lake check --paranoid` ([proof hygiene](../lean/proof-hygiene-and-agent-tooling.md#no-import-lean-in-the-default-target-track-k-2026-12-15)). The registry entry is in `RegistryHeavy.lean`.
 
 Kernel facts behind this method: [Kernel evaluation](../lean/kernel-evaluation.md#free-variables-and-closure-ids-track-p-phase-8).
 
@@ -53,7 +53,7 @@ The statement quantifies over the script and over all `PChoice` schedules. The p
 2. **Segments over free data.** A boundary family has the rest of the script, the `Deferred` table and the trace as free variables. One segment per op (and per branch) is a theorem for all values of these variables. Mutex: `initSeg` (2 steps), `lockSeg` (20 steps), `nestedSeg` (29 steps, blocked), `emptySeg` (1 step).
 3. **The tactic `sym_run n`** (`SymRun.lean`) proves a segment. It evaluates each run-loop step with the kernel, keeps the dispatcher and the closure decoders abstract, and rewrites each blocker (dispatcher call, decoder call, stuck `Decidable` instance, a test that `simp` decides). A hypothesis of the goal can decide a `Decidable` instance (for example `h : m + 1 ≤ p`).
 
-The boundary predicate relates the trace to the specification (`mutexSpec`, `semSpec`). Cost: `MutexSeqSpec.lean` about 3 min and 2.0 GB (default target); `SemSeqSpec.lean` 4:40 min and 2.5 GB (`HeavyProofs`, decision 69).
+The boundary predicate relates the trace to the specification (`mutexSpec`, `semSpec`). Cost: `MutexSeqSpec.lean` about 3 min and 2.0 GB (`HeavyProofs` since track K: `SymRun` imports Lean; its recursive functions use `fuelFix`, no `partial def`); `SemSeqSpec.lean` 4:40 min and 2.5 GB (`HeavyProofs`, decision 69).
 
 Semaphore specifics: a boundary family has `p` permits and no waiter (a waiting acquire blocks the only fiber for ever). There are 14 segments: one per op and branch. The argument `n` is split into `0` and `m + 1`, and `m + 1 ≤ p` (or its negation) is a hypothesis of the segment; `sym_run` uses it to decide `if n ≤ permits`.
 

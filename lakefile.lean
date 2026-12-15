@@ -138,7 +138,13 @@ lean_lib HeavyProofs where
     -- implementation, one module each, and the main theorem; decision 69)
     `CatsEffectInLean.Proofs.Phase8.ACSeqK0,
     `CatsEffectInLean.Proofs.Phase8.ACSeqK1,
-    `CatsEffectInLean.Proofs.Phase8.ACSeqSpec]
+    `CatsEffectInLean.Proofs.Phase8.ACSeqSpec,
+    -- track K (review batch 23 C4): proofs that use the tactic modules SymRun and SyncHandoffTactic
+    -- (`import Lean`). In the default target the Lean library (164,016 declarations) entered the
+    -- `lake check --paranoid` export and nanoda needed more than 20 GB (runs 49373652540,
+    -- 49405964684). Heavy modules: export roots are their constants and the dependency closure.
+    `CatsEffectInLean.Proofs.Phase8.MutexSeqSpec,
+    `CatsEffectInLean.Proofs.Phase8.SyncHandoff]
 
 lean_exe audit_heavy where
   srcDir := "tools"
