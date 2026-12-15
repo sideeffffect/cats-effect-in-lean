@@ -854,3 +854,7 @@
 ## [2026-12-15] ingest | Review batch 30: Phase 8 batch 8.10 gate (tracks N5 and Q5)
 - Added: raw/project-decisions/2026-12-15-review-batch-30-notes.md, review/2026-12-15-review-batch-30.md
 - Updated: cats-effect/resource-use-both-model.md (review verdict; corrected: the PR #4630 twin uses `poll(F.unit) >>`, not `F.defer`; site `:507-510`), methodology/phase8-search.md (verdict, gate, lesson on narrow antecedents), methodology/phase8-proofs.md (Q5 verdict, superseded Q4 chains), methodology/agent-workflow.md (review log line), index.md
+
+## [2026-12-15] ingest | Phase 8 batch 8.10 gate and batch 8.11 start
+- Added: raw/project-decisions/2026-12-15-phase8-batch11-start.md (decisions 93–94)
+- Updated: methodology/project-plan.md (review 30: batch 8.10 gate PASS on C1–C2; batch 8.11 = tracks Q6, N6, T1), methodology/phase8-search.md (audit X3 also at `Resource.scala:509` and `mapK`)

@@ -259,3 +259,5 @@ Review batch 29 ([review](../../review/2026-12-15-review-batch-29.md)): `.pos` *
 - [Review batch 22](../../review/2026-12-14-review-batch-22.md): batch 8.2 gate, 13/13 FAITHFUL, PASS on C1 (CI); Phase 8 gate PASS on C1–C3 (LCG generator fixes and reruns)
 - [Registry and audit](registry-and-audit.md)
 - [Phase 8 proofs (track P)](phase8-proofs.md): batch 8.2 ranking of the open entries; `tryHandoff` proven
+
+Audit X3 (orchestrator, after review batch 30): the same eager `finalizer(Canceled)` build also applies at `Resource.scala:509` and in `Resource#mapK` ([batch 8.11 note](../../raw/project-decisions/2026-12-15-phase8-batch11-start.md)).
