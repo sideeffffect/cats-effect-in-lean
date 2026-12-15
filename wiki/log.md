@@ -780,3 +780,7 @@
 - Updated: methodology/phase8-proofs.md (JoinRoot root entry fixed, fiber table [g, c]; child probe scratch-only), methodology/agent-workflow.md (review log line)
 - Index: phase8-proofs and agent-workflow entries updated
 - Verdicts: 2 new rows FAITHFUL (CE-0142 refuted, known upstream PR #4736; guaranteeCase as unit.bracketCase open); batch 8.6 PASS on C1; Phase 8 gate PASS on C1-C3
+
+## [2026-12-15] ingest | Phase 8 batch 8.7 start
+- Added: raw/project-decisions/2026-12-15-phase8-batch7-start.md (decisions 84–85)
+- Updated: methodology/project-plan.md (batch 8.6 gate PASS on C1; Phase 8 gate PASS on C1–C3; batch 8.7 = tracks Q2 and N2; hard memory cap)
