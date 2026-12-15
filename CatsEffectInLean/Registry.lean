@@ -36,6 +36,8 @@ import CatsEffectInLean.Props.Phase8.PollInFinalizer
 import CatsEffectInLean.Props.Phase8.ParTraverseFinalizers
 import CatsEffectInLean.Proofs.Phase8.ParTraverseFinalizers
 import CatsEffectInLean.Props.Phase8.GuaranteeCaseBracket
+import CatsEffectInLean.Props.Phase8.TimeoutUncancelable
+import CatsEffectInLean.Proofs.Phase8.TimeoutUncancelable
 
 /-!
 # Property registry
@@ -1284,6 +1286,36 @@ def registry : List Entry := [
       Errored(e) before it cancels that worker (K/GC:160-163), so the root returns Errored(E3) \
       before Fin(1). Reproduced on v3.7.1 and series/3.x (parTraverseN_ waits, parTraverseN \
       does not)." },
+  { id := "core.IO.timeoutTo.uncancelableNoFallback"
+    rows := ["core.IO.timeoutTo", "core.IO.timeout"]
+    prop := ``Props.Phase8.TimeoutUncancelable.timeoutToUncancelableNoFallback
+    status := .refuted
+    thm := some ``Proofs.Phase8.TimeoutUncancelable.timeoutToUncancelableNoFallback_refuted
+    bug := some "bugs/CE-0143.yaml"
+    note := "Phase 8, batch 8.7, track N2 (Scaladoc IO.scala:843 'If the source in uncancelable, \
+      fallback will never be evaluated'; IO.scala:807 for timeout = timeoutTo with the \
+      TimeoutException fallback). Harness namespace 152: Ref 0 = token, fallback = token.set(1) \
+      (fallback code = the token handle, so user code cannot name it); source = \
+      IO.uncancelable(k), k user code that ignores the poll (constProg) and returns any body. All \
+      bodies, all d, all pick schedules; hypotheses HEnv, WellFormed. Refuted 2026-12-15 \
+      (CE-0143): body IO.unit, d = 0 (IO.sleep(0) = IO.cede), schedule pick 0, 1, 1, 1, fuel 100 \
+      (decide +kernel): the sleep fiber wins, f.cancel hits the source fiber before its first \
+      run, execR completes it Canceled (FIB:1386-1389), the fallback runs. Reproduced on v3.7.1 \
+      and series/3.x (TestControl 53 of 200 seeds; default runtime 10 of 20,000)." },
+  { id := "core.IO.timeoutTo.uncancelableNoFallback.pos"
+    rows := ["core.IO.timeoutTo", "core.IO.timeout"]
+    prop := ``Props.Phase8.TimeoutUncancelable.timeoutToUncancelableNoFallbackPos
+    status := .«open»
+    note := "Ordinary inputs of core.IO.timeoutTo.uncancelableNoFallback: the same statement with \
+      0 < d. Satisfiable (pos_satisfiable: body IO.sleep(5), d = 1, the timer wins, cancel waits, \
+      token 0). Wrong function: a timeoutTo that runs the fallback when the timer wins without \
+      f.cancel *> f.join writes the token (wrong_breaks, kernel). tosmoke 200000 0 and 100000 \
+      7000000: 225,123 runs with d > 0, 0 violations; the wrong timeoutTo breaks 53,695; d = 0 \
+      finds CE-0143 in 2,699 of 74,877. Real library (spikes/timeout-uncancelable/Smoke.scala, \
+      TestControl): 17,249 runs with d > 0, 0 violations; wrong timeoutTo breaks 4,144. Limit: \
+      model time moves only when nothing is ready (virtual time); with real time a source fiber \
+      that waits in a busy pool longer than d can also be canceled before its first run (not \
+      observed). Open." },
   { id := "core.IO.guaranteeCase.unitBracketCase"
     rows := ["core.IO.guaranteeCase", "core.IO.bracketCase"]
     prop := ``Props.Phase8.GuaranteeCaseBracket.guaranteeCaseIsUnitBracketCase

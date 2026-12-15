@@ -784,3 +784,11 @@
 ## [2026-12-15] ingest | Phase 8 batch 8.7 start
 - Added: raw/project-decisions/2026-12-15-phase8-batch7-start.md (decisions 84–85)
 - Updated: methodology/project-plan.md (batch 8.6 gate PASS on C1; Phase 8 gate PASS on C1–C3; batch 8.7 = tracks Q2 and N2; hard memory cap)
+
+## [2026-12-15] ingest | Phase 8 batch 8.7, track N2 (new candidates, second round)
+- Added: raw/project-decisions/2026-12-15-phase8-track-n2-notes.md (candidate list T1, T2, D1, G1, R1, S1, A1; CE-0143; smoke logs)
+- Updated: methodology/phase8-search.md (track N2 section, gotcha on virtual time), cats-effect/queue-model.md (CE-0143 section; outdated `timeoutTo` open point marked), cats-effect/semantics.md (#4488 and CE-0143), index.md
+- New: bugs/CE-0143.yaml, reproducers/CE-0143, Props/Proofs Phase8 TimeoutUncancelable, tools/TimeoutSmoke (`lake exe tosmoke`), spikes/timeout-uncancelable
+
+## [2026-12-15] lint | after track N2
+- check_wiki.py run; see the commit

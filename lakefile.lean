@@ -224,6 +224,12 @@ lean_exe memosmoke where
   srcDir := "tools"
   root := `MemoSmoke.Main
 
+-- Phase 8 batch 8.7, track N2: random search of the `timeoutTo` uncancelable-source statements
+-- (CE-0143 class `d = 0`, open entry `d > 0`) with a wrong `timeoutTo`. Not a default target.
+lean_exe tosmoke where
+  srcDir := "tools"
+  root := `TimeoutSmoke.Main
+
 -- Phase 8, track E: random search of the guarantee/bracket finalizer claims (harness of
 -- decision 54, random user code and schedules). Not a default target.
 lean_exe bracketsmoke where
