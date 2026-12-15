@@ -221,6 +221,13 @@ theorem end_wait_F (o o' : Nat) (sv : Val) (hd j hd' : Nat) (rt' : ResumeTag) (c
   unfold QueueSegs.cellWait at hj
   fsym_step
 
+/-- The cell that the root's `IOCont` allocates is the `initial` cell of `child_end_initial`. -/
+theorem cell0_eq_cellInit : QueueSegs.cell0 = QueueSegs.cellInit := rfl
+
+/-- Cells of the two fibers differ (field `fiber`): the child's cells never equal the root's. -/
+theorem cellC_ne_root (st : ContState) (h : st.fiber = 0) : cellC ≠ st := by
+  intro e; subst e; simp [cellC] at h
+
 /-! ## Root while the child is live (frame `RFr`)
 
 The root's steps read the child at three places: `joinNext` (`j0`: the child's outcome),

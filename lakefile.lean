@@ -165,7 +165,8 @@ lean_lib HeavyProofs where
     `CatsEffectInLean.Proofs.Phase8.FamSymRun,
     `CatsEffectInLean.Proofs.Phase8.QueueFam,
     -- batch 8.10, track Q5: the remaining segments as family chains (import Lean)
-    `CatsEffectInLean.Proofs.Phase8.QueueFam2]
+    `CatsEffectInLean.Proofs.Phase8.QueueFam2,
+    `CatsEffectInLean.Proofs.Phase8.FamFrame]
 
 lean_exe audit_heavy where
   srcDir := "tools"
