@@ -116,6 +116,16 @@ Found while proving `acSeqSpec` (2026-12-14, [Phase 8 proofs](../methodology/pha
 - Exact end states: run `msym_run_q n` to a metavariable target, then `cases rest <;> rfl`; when the normal forms differ (`List.rec` vs `scriptIO`), use `Eq.trans` with a metavariable and `msym_eq`.
 - Source: [track Q3 notes](../../raw/project-decisions/2026-12-15-phase8-track-q3-notes.md).
 
+## Family chains and `fsym_run` (track Q4, Phase 8)
+
+- `fsym_run n` proves an `FChain` (states as functions of a frame) with one symbolic run, then proves the transparency of each family by `isDefEq`. The error names the first family that is not transparent: that is the step after an allocation, the cut position.
+- `fsym_state S k` (also `_c`, `_h`, `_pre`) defines the family after `k` steps, or at `IO.endFiber`; `_c`/`_h` turn `conts.length`/`handles` into a free index; `_pre` adds precondition facts.
+- Do `obtain` on a hypothesis before a target metavariable is created; after it, the metavariable is delayed.
+- Do not destructure a hypothesis in a definition body made by a tactic: `And.casesOn hq` does not reduce for a free `hq`.
+- A free child entry `w.c` with the fact `w.c.outcome = none`: the run writes `{ c with outcome := none, ... }`; state the target frame with the same field.
+- A recursive tactic helper (`def` on `Nat`, even structural) gets `<f>._unsafe_rec` (partial) in Lean 4.35, and `check_heavy_module.sh` rejects it. Write it with `fuelFix` (`FuelFix.lean`).
+- Source: [track Q4 notes](../../raw/project-decisions/2026-12-15-phase8-track-q4-notes.md).
+
 ## Open points
 
 - `decide_cbv` memory grows with state size (7 GB at 48,000 three-fiber states). Large real states may need a compact state encoding or symmetry reduction.

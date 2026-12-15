@@ -827,6 +827,10 @@
 - Added: raw/project-decisions/2026-12-15-phase8-batch9-start.md (decisions 89–90)
 - Updated: methodology/project-plan.md (review 28: batch 8.8 gate PASS on C1–C3; batch 8.9 = tracks N4 and Q4; K2 review before merge)
 
+## [2026-12-15] ingest | Phase 8 batch 8.9 track Q4 (family chains)
+- Added: raw/project-decisions/2026-12-15-phase8-track-q4-notes.md
+- Updated: methodology/phase8-proofs.md (Track Q4 section: family chains, cuts, remaining gap), lean/kernel-evaluation.md (family chains and `fsym_run`), index.md
+
 ## [2026-12-15] ingest | Phase 8 batch 8.9, track N4: `.pos` fatal part, IOLocal, CE-0144
 - Added: raw/project-decisions/2026-12-15-phase8-track-n4-notes.md, cats-effect/iolocal-model.md
 - Updated: methodology/phase8-search.md (batch 8.9 track N4 section, 2 gotchas), cats-effect/queue-model.md (C2 done), cats-effect/semantics.md (`Local` has no `try`), methodology/difftest-program-format.md (`local*` ops, `uncaught` outcome), cats-effect/deferred-model.md (D1 citation), index.md

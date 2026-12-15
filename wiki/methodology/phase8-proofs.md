@@ -1,4 +1,4 @@
-# Phase 8 tracks P, P2, P3, P4, Q, Q2 and Q3: settling open entries by proof (2026-12-14)
+# Phase 8 tracks P, P2, P3, P4, Q, Q2, Q3 and Q4: settling open entries by proof (2026-12-14)
 
 > Sources: Lean model and proofs (`Proofs/Phase8/SyncHandoff*.lean`, `SingleFiber*.lean`, `SeqEnv.lean`, `SymRun.lean`, `MutexSeqSpec.lean`, `SemSeqSpec.lean`, `ACEnv.lean`, `SymRunAC.lean`, `ACSeq*.lean`, `MultiFiber.lean`, `MChain.lean`, `MSymRun.lean`, `JoinRoot.lean`), `spikes/mutex-seq/MutexSeqCheck.scala`, `spikes/sem-seq/SemSeqCheck.scala`, `spikes/atomiccell-seq/AtomicCellSeqCheck.scala`, Cats Effect v3.7.1 `std/shared/src/main/scala/cats/effect/std/Queue.scala:139-148, :274-290, :347-353`, the real-library check `spikes/sync-handoff/HandoffCheck.scala`
 > Raw: [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md), [Review batch 27 notes](../../raw/project-decisions/2026-12-15-review-batch-27-notes.md), [Review batch 26 notes](../../raw/project-decisions/2026-12-15-review-batch-26-notes.md), [Track Q continuation notes](../../raw/project-decisions/2026-12-15-phase8-track-q-continuation-notes.md), [Track Q notes](../../raw/project-decisions/2026-12-15-phase8-track-q-notes.md), [Review batch 25 notes](../../raw/project-decisions/2026-12-15-review-batch-25-notes.md), [Track P4 notes](../../raw/project-decisions/2026-12-15-phase8-track-p4-notes.md), [Review batch 24 notes](../../raw/project-decisions/2026-12-15-review-batch-24-notes.md), [Track P3 AtomicCell proof notes](../../raw/project-decisions/2026-12-15-phase8-track-p3-atomiccell-proof-notes.md), [Track P2 Mutex proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p2-mutex-proof-notes.md), [Track P2 Semaphore proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p2-semaphore-proof-notes.md), [Track P ranking](../../raw/project-decisions/2026-12-14-phase8-track-p-ranking.md), [Track P proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md)
@@ -170,6 +170,16 @@ Still open: the coupling invariant and the `Spec` instance. **Blocker (frame pro
 
 Review batch 28 ([review](../../review/2026-12-15-review-batch-28.md)): N6 closed; the segments are over free data; placement correct; the `root_init_boundedConc` hypothesis is exactly the `mkAbs` guard (`Queue.scala:515`); the frame-problem gap and plan are accurate. Fixed (not free) parts, to state in the `Spec` instance: child entry `childF` (id 1, only `runTerminusK`, no finalizers, empty mask); one state cell `refs = [stQ q n]`; exactly one join callback in `child_end_initial`/`child_end_waiting`; a two-entry fiber table with the root at index 0 (`child_end_waiting`, `jp*_done`); `n = q.length` for `dr_loop`; the `Sched.init` heap for `root_init_*`. Plan additions: `ready` and `trace` are written by both fibers (per-fiber views); the `boundedConc 0` root path (the `require` throws before `start`) needs a case or a harness precondition. Queue rows keep their verdicts.
 
+## Track Q4: family chains against the frame problem (batch 8.9)
+
+Not proven; both queue `seqSpec` rows stay open. The frame problem of track Q3 is solved for the child ops and the root join.
+
+- `ConcAny` needs `1 ≤ cap` for `boundedConc` (`ConcKeep`), so the `boundedConc 0` path (review 28, N5) is outside the row.
+- **Family chains** (`Proofs/Phase8/FamChain.lean`, heavy): each middle state is a family (a function of a frame). A family is transparent (`TrC`, `TrR`) if the family at a changed frame equals the old state with the changed shared fields. A preemption then leaves the fiber on the same chain. Child frame `CFr`: resume tag, callbacks of its entry, fiber table, heap; the child owns `refs`, `out`, `deferreds`. Root frame `RFr`: resume tag, both table entries, heap.
+- **Cuts at allocations**: a state that stores `conts.length` or `handles` is not transparent. The chain is cut there; the next part has the index free (`c`, `hd`) and the precondition `H.conts[c]? = some cell`.
+- `Proofs/Phase8/QueueFam.lean` (heavy, about 60 s): 11 non-blocking child ops; `take` on empty (`takeA_F`, `takeB_F`, `takeC_F`); `offer` on a full bounded queue (`offerA_F`, `offerB_F`, `offerC_F`); root join `jp1` → `jp8` (`jpA_F`, `jpB_F`, `jpC_F`).
+- **Still missing**: frame forms of the Synchronous ops, `cede`, child start/end, done-during-join, drain and root start; the coupling invariant (root view ∧ child view, `ready.Nodup`, ready entries = fibers at ready positions, join-protocol state, spec bookkeeping); the `Spec` instance. Lean findings: [kernel evaluation](../lean/kernel-evaluation.md#family-chains-and-fsym_run-track-q4-phase-8).
+
 ## Limits
 
 - The fixed-run method needs one closed run. The track P2/P3 method covers scripts of any length over all schedules, but only for one fiber (user code as a behaviour table is fine, track P3).
@@ -191,4 +201,5 @@ Review batch 28 ([review](../../review/2026-12-15-review-batch-28.md)): N6 close
 - [Supervisor model](../cats-effect/supervisor-model.md) (track P4: variant 13)
 - [Raw notes of track Q2](../../raw/project-decisions/2026-12-15-phase8-track-q2-notes.md)
 - [Raw notes of track Q3](../../raw/project-decisions/2026-12-15-phase8-track-q3-notes.md)
+- [Raw notes of track Q4](../../raw/project-decisions/2026-12-15-phase8-track-q4-notes.md)
 - [Review batch 24](../../review/2026-12-15-review-batch-24.md): `std.AtomicCell.seqSpec` FAITHFUL (proven; one fiber, user code = behaviour table); segment hypotheses come from the split of `stepSpec`; the `twinSeq` plan needs a halting run per side (N3)
