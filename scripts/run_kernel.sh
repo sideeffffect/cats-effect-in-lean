@@ -31,8 +31,10 @@ case "$kernel" in
   # con-leche and con-ron use one worker per hardware thread by default; on the heavy export that
   # needed more than 48 GB locally and lost the 16 GB GitHub runner (paranoid run 43661358226).
   # `--jobs` sets only the number of check threads (same checker, same verdict), so run one.
-  con-leche) run "$bin/con-leche" "--jobs=${CON_JOBS:-1}" "$export_file" ;;
-  con-ron) run "$bin/con-ron" "--jobs=${CON_JOBS:-1}" "$export_file" ;;
+  # `--progress` only logs each declaration and its start time (decision 86: shows in the job log
+  # which declaration uses the time; con-ron on heavy shard 4 stopped at MapRefWitness.seq_sat_7).
+  con-leche) run "$bin/con-leche" "--jobs=${CON_JOBS:-1}" --progress "$export_file" ;;
+  con-ron) run "$bin/con-ron" "--jobs=${CON_JOBS:-1}" --progress "$export_file" ;;
   # nanoda: `num_threads` sets only the number of check threads (same checker, same verdict).
   # `lake check` uses 4; on heavy shard 5 (run 49555466426) that needed 16.4 GB locally and lost
   # the 16 GB runner; with 1 thread: 9.3 GB, 17.5 min (decision 86). So run one, as for con-*.
