@@ -68,6 +68,7 @@ def queueProfile : Profile where
   goAtP := ``qAtP
   succ := ``qG_succ
   lib := ``qG_lib
+  simpExtra := [``CatsEffectInLean.Model.Codec.unlistV_listV]
 
 /-- `MChain cfg mm env s t`: its arguments. -/
 def mchainArgs? (ty : Expr) : Option (Array Expr) :=

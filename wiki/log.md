@@ -770,3 +770,7 @@
 ## [2026-12-15] ingest | Phase 8 batch 8.6 track N: new candidates
 - Added: raw/project-decisions/2026-12-15-phase8-track-n-notes.md (7 candidates ranked; CE-0142; N4 smoke; vacuous WellFormed found)
 - Updated: methodology/phase8-search.md (track N section, gotchas), cats-effect/partraverse-model.md (CE-0142), cats-effect/bracket-model.md (guaranteeCase as unit.bracketCase), cats-effect/semantics.md (N3, N5 deliberate; CE-0142), index.md
+
+## [2026-12-15] ingest | Phase 8 batch 8.6 track Q continuation (child side probe)
+- Added: raw/project-decisions/2026-12-15-phase8-track-q-continuation-notes.md
+- Updated: methodology/phase8-proofs.md (child offer with free frame works for cap 1; free capacity blocks the decoder: blocker), index.md
