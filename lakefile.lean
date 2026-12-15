@@ -158,7 +158,12 @@ lean_lib HeavyProofs where
     `CatsEffectInLean.Proofs.Phase8.QueueChild,
     -- batch 8.8, track Q3: child start/end/cede, root join positions and done-during-join
     -- paths, drain loop, Synchronous segments (import Lean; no registry `thm` yet)
-    `CatsEffectInLean.Proofs.Phase8.QueueSegs]
+    `CatsEffectInLean.Proofs.Phase8.QueueSegs,
+    -- batch 8.9, track Q4: family chains (frames that the other fiber changes), the fsym_run
+    -- tactic (import Lean), child ops as family chains (no registry `thm` yet)
+    `CatsEffectInLean.Proofs.Phase8.FamChain,
+    `CatsEffectInLean.Proofs.Phase8.FamSymRun,
+    `CatsEffectInLean.Proofs.Phase8.QueueFam]
 
 lean_exe audit_heavy where
   srcDir := "tools"
