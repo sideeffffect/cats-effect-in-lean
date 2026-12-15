@@ -862,3 +862,7 @@
 ## [2026-12-15] ingest | Track T1: faster difftest self-test
 - Added: raw/project-decisions/2026-12-15-track-t1-selftest-speed.md (profile, changes, hash evidence, timings)
 - Updated: methodology/differential-testing.md (self-test time; section "Self-test speed, track T1"), index.md
+
+## [2026-12-15] ingest | Track T1 gate check (decision 94)
+- Added: raw/project-decisions/2026-12-15-track-t1-gate-check.md (PASS; residual risk: hang timeout under load fails loudly)
+- Updated: .github/workflows/ci.yml comment (self-test about 30 s)
