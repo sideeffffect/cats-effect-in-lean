@@ -46,7 +46,7 @@ Harness: `rootIO k scripts plan mode`. Fibers run scripts of `offer`, `tryOffer`
 | `...fifo` | every remover (each script, the drain) removes each producer's elements in offer order (Scaladoc `Q:31-33`); events carry the script index |
 | `...noDeadlock` | mode `cancelAll`: every run that stops ends `Succeeded` |
 | `...takerLiveness` | producers and consumers only, consumers joined: every run that stops ends `Succeeded`, or `blocked` with nothing to give (`QuietBlock`: every recorded offer removed, every started offer returned) |
-| `std.Queue.Concurrent.seqSpec` / `Async.seqSpec` | one fiber, any script: trace and summary equal the sequential FIFO specification of the factory (decision 63) |
+| `std.Queue.Concurrent.seqSpec` / `Async.seqSpec` | one fiber, any script: trace and summary equal the sequential FIFO specification of the factory (decision 63); Concurrent proven (Phase 8 track Q6, [Phase 8 proofs](../methodology/phase8-proofs.md#track-q6-stdqueueconcurrentseqspec-proven-batch-811)) |
 | `std.Queue.twinSeq` | `(boundedForConcurrent(cap), bounded(cap))`, `(droppingForConcurrent(cap), dropping(cap))`, `(unboundedForConcurrent, unbounded)` give the same (summary, trace) results for one fiber |
 
 Each entry: witness (`QueueWitness`), wrong function (`QueueWrongFunction`, kernel-checked; `qsmoke wrong`), smoke (`qsmoke`).

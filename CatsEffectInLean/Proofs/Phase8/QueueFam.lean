@@ -16,6 +16,11 @@ The blocking ops allocate a cont cell (`ioCont`, index `conts.length`) and a cal
 (`deferredReg`, index `handles`). A state that stores `conts.length` or `handles` is not
 transparent: the root can allocate too. The chain is cut there; the next part takes the index as
 a free parameter (`c`, `hd`) and the precondition `H.conts[c]? = some cellC`.
+
+The root chains `jpB_F` and `jpC_F` at the end of this file are superseded (review batch 30,
+N4): they run the root over several steps, but the coupling proof (`QueueConcCore.lean`, track Q6)
+must take the root one step at a time. It uses the Q5 cuts `jp3_jp4_F`, `jp4_jp5_F`,
+`jp5_jp7_F` and `jp7_jp8_F` (`QueueFam2.lean`) and the `MStep` facts of `QueueFam3.lean`.
 -/
 
 namespace CatsEffectInLean.Proofs.Phase8.QueueFam
@@ -284,12 +289,14 @@ def regR (w : RFr CounterMask) (ci : Nat) : RFr CounterMask :=
   ⟨w.rt, w.g, { w.c with outcome := none, callbacks := (w.H.handles, .join ci) :: w.c.callbacks },
     { w.H with handles := w.H.handles + 1 }⟩
 
+/-- Superseded (review batch 30, N4): the coupling uses the Q5 cuts `jp3_jp4_F`, `jp4_jp5_F`. -/
 theorem jpB_F (o : Nat) (ci : Nat) :
     FR (fun w => w.c.outcome = none) (fun w => jp3 o w.rt w.H [w.g, w.c] ci)
       (fun w => jp5 o (regR w ci).rt (regR w ci).H [(regR w ci).g, (regR w ci).c] ci w.H.handles) := by
   unfold jp3 jp5 regR QueueSegs.rootUnc JoinRoot.rootF QueueSegs.osJ
   fsym_run 3
 
+/-- Superseded (review batch 30, N4): the coupling uses the Q5 cuts `jp5_jp7_F`, `jp7_jp8_F`. -/
 theorem jpC_F (o : Nat) (ci hd : Nat) :
     FR (fun w => w.H.conts[ci]? = some QueueSegs.cell0) (fun w => jp5 o w.rt w.H [w.g, w.c] ci hd)
       (fun w => jp8 o w.rt w.H [w.g, w.c] ci hd) := by
