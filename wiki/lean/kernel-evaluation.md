@@ -108,6 +108,14 @@ Found while proving `acSeqSpec` (2026-12-14, [Phase 8 proofs](../methodology/pha
 - An explicit target that holds `scriptIO o 0 rest` (free `rest`) does not match the run: the run has the kernel form `List.rec ... rest`. Run to a metavariable for the exact step count, then `cases rest <;> rfl` (`QueueChild.chain_eq`); plain `rfl` fails because the `brecOn` form and the plain `List.rec` are not definitionally equal for a free list.
 - A value `listV (a :: q)` in the state blocks: the kernel unfolds `unlistV` by structural recursion before `unlistV_listV` can match. Use a free state value with a decoder hypothesis (`St.ofVal? sv = some ...`).
 
+## Queue segments and the autoImplicit trap (track Q3, Phase 8)
+
+- `autoImplicit` binds an unknown name (for example `intMax` without `QueueFactory.`) as a new variable; the statement changes and `rfl` can hang. Use `set_option autoImplicit false` in proof modules.
+- Do not prove `rootIO k … = <restated closure>` by `rfl`, and keep `cap` free: closure ids with large numbers (`intMax`) make Lean evaluate `valToNat` (hang or huge terms). Unfold `rootIO` and `QueueFactory.newIO` with `simp only`.
+- A stuck `decide P` is decided by a hypothesis `¬ P` in the goal.
+- Exact end states: run `msym_run_q n` to a metavariable target, then `cases rest <;> rfl`; when the normal forms differ (`List.rec` vs `scriptIO`), use `Eq.trans` with a metavariable and `msym_eq`.
+- Source: [track Q3 notes](../../raw/project-decisions/2026-12-15-phase8-track-q3-notes.md).
+
 ## Open points
 
 - `decide_cbv` memory grows with state size (7 GB at 48,000 three-fiber states). Large real states may need a compact state encoding or symmetry reduction.

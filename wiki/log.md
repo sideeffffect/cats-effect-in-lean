@@ -814,3 +814,7 @@
 - Added: raw/project-decisions/2026-12-15-phase8-track-n3-notes.md (own work: C2 restatement of the `.pos` row, citation fixes, candidates D1 and G1, smoke and real-library counts)
 - Added: cats-effect/deferred-model.md (D1: `core.IODeferred.completeOnceWakesAll`, open)
 - Updated: cats-effect/queue-model.md (`.pos` restated with `SourceOutcome`, wrong functions, tosmoke counts), cats-effect/bracket-model.md (G1: `core.IO.guarantee.unitBracket`, open), methodology/phase8-search.md (track N3 section, three gotchas), index.md
+
+## [2026-12-15] ingest | Phase 8 batch 8.8, track Q3: exact blocking states, queue segments, frame problem
+- Added: raw/project-decisions/2026-12-15-phase8-track-q3-notes.md
+- Updated: methodology/phase8-proofs.md (Track Q3 section, See Also), lean/kernel-evaluation.md (autoImplicit trap, `intMax` evaluation, `¬ P` for stuck `decide`), index.md

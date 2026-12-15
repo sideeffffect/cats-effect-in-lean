@@ -1,4 +1,4 @@
-# Phase 8 tracks P, P2, P3, P4 and Q: settling open entries by proof (2026-12-14)
+# Phase 8 tracks P, P2, P3, P4, Q, Q2 and Q3: settling open entries by proof (2026-12-14)
 
 > Sources: Lean model and proofs (`Proofs/Phase8/SyncHandoff*.lean`, `SingleFiber*.lean`, `SeqEnv.lean`, `SymRun.lean`, `MutexSeqSpec.lean`, `SemSeqSpec.lean`, `ACEnv.lean`, `SymRunAC.lean`, `ACSeq*.lean`, `MultiFiber.lean`, `MChain.lean`, `MSymRun.lean`, `JoinRoot.lean`), `spikes/mutex-seq/MutexSeqCheck.scala`, `spikes/sem-seq/SemSeqCheck.scala`, `spikes/atomiccell-seq/AtomicCellSeqCheck.scala`, Cats Effect v3.7.1 `std/shared/src/main/scala/cats/effect/std/Queue.scala:139-148, :274-290, :347-353`, the real-library check `spikes/sync-handoff/HandoffCheck.scala`
 > Raw: [Review batch 27 notes](../../raw/project-decisions/2026-12-15-review-batch-27-notes.md), [Review batch 26 notes](../../raw/project-decisions/2026-12-15-review-batch-26-notes.md), [Track Q continuation notes](../../raw/project-decisions/2026-12-15-phase8-track-q-continuation-notes.md), [Track Q notes](../../raw/project-decisions/2026-12-15-phase8-track-q-notes.md), [Review batch 25 notes](../../raw/project-decisions/2026-12-15-review-batch-25-notes.md), [Track P4 notes](../../raw/project-decisions/2026-12-15-phase8-track-p4-notes.md), [Review batch 24 notes](../../raw/project-decisions/2026-12-15-review-batch-24-notes.md), [Track P3 AtomicCell proof notes](../../raw/project-decisions/2026-12-15-phase8-track-p3-atomiccell-proof-notes.md), [Track P2 Mutex proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p2-mutex-proof-notes.md), [Track P2 Semaphore proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p2-semaphore-proof-notes.md), [Track P ranking](../../raw/project-decisions/2026-12-14-phase8-track-p-ranking.md), [Track P proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md)
@@ -151,6 +151,23 @@ Review batch 27 ([review](../../review/2026-12-15-review-batch-27.md)): the deco
 
 `TestControl.executeEmbed` without a seed is not FIFO (random TestContext seed). Use an own FIFO executor or difftest replay mode for the schedule `[]`.
 
+## Track Q3: exact blocking states, missing segments (batch 8.8)
+
+Review 27 N6 is closed: `offer_full_bounded_blocks` and `take_empty_blocks` end in exact states (`QueueChild.offerBlocked`, `takeBlocked`: new deferred and cont cell, handle, queue `offerers`/`takers`, continuation stack, finalizer).
+
+`Proofs/Phase8/QueueSegs.lean` (heavy, 17 s, 1.8 GB) adds the missing segments over a free frame:
+
+| Theorems | Segment |
+|---|---|
+| `childNew_resume`, `child_end_none`, `child_end_initial`, `child_end_waiting` | child start; child `done` with no callback, join cell `initial`, join cell `waiting` (root woken) |
+| `cede_seg`, `cede_mcstep`, `cede_resume` | child `cede` (any heap) |
+| `j0_jp1` .. `jp7_jp8`, `jp1_done` .. `jp4_done`, `jp5_res` .. `jp7_res` | root join one step at a time (free cell index, handle); child finishes during the join |
+| `dr_some`, `dr_none`, `dr_loop` | root drain loop (induction; size field = `q.length`) |
+| `s_tryOffer`, `s_tryTake`, `s_size`, `s_offer_blocks`, `s_take_blocks` | `Synchronous` ops |
+| `root_init_boundedConc` .. `root_init_synchronous` | root start up to `joinNext`, each kind |
+
+Still open: the coupling invariant and the `Spec` instance. **Blocker (frame problem)**: both fibers append to `conts` and `handles`. A preemption between one fiber's allocation and its suspend lets the other fiber append a cell, so mid-segment states do not match segments stated with `h.conts ++ [cell]`. Plan: free cell indices and handles, free list suffixes (`conts = P ++ cell :: E`), idle predicate = root view ∧ child view, a robustness lemma per step (like `SingleFiber` Param); about 150 child positions. Both queue `seqSpec` rows stay open. Lean findings: [kernel evaluation](../lean/kernel-evaluation.md#queue-segments-and-the-autoimplicit-trap-track-q3-phase-8).
+
 ## Limits
 
 - The fixed-run method needs one closed run. The track P2/P3 method covers scripts of any length over all schedules, but only for one fiber (user code as a behaviour table is fine, track P3).
@@ -171,4 +188,5 @@ Review batch 27 ([review](../../review/2026-12-15-review-batch-27.md)): the deco
 - [Review batch 23](../../review/2026-12-14-review-batch-23.md): both track P2 rows FAITHFUL (proven; one fiber, no user code); the `SeqEnv` decoder copies have equality proofs (`BP.callP_eq`, `MP.callP_eq`, `go_succP`, `go_libP`), so they are not a second model
 - [Supervisor model](../cats-effect/supervisor-model.md) (track P4: variant 13)
 - [Raw notes of track Q2](../../raw/project-decisions/2026-12-15-phase8-track-q2-notes.md)
+- [Raw notes of track Q3](../../raw/project-decisions/2026-12-15-phase8-track-q3-notes.md)
 - [Review batch 24](../../review/2026-12-15-review-batch-24.md): `std.AtomicCell.seqSpec` FAITHFUL (proven; one fiber, user code = behaviour table); segment hypotheses come from the split of `stepSpec`; the `twinSeq` plan needs a halting run per side (N3)

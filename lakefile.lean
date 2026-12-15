@@ -155,7 +155,10 @@ lean_lib HeavyProofs where
     `CatsEffectInLean.Proofs.Phase8.JoinRoot,
     -- batch 8.7, track Q2: child-side queue script segments with a free capacity (msym_run_q,
     -- import Lean; no registry `thm` yet)
-    `CatsEffectInLean.Proofs.Phase8.QueueChild]
+    `CatsEffectInLean.Proofs.Phase8.QueueChild,
+    -- batch 8.8, track Q3: child start/end/cede, root join positions and done-during-join
+    -- paths, drain loop, Synchronous segments (import Lean; no registry `thm` yet)
+    `CatsEffectInLean.Proofs.Phase8.QueueSegs]
 
 lean_exe audit_heavy where
   srcDir := "tools"
