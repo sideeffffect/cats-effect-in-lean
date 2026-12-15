@@ -30,7 +30,7 @@ The `Local` case of the run loop has **no** `try` (`IOFiber.scala:1061`). Every 
 
 - Scala runner (`Interp.scala`, `Runner.scala`): the harness records an exception that leaves the run loop (`noteEscape`); the replay stops with outcome `{"t":"uncaught"}` after that step. The Lean side prints the same for `Summary.uncaught` (`Replay.lean`).
 - The model stops the whole run at an uncaught exception; the real runtime drops only that fiber (other fibers go on). The runner stops at the first escape, so both sides agree; the difference is not compared.
-- Agreement: see the track N4 raw note (opcount, `--boost tpl_local=33`).
+- Agreement (`opcount.py --seeds 161 162 163 --n 20000 --boost tpl_local=33`): 60,000 of 60,000 cases agree; 52,391 cases use `localNew` and `localGet` (each seed above 17,400), `localUpdate` 31,578, `localModify` 26,542, `localSet` 24,151, `localGetAndSet` 20,013, `localReset` 17,129, `localGetAndReset` 17,100. Fixed cases `cases/iolocal.jsonl` (29; testcontrol copies are unsupported in Lean).
 
 ## CE-0144 (refuted)
 
@@ -43,6 +43,7 @@ The `Local` case of the run loop has **no** `try` (`IOFiber.scala:1061`). Every 
 ## Gotchas
 
 - An exception that leaves a run loop on the real runtime is not an outcome: the fiber is gone, so `join`, `timeout` and `cancel` wait forever. A reproducer must use a timeout outside `IO` (`Await.result` on `unsafeToFuture`) and `sys.exit`.
+- A kernel proof about the concrete id `(LL.obj r d).id` can time out (the kernel unfolds the closure codec); state the lemma for a variable id (`objOf_of`).
 - The worker thread prints the escaped exception on stderr; silence it in the reproducer.
 
 ## See Also
