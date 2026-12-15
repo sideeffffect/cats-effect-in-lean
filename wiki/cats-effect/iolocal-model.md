@@ -1,7 +1,7 @@
 # IOLocal model and CE-0144
 
 > Sources: Cats Effect source at v3.7.1 (`core/shared/src/main/scala/cats/effect/IOLocal.scala:143-341`, `IOFiber.scala:1058-1063`, `IO.scala:2318-2321`, `core/jvm-native/src/main/scala/cats/effect/unsafe/WorkerThread.scala:376-378`, `kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala:65-95`); own Lean work, difftest runs and scala-cli runs, 2026-12-15
-> Raw: [Phase 8 track N4 notes](../../raw/project-decisions/2026-12-15-phase8-track-n4-notes.md)
+> Raw: [Review batch 29 notes](../../raw/project-decisions/2026-12-15-review-batch-29-notes.md), [Phase 8 track N4 notes](../../raw/project-decisions/2026-12-15-phase8-track-n4-notes.md)
 
 ## Overview
 
@@ -45,6 +45,12 @@ The `Local` case of the run loop has **no** `try` (`IOFiber.scala:1061`). Every 
 - An exception that leaves a run loop on the real runtime is not an outcome: the fiber is gone, so `join`, `timeout` and `cancel` wait forever. A reproducer must use a timeout outside `IO` (`Await.result` on `unsafeToFuture`) and `sys.exit`.
 - A kernel proof about the concrete id `(LL.obj r d).id` can time out (the kernel unfolds the closure codec); state the lemma for a variable id (`objOf_of`).
 - The worker thread prints the escaped exception on stderr; silence it in the reproducer.
+
+## Review
+
+- Review batch 29 ([review](../../review/2026-12-15-review-batch-29.md)): `core.IOLocal.update.errorValue` and `core.IOLocal.modify.errorValue` **FAITHFUL** (refuted, CE-0144). Citations correct at v3.7.1, except the bug record: `IOLocalLens` is at `IOLocal.scala:315-343`, not `:312-341` (N1). Difftest ops and the `uncaught` outcome are faithful for the run up to the first escape.
+- Limit (N4): the model stops the whole run at an uncaught exception; the real runtime drops only that fiber (`WorkerThread.scala:376-379`). A later property about other fibers after an escape needs a model of the dropped fiber first.
+- Namespace 154 is shared: `LL` uses tags 0–8, the proof-only `FK` closures tags 20–22 (no collision; N5).
 
 ## See Also
 

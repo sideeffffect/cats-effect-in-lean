@@ -834,3 +834,7 @@
 ## [2026-12-15] ingest | Phase 8 batch 8.9, track N4: `.pos` fatal part, IOLocal, CE-0144
 - Added: raw/project-decisions/2026-12-15-phase8-track-n4-notes.md, cats-effect/iolocal-model.md
 - Updated: methodology/phase8-search.md (batch 8.9 track N4 section, 2 gotchas), cats-effect/queue-model.md (C2 done), cats-effect/semantics.md (`Local` has no `try`), methodology/difftest-program-format.md (`local*` ops, `uncaught` outcome), cats-effect/deferred-model.md (D1 citation), index.md
+
+## [2026-12-15] ingest | Review batch 29: Phase 8 batch 8.9 gate (tracks N4 and Q4)
+- Added: raw/project-decisions/2026-12-15-review-batch-29-notes.md, review/2026-12-15-review-batch-29.md
+- Updated: cats-effect/queue-model.md (`.pos` FAITHFUL), cats-effect/iolocal-model.md (Review section: CE-0144 rows FAITHFUL, run-stop limit, namespace 154 split), methodology/phase8-search.md (verdicts, gate, lesson on uncaught), methodology/phase8-proofs.md (Q4 verdict, coupling preconditions), methodology/agent-workflow.md (review log line), index.md

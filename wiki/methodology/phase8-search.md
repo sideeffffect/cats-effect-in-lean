@@ -1,7 +1,7 @@
 # Phase 8 search: batch 8.1 track E (open entries, three candidates), batch 8.2 track G (follow-ups, gap search), batch 8.3 track R (search repair), batch 8.6 track N and batch 8.7 track N2 (new candidates) (2026-12-15)
 
 > Sources: Cats Effect v3.7.1 source (`IOFiber.scala`, `IOSuite.scala`, `MonadCancel.scala`), the Lean model, the search tools in `tools/`, reproducers `reproducers/CE-0140`, `reproducers/CE-0141`, read-only `gh search` on typelevel/cats-effect
-> Raw: [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md), [Review batch 27 notes](../../raw/project-decisions/2026-12-15-review-batch-27-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [Phase 8 track R logs](../../raw/project-decisions/2026-12-14-phase8-track-r-logs.md)
+> Raw: [Review batch 29 notes](../../raw/project-decisions/2026-12-15-review-batch-29-notes.md), [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md), [Review batch 27 notes](../../raw/project-decisions/2026-12-15-review-batch-27-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [Phase 8 track R logs](../../raw/project-decisions/2026-12-14-phase8-track-r-logs.md)
 
 ## Overview
 
@@ -220,6 +220,8 @@ L1 details: [IOLocal model and CE-0144](../cats-effect/iolocal-model.md). C2 det
 - `WellFormed lib [] env (bracketCaseIO …)` is never true: `IO#bracketCase` names the library closure `_ => this` (odd id), and a library closure is available only if held (decision 58). A statement must not have it as a hypothesis (it is vacuous); state `WellFormed` of the user parts instead (track N, found by the satisfiability witness).
 - `twinsmoke` prints a family only at its end; the 4th argument runs one family (track N).
 - A one-sentence safety claim ("X never happens") alone fails the wrong-function test: "always error" meets it. Pair it with the result half of the same Scaladoc or name a companion (review batch 27).
+Review batch 29 ([review](../../review/2026-12-15-review-batch-29.md)): `.pos` **FAITHFUL** (open; review 28 C2 closed: kernel `fatalCall_breaks`, `uncaughtCall_breaks`; `PlainInput` guards only the third conjunct). CE-0144 rows `core.IOLocal.update.errorValue`, `core.IOLocal.modify.errorValue` **FAITHFUL** (refuted). Batch 8.9 gate PASS on C1 (CI on `8cebcfa`) and C2 (paranoid runs on a commit with `8cebcfa`).
+
 - A library closure that user code calls with an argument of the wrong type gives the model's ill-typed marker, a fatal error (`code 999999`). A "no fatal" claim must exclude library closures in user programs (`PlainInput`, track N4).
 - The run loop has one user-code call with no `try`: `Local` (`IOFiber.scala:1061`). Look for such gaps by comparing the `try` pattern over all cases of a run loop (track N4, CE-0144).
 - A model statement with a `Sleep` race cannot show real-time effects: the replay scheduler moves time only when nothing is ready, so a positive timer never fires before a ready fiber runs (track N2).
@@ -228,6 +230,8 @@ L1 details: [IOLocal model and CE-0144](../cats-effect/iolocal-model.md). C2 det
 - A sampled existential check ("some run of the other program has this result") gives false misses for rare schedules: escalate (many more schedules) before reporting a miss (track N3: 4 false misses in 83,000 seeds without escalation).
 - A comparison that skips some summary kinds (`fatal`, `uncaught`, `aborted`) for an observation-cut reason leaves a wrong function that always ends in a skipped kind: check the wrong-function test once per skipped kind (review batch 28).
 - A free fuel variable in a run lemma (`f + 7`) needs one more fuel step than the halt (`runSchedState` matches on the fuel before it checks `halt`), and the elaborator's `rfl` on a long run needs a higher `maxHeartbeats` (track N3, `src7_nil`).
+
+- An uncaught exception that stops the whole model run is a convention, not the real behaviour (the real runtime drops one fiber). A one-fiber refutation transfers; a claim about other fibers after the escape does not (review batch 29).
 
 ## See Also
 
