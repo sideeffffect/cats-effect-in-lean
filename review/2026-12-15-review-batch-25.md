@@ -19,7 +19,7 @@ Abbreviations: `SV` = `std/shared/src/main/scala/cats/effect/std/Supervisor.scal
 
 This batch: 4 named rows judged (rows 1–4), 4 FAITHFUL (2 proven, 2 open). 4 rows with note-only changes keep their last verdict. No row is HOLLOW.
 Audit (recounted from both registries, `status :=`): 116 entries, 7 proven, 19 refuted, 90 open (`Registry.lean` 102: 2/15/85; `RegistryHeavy.lean` 14: 5/4/5). It agrees with the orchestrator.
-Review 24: N2 closed (kernel row, CI pending). N3 closed (registry note corrected). C1 open (pending). C4 (b) closed; (a), (c), (d) open (pending).
+Review 24: N2 closed (kernel row, CI pending). N3 closed (registry note corrected). C1 closed (run `49443065732` success, section 6). C4 (b) closed; (a), (c), (d) open (pending).
 New findings: `MultiFiber.Spec` cannot serve a program with timers (N1). `twinSeq` is probably false in the model for the unbounded pair; it is a real code-level twin difference that also contradicts a Scaladoc sentence (N2, candidate note). No new bug record.
 Blockers: none. Gate batch 8.5: **PASS on condition C1**. Phase 8 gate: **PASS on conditions C1, C2, C3** (section 7).
 
@@ -124,7 +124,8 @@ Verdict entry 4: **FAITHFUL** (statement, open; probably false in the model, see
 | `49453184339` | Paranoid (default, dispatch) | `8e5ffce` | "Independent kernels" in progress (started 03:13) |
 | `49453187738` | Paranoid (heavy, dispatch) | `8e5ffce` | "Heavy proofs export" in progress |
 
-- Review 24 C1: pending. A green CI on `79177cd` also closes it (it contains `6ec2b33` and builds every module of `6ec2b33`; the moved ones as heavy modules).
+- Update before commit (gh run view): run `49443065732` on `6ec2b33` completed **success** (heavy audit included). So **review 24 C1 is closed**. `49454750378` on `79177cd` was queued; the paranoid runs were still in progress.
+- Review 24 C1 (state at 03:29): pending. A green CI on `79177cd` also closes it (it contains `6ec2b33` and builds every module of `6ec2b33`; the moved ones as heavy modules).
 - Review 24 C4 (a): pending (4 of 6 kernels). (b): closed (`raw/project-decisions/2026-12-15-paranoid-default-failures.md`: both failures, the local nanoda result 27.4 GB, exit 143, command `lake check --paranoid`; track K note: measurements). (c): pending (`49453184339`; `8e5ffce` contains `6ec2b33` and the fix; I confirmed with `git merge-base`). (d): pending (`49453187738` on `8e5ffce`).
 - `8e5ffce` does not contain track P4 (`7ec33e8`, `5185b54`, `2132fc4` are not ancestors). So the heavy run on `8e5ffce` does not check `MultiFiber` or `closedNoRun_v13`. The next weekly `paranoid-heavy.yml` (Sunday 2026-12-20 03:41 UTC) on `79177cd` or later is enough for that (C3).
 
