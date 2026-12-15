@@ -9,7 +9,7 @@ files:
   - core/shared/src/main/scala/cats/effect/IOFiber.scala:280-286    # the try/catch pattern that every other user-code call has
   - core/shared/src/main/scala/cats/effect/IOLocal.scala:170-171    # update(f) = IO.Local(state => (set(state, f(getOrDefault(state))), ()))
   - core/shared/src/main/scala/cats/effect/IOLocal.scala:179-183    # modify(f): f(getOrDefault(state)) inside the Local function
-  - core/shared/src/main/scala/cats/effect/IOLocal.scala:241        # lens(get)(set): getter / setter run inside the Local functions (IOLocalLens :312-341)
+  - core/shared/src/main/scala/cats/effect/IOLocal.scala:241        # lens(get)(set): getter / setter run inside the Local functions (IOLocalLens :315-343)
   - core/jvm-native/src/main/scala/cats/effect/unsafe/WorkerThread.scala:376-378  # try fiber.run() catch { case t if UnsafeNonFatal(t) => pool.reportFailure(t) }: the fiber is dropped
 functions:
   - IOLocal#update, IOLocal#modify, IOLocal#lens (get, set, update, modify, getAndSet, getAndReset of the lens), IOFiber.runLoop (Local)

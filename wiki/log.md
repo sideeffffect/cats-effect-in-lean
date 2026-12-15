@@ -838,3 +838,7 @@
 ## [2026-12-15] ingest | Review batch 29: Phase 8 batch 8.9 gate (tracks N4 and Q4)
 - Added: raw/project-decisions/2026-12-15-review-batch-29-notes.md, review/2026-12-15-review-batch-29.md
 - Updated: cats-effect/queue-model.md (`.pos` FAITHFUL), cats-effect/iolocal-model.md (Review section: CE-0144 rows FAITHFUL, run-stop limit, namespace 154 split), methodology/phase8-search.md (verdicts, gate, lesson on uncaught), methodology/phase8-proofs.md (Q4 verdict, coupling preconditions), methodology/agent-workflow.md (review log line), index.md
+
+## [2026-12-15] ingest | Phase 8 batch 8.9 gate and batch 8.10 start
+- Added: raw/project-decisions/2026-12-15-phase8-batch10-start.md (decisions 91–92)
+- Updated: methodology/project-plan.md (review 29: batch 8.9 gate PASS on C1–C2; batch 8.10 = tracks N5 and Q5); bugs/CE-0144.yaml (review 29 N1 citation: `IOLocalLens` at `IOLocal.scala:315-343`)
