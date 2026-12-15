@@ -168,5 +168,5 @@ Still open for `std.Queue.Concurrent.seqSpec`: the end of the script (the child 
 - [Review batch 22](../../review/2026-12-14-review-batch-22.md)
 - [Review batch 23](../../review/2026-12-14-review-batch-23.md): both track P2 rows FAITHFUL (proven; one fiber, no user code); the `SeqEnv` decoder copies have equality proofs (`BP.callP_eq`, `MP.callP_eq`, `go_succP`, `go_libP`), so they are not a second model
 - [Supervisor model](../cats-effect/supervisor-model.md) (track P4: variant 13)
-- Raw notes of track Q2: `raw/project-decisions/2026-12-15-phase8-track-q2-notes.md`
+- [Raw notes of track Q2](../../raw/project-decisions/2026-12-15-phase8-track-q2-notes.md)
 - [Review batch 24](../../review/2026-12-15-review-batch-24.md): `std.AtomicCell.seqSpec` FAITHFUL (proven; one fiber, user code = behaviour table); segment hypotheses come from the split of `stepSpec`; the `twinSeq` plan needs a halting run per side (N3)
