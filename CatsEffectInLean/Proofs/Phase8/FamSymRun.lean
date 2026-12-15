@@ -30,37 +30,37 @@ open CatsEffectInLean.Proofs.Phase8.FamChain
 open CatsEffectInLean.Proofs.Phase8.MultiFiber (MStep)
 
 /-- The conjuncts of `A ∧ B ∧ ...` (`True`: none). -/
-def splitAnd : Nat → Expr → List Expr
-  | 0, e => [e]
-  | n + 1, e =>
-    if e.isAppOfArity ``And 2 then e.getArg! 0 :: splitAnd n (e.getArg! 1)
+def splitAnd (n : Nat) (e : Expr) : List Expr :=
+  fuelFix n (fun e => [e]) (fun self e =>
+    if e.isAppOfArity ``And 2 then e.getArg! 0 :: self (e.getArg! 1)
     else if e.isConstOf ``True then []
-    else [e]
+    else [e]) e
 
 /-- Proofs of the conjuncts of `hp : A₁ ∧ ... ∧ Aₙ` (`n` conjuncts). -/
-def andProjs (hp : Expr) : Nat → List Expr
-  | 0 => []
-  | 1 => [hp]
-  | n + 1 => mkProj ``And 0 hp :: andProjs (mkProj ``And 1 hp) n
+def andProjs (hp : Expr) (n : Nat) : List Expr :=
+  (fuelFix n (fun _ _ => []) (fun self hp k =>
+    match k with
+    | 0 => []
+    | 1 => [hp]
+    | k + 1 => mkProj ``And 0 hp :: self (mkProj ``And 1 hp) k)) hp n
 
 /-- Prove a proposition made of `And`, `∀` and `Eq` by definitional unfolding. -/
-def proveRflF : Nat → Expr → MetaM Expr
-  | 0, ty => throwError "fsym_run: Tr proof too deep: {ty}"
-  | n + 1, ty => do
+def proveRflF (n : Nat) (ty : Expr) : MetaM Expr :=
+  fuelFix n (fun ty => throwError "fsym_run: Tr proof too deep: {ty}") (fun self ty => do
     let ty ← whnf ty
     if ty.isAppOfArity ``And 2 then
-      let a ← proveRflF n (ty.getArg! 0)
-      let b ← proveRflF n (ty.getArg! 1)
+      let a ← self (ty.getArg! 0)
+      let b ← self (ty.getArg! 1)
       return mkApp4 (mkConst ``And.intro) (ty.getArg! 0) (ty.getArg! 1) a b
     if ty.isForall then
       return ← forallTelescope ty fun xs body => do
-        let p ← proveRflF n body
+        let p ← self body
         mkLambdaFVars xs p
     if let some (_, l, r) := ty.eq? then
       unless ← isDefEq l r do
         throwError "fsym_run: a family is not transparent:\n{(← ppExpr l).pretty.take 4000}\n=?=\n{(← ppExpr r).pretty.take 4000}"
       return ← mkExpectedTypeHint (← mkEqRefl l) ty
-    throwError "fsym_run: cannot prove by unfolding: {ty}"
+    throwError "fsym_run: cannot prove by unfolding: {ty}") ty
 
 /-- Reduce projections of constructor applications (`(CFr.mk a b c d).H` to `d`); other
 projections (of free variables) stay as they are. -/
@@ -199,13 +199,12 @@ def symStep (c : Ctx) (cfg mm envG s : Expr) (i : Nat) : MetaM (Expr × Expr) :=
     return (s', stepPf)
 
 /-- Split a hypothesis `h : A ∧ B` (after unfolding definitions) into its conjuncts. -/
-def splitHyp : Nat → Expr → Expr → MetaM (Array (Expr × Expr))
-  | 0, t, h => pure #[(t, h)]
-  | n + 1, t, h => do
+def splitHyp (n : Nat) (t h : Expr) : MetaM (Array (Expr × Expr)) :=
+  fuelFix n (fun t h => pure #[(t, h)]) (fun self t h => do
     let t' ← whnf t
     if t'.isAppOfArity ``And 2 then
-      return (← splitHyp n (t'.getArg! 0) (mkProj ``And 0 h)) ++ (← splitHyp n (t'.getArg! 1) (mkProj ``And 1 h))
-    return #[(t, h)]
+      return (← self (t'.getArg! 0) (mkProj ``And 0 h)) ++ (← self (t'.getArg! 1) (mkProj ``And 1 h))
+    return #[(t, h)]) t h
 
 /-- The hypotheses of the local context (type, proof) for the rewriting of stuck subterms; a
 conjunction (also behind a definition, such as `QueueDec.DecQ`) gives its conjuncts. -/

@@ -123,6 +123,7 @@ Found while proving `acSeqSpec` (2026-12-14, [Phase 8 proofs](../methodology/pha
 - Do `obtain` on a hypothesis before a target metavariable is created; after it, the metavariable is delayed.
 - Do not destructure a hypothesis in a definition body made by a tactic: `And.casesOn hq` does not reduce for a free `hq`.
 - A free child entry `w.c` with the fact `w.c.outcome = none`: the run writes `{ c with outcome := none, ... }`; state the target frame with the same field.
+- A recursive tactic helper (`def` on `Nat`, even structural) gets `<f>._unsafe_rec` (partial) in Lean 4.35, and `check_heavy_module.sh` rejects it. Write it with `fuelFix` (`FuelFix.lean`).
 - Source: [track Q4 notes](../../raw/project-decisions/2026-12-15-phase8-track-q4-notes.md).
 
 ## Open points
