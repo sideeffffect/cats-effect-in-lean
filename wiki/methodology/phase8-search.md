@@ -1,7 +1,7 @@
 # Phase 8 search: batch 8.1 track E (open entries, three candidates), batch 8.2 track G (follow-ups, gap search), batch 8.3 track R (search repair), batch 8.6 track N and batch 8.7 track N2 (new candidates) (2026-12-15)
 
 > Sources: Cats Effect v3.7.1 source (`IOFiber.scala`, `IOSuite.scala`, `MonadCancel.scala`), the Lean model, the search tools in `tools/`, reproducers `reproducers/CE-0140`, `reproducers/CE-0141`, read-only `gh search` on typelevel/cats-effect
-> Raw: [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [Phase 8 track R logs](../../raw/project-decisions/2026-12-14-phase8-track-r-logs.md)
+> Raw: [Review batch 27 notes](../../raw/project-decisions/2026-12-15-review-batch-27-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [Phase 8 track R logs](../../raw/project-decisions/2026-12-14-phase8-track-r-logs.md)
 
 ## Overview
 
@@ -167,13 +167,15 @@ Raw: [track N2 notes](../../raw/project-decisions/2026-12-15-phase8-track-n2-not
 
 | # | Candidate (source) | Value / feasibility | Outcome |
 |---|---|---|---|
-| T1 | `timeout`/`timeoutTo` of an uncancelable source never times out (`IO.scala:807`, `:843`; `GenTemporal.scala:85`, `:120`) | high / high | **CE-0143** refuted for `d = 0`; `d > 0` open |
+| T1 | `timeout`/`timeoutTo` of an uncancelable source never times out (`IO.scala:807`, `:840`; `GenTemporal.scala:86`, `:121`) | high / high | **CE-0143** refuted for `d = 0`; `d > 0` open |
 | T2 | `timeoutTo` fallback runs masked | medium / high | known upstream (#4731, open); not stated |
 | D1 | `Deferred` complete-once, no lost wake-up; twin `AsyncDeferred` | medium / medium | not started |
 | G1 | `io.guarantee(f) <-> IO.unit.bracket(_ => io)(_ => f)` (`IO.scala:487-491`) | low / high | not started (same shape as N4) |
 | R1, S1, A1 | `Ref#access` ABA, `GenSpawn#never` example, `AtomicCell#evalModify` atomicity | low | documented or hedged or not promised |
 
 T1 details: [Queue and timeout model](../cats-effect/queue-model.md#ce-0143-timeout-of-an-uncancelable-source-phase-8-batch-87-track-n2). `lake exe tosmoke` (new): random closed bodies (depth <= 3), `d` in 0..3, 40 `pick` choices from bits 16 and up; checks the token on every finished run, runs the wrong `timeoutTo` on `d > 0`; exit 1 on a `d > 0` violation, 2 if the wrong function or CE-0143 is not seen, 3 on a weak draw. `tosmoke 200000 0` and `100000 7000000`: `d > 0` 0 violations in 225,123 runs; `d = 0` 2,699 fallbacks; the wrong function breaks 53,695.
+
+Review batch 27 ([review](../../review/2026-12-15-review-batch-27.md)): `core.IO.timeoutTo.uncancelableNoFallback` FAITHFUL (refuted, CE-0143; no upstream duplicate; citation slips `:843` → `:840`, `GenTemporal.scala:86`, `:121`). `core.IO.timeoutTo.uncancelableNoFallback.pos` HOLLOW: a `timeoutTo` that always errors or never runs the source keeps the token `0`; strengthen with "will return the source's outcome" (`IO.scala:833-835`) before any proof (C2). Batch 8.7 gate PASS on C1–C3.
 
 ## Gotchas
 
@@ -188,6 +190,7 @@ T1 details: [Queue and timeout model](../cats-effect/queue-model.md#ce-0143-time
 - `hssmoke` is slow: 400 runs `v0` take about 30 min; the variant battery takes about 30 min for 20 runs.
 - `WellFormed lib [] env (bracketCaseIO …)` is never true: `IO#bracketCase` names the library closure `_ => this` (odd id), and a library closure is available only if held (decision 58). A statement must not have it as a hypothesis (it is vacuous); state `WellFormed` of the user parts instead (track N, found by the satisfiability witness).
 - `twinsmoke` prints a family only at its end; the 4th argument runs one family (track N).
+- A one-sentence safety claim ("X never happens") alone fails the wrong-function test: "always error" meets it. Pair it with the result half of the same Scaladoc or name a companion (review batch 27).
 - A model statement with a `Sleep` race cannot show real-time effects: the replay scheduler moves time only when nothing is ready, so a positive timer never fires before a ready fiber runs (track N2).
 - An exact-set tool (`twinsmoke`) is slow: about 7 min per 100 law samples at depth 3 (bound 3000).
 

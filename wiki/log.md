@@ -799,3 +799,9 @@
 ## [2026-12-15] ingest | Phase 8 batch 8.7, track Q2: queue decoder and child segments
 - Added: raw/project-decisions/2026-12-15-phase8-track-q2-notes.md
 - Updated: methodology/phase8-proofs.md (track Q2 section), lean/kernel-evaluation.md (queue decoder and child segments), index.md
+
+## [2026-12-15] review | Review batch 27: Phase 8 batch 8.7 gate (tracks N2, Q2)
+- Added: review/2026-12-15-review-batch-27.md, raw/project-decisions/2026-12-15-review-batch-27-notes.md
+- Verdicts: `core.IO.timeoutTo.uncancelableNoFallback` FAITHFUL (refuted, CE-0143); `core.IO.timeoutTo.uncancelableNoFallback.pos` HOLLOW (open; "always error" meets "token 0"); queue `seqSpec` notes accurate, last verdicts stand
+- Gate batch 8.7: PASS on C1 (CI on a1af71d), C2 (fix the `.pos` statement before a proof), C3 (paranoid runs on a commit with a1af71d); review 26 C1, C2 closed
+- Updated: methodology/phase8-search.md (verdicts, citations `IO.scala:840`, `GenTemporal.scala:86`, `:121`, safety-claim gotcha), methodology/phase8-proofs.md (Q2 frame limits), methodology/agent-workflow.md (review log), cats-effect/queue-model.md (CE-0143 verdicts, citations), index.md
