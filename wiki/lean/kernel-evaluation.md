@@ -126,6 +126,15 @@ Found while proving `acSeqSpec` (2026-12-14, [Phase 8 proofs](../methodology/pha
 - A recursive tactic helper (`def` on `Nat`, even structural) gets `<f>._unsafe_rec` (partial) in Lean 4.35, and `check_heavy_module.sh` rejects it. Write it with `fuelFix` (`FuelFix.lean`).
 - Source: [track Q4 notes](../../raw/project-decisions/2026-12-15-phase8-track-q4-notes.md).
 
+## Frame forms and `fsym_step` (track Q5, Phase 8)
+
+- `fsym_run` uses precondition facts only for blockers of the dispatch. A fact about a frame field that the step copies into a data field of the result (the callbacks list that `done` folds) is not used: the step "depends on the counters". Prove such a step with `fsym_step` (one symbolic step for an `MStep` goal) after `obtain` of the frame and `subst` of the fact.
+- Before `fsym_step`, clear hypotheses of the form `c = { c with ... }`: the rewriter uses them as equations and loops (recursion depth).
+- `rw [h]` with `h : specOp r q op = none` inside the dependent match of `specRun` loses the inner `match op`; use `cases op <;> simp only [specRun, h, ...]`.
+- Record update of an application: write `let f := g x; { f with ... }`; `{ g x with ... }` does not parse. A structure literal inside `fun φ => (..., ...)` in a theorem type gave a parse error; a helper `def` avoids it.
+- A transparent family gives `F w = setC (F w) w` (`FamFrame.trC_eq`): its shared fields are the frame's. So only steps into a non-transparent (cut) family change shared fields.
+- Source: [track Q5 notes](../../raw/project-decisions/2026-12-15-phase8-track-q5-notes.md).
+
 ## Open points
 
 - `decide_cbv` memory grows with state size (7 GB at 48,000 three-fiber states). Large real states may need a compact state encoding or symmetry reduction.
