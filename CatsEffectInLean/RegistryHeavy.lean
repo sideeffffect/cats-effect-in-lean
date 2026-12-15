@@ -84,7 +84,9 @@ def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
   `CatsEffectInLean.Proofs.Phase8.MSymRun,
   `CatsEffectInLean.Proofs.Phase8.JoinRoot,
   -- batch 8.7, track Q2: child-side queue script segments, free capacity (msym_run_q, import Lean)
-  `CatsEffectInLean.Proofs.Phase8.QueueChild]
+  `CatsEffectInLean.Proofs.Phase8.QueueChild,
+  -- batch 8.8, track Q3: child start/end/cede, root join positions, drain loop, Synchronous
+  `CatsEffectInLean.Proofs.Phase8.QueueSegs]
 
 /-- The heavy registry. -/
 def registryHeavy : List Entry := [
