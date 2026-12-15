@@ -774,3 +774,9 @@
 ## [2026-12-15] ingest | Phase 8 batch 8.6 track Q continuation (child side probe)
 - Added: raw/project-decisions/2026-12-15-phase8-track-q-continuation-notes.md
 - Updated: methodology/phase8-proofs.md (child offer with free frame works for cap 1; free capacity blocks the decoder: blocker), index.md
+
+## [2026-12-15] review | Review batch 26: Phase 8 batch 8.6 gate (tracks N, Q) and Phase 8 gate
+- Added: review/2026-12-15-review-batch-26.md, raw/project-decisions/2026-12-15-review-batch-26-notes.md
+- Updated: methodology/phase8-proofs.md (JoinRoot root entry fixed, fiber table [g, c]; child probe scratch-only), methodology/agent-workflow.md (review log line)
+- Index: phase8-proofs and agent-workflow entries updated
+- Verdicts: 2 new rows FAITHFUL (CE-0142 refuted, known upstream PR #4736; guaranteeCase as unit.bracketCase open); batch 8.6 PASS on C1; Phase 8 gate PASS on C1-C3
