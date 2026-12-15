@@ -1,7 +1,7 @@
-# Phase 8 tracks P and P2: settling open entries by proof (2026-12-14)
+# Phase 8 tracks P, P2 and P3: settling open entries by proof (2026-12-14)
 
-> Sources: Lean model and proofs (`Proofs/Phase8/SyncHandoff*.lean`, `SingleFiber*.lean`, `SeqEnv.lean`, `SymRun.lean`, `MutexSeqSpec.lean`, `SemSeqSpec.lean`), `spikes/mutex-seq/MutexSeqCheck.scala`, `spikes/sem-seq/SemSeqCheck.scala`, Cats Effect v3.7.1 `std/shared/src/main/scala/cats/effect/std/Queue.scala:139-148, :274-290, :347-353`, the real-library check `spikes/sync-handoff/HandoffCheck.scala`
-> Raw: [Track P2 Mutex proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p2-mutex-proof-notes.md), [Track P2 Semaphore proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p2-semaphore-proof-notes.md), [Track P ranking](../../raw/project-decisions/2026-12-14-phase8-track-p-ranking.md), [Track P proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md)
+> Sources: Lean model and proofs (`Proofs/Phase8/SyncHandoff*.lean`, `SingleFiber*.lean`, `SeqEnv.lean`, `SymRun.lean`, `MutexSeqSpec.lean`, `SemSeqSpec.lean`, `ACEnv.lean`, `SymRunAC.lean`, `ACSeq*.lean`), `spikes/mutex-seq/MutexSeqCheck.scala`, `spikes/sem-seq/SemSeqCheck.scala`, `spikes/atomiccell-seq/AtomicCellSeqCheck.scala`, Cats Effect v3.7.1 `std/shared/src/main/scala/cats/effect/std/Queue.scala:139-148, :274-290, :347-353`, the real-library check `spikes/sync-handoff/HandoffCheck.scala`
+> Raw: [Track P3 AtomicCell proof notes](../../raw/project-decisions/2026-12-15-phase8-track-p3-atomiccell-proof-notes.md), [Track P2 Mutex proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p2-mutex-proof-notes.md), [Track P2 Semaphore proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p2-semaphore-proof-notes.md), [Track P ranking](../../raw/project-decisions/2026-12-14-phase8-track-p-ranking.md), [Track P proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md)
 
 ## Overview
 
@@ -10,6 +10,8 @@ Phase 8 step 4 (decision 73): settle open registry entries by proof. Track P ran
 Result of track P (batch 8.2): **`std.Queue.Synchronous.tryHandoff` is proven** (`Proofs.Phase8.SyncHandoff.syncHandoff_proven`).
 
 Result of track P2 (batch 8.3): **`std.Mutex.lock.seqSpec` is proven** (`Proofs.Phase8.MutexSeq.mutexSeqSpec_proven`) and **`std.Semaphore.seqSpec` is proven** (`Proofs.Phase8.SemSeq.semSeqSpec_proven`, heavy module), each for all scripts and all schedules (the Semaphore also for all permit counts `k`).
+
+Result of track P3 (batch 8.4): **`std.AtomicCell.seqSpec` is proven** (`Proofs.Phase8.ACSeq.acSeqSpec_proven`, heavy modules) for both implementations, both factories, every initial value and every script in the domain (effects that cede any number of times), over all schedules. The queue family (`std.Queue.{Concurrent,Async}.seqSpec`, `std.Queue.twinSeq`, `std.Dequeue.seqSpec`, `std.PQueue.seqSpec`) stays open: see [Limits](#limits).
 
 ## Ranking
 
@@ -20,7 +22,8 @@ Criteria: (a) value (twin or invariant above a docs sentence), (b) evidence from
 | 1 | `std.Queue.Synchronous.tryHandoff` | one fixed schedule, no user code, one free value | **proven** |
 | 2 | `std.Mutex.lock.seqSpec` | scripts of any length, all schedules | **proven** (track P2) |
 | 3 | `std.Semaphore.seqSpec` | as 2, plus free permit counts | **proven** (track P2) |
-| 4 | AtomicCell, Queue, Dequeue, PQueue `seqSpec`, `std.Queue.twinSeq` | as 2–3 with larger mirrors | open |
+| 4a | `std.AtomicCell.seqSpec` | as 2–3, plus user functions with free ids and effects that cede | **proven** (track P3) |
+| 4b | Queue, Dequeue, PQueue `seqSpec`, `std.Queue.twinSeq` | the script runs in a child fiber that the root joins: two fibers | open (needs a two-fiber lemma) |
 | 5 | race/timeout no-leak entries | race invariant parts S, F3, F4, H, P1, P2, C | open |
 | 6 | `*.noPoll` (guarantee, bracket) | finalizer-stack invariant (each finalizer pushed once, popped once, run once) plus S and H | open |
 | 7 | MonadCancel laws on IO | a simulation between two runs for every `fa` | open |
@@ -56,6 +59,16 @@ Semaphore specifics: a boundary family has `p` permits and no waiter (a waiting 
 
 Kernel facts behind this method: [Kernel evaluation](../lean/kernel-evaluation.md#symbolic-runs-over-families-track-p2-phase-8).
 
+## Track P3: user functions and cede (AtomicCell)
+
+`std.AtomicCell.seqSpec` has user code (a behaviour table: `+n`, raise, effects that emit a marker, cede `j` times, then succeed or raise) and two implementations. Additions to the track P2 method:
+
+1. **Cede.** A `cede` of the only fiber yields, and the next `pick` resumes it with `CedeR`. `CStep` and `RunF.cede` make this one more step kind; the schedule lemma has a new invariant case (`Inv.cready`). `SingleFiber.halts_of_good` is the halt form (`(runOn …).halt = some h`) of the lemma.
+2. **Free function ids.** The op argument `.fn f` keeps `f` free, with the hypothesis `hf : BH.ofId? f = some h` and `¬ isLibId f`. The tactic rewrites the decoder call with `hf`.
+3. **Any number of cedes.** An effect with `j + 1` cedes runs to the cede loop `CF L j` (the state at `cede *> effStep j`, `L` the other fields). `cfStep` (one turn, for all `L`) and `cfLoop` (induction on `j`) cover the loop; the end of the behaviour is a separate run. The segment unifies `L` from the run (`cfLoop ⟨_, …, _⟩`).
+4. **Profiles.** `sym_run` takes a `Profile` (dispatch family and lemmas); `sym_run_ac` (`SymRunAC.lean`) is the profile of `envB` (`ACEnv.lean`, decoder copies with equality proofs `go_succP`, `go_libP`, `go_userP`).
+5. **Layout.** `ACSeqStep.Segs k` lists the segments of one implementation; `acSeqSpec_of_segs : Segs 0 → Segs 1 → acSeqSpec` (light). `ACSeqK0`, `ACSeqK1` (23 segments each) and `ACSeqSpec` are heavy modules (decision 69).
+
 ## Real-library check
 
 `spikes/sync-handoff/HandoffCheck.scala` runs the same two programs on a FIFO executor (the schedule `[]`), for 225 element values and `null`.
@@ -74,11 +87,17 @@ Kernel facts behind this method: [Kernel evaluation](../lean/kernel-evaluation.m
 - v3.7.1: FIFO 5655/5655, `TestControl` (2 seeds) 11310/11310, default runtime 5655/5655, `CHECK OK semSeqSpec`.
 - series/3.x (`3.7.1-89-de84c01`): same.
 
+`spikes/atomiccell-seq/AtomicCellSeqCheck.scala` runs the `seqProg` harness for k in 0..1, fac in 0..1, init in {0, 5}, scripts of length <= 3 over 15 ops and <= 2 over all 25 ops (32288 runs):
+
+- v3.7.1: FIFO 32288/32288, `TestControl` (2 seeds) 64576/64576, default runtime 32288/32288, `CHECK OK acSeqSpec`.
+- series/3.x (`3.7.1-89-de84c01`): same.
+
 `TestControl.executeEmbed` without a seed is not FIFO (random TestContext seed). Use an own FIFO executor or difftest replay mode for the schedule `[]`.
 
 ## Limits
 
-- The fixed-run method needs one closed run. The track P2 method covers scripts of any length over all schedules, but only for one fiber and no user code (ranks 2–4).
+- The fixed-run method needs one closed run. The track P2/P3 method covers scripts of any length over all schedules, but only for one fiber (user code as a behaviour table is fine, track P3).
+- The queue-family `seqSpec` harnesses run the script in a child fiber that the root starts and joins (`runs k [s] [] (.join [0])`). Two fibers are live, so the single-fiber lemma does not apply. Missing: a two-fiber schedule lemma for start-then-join; then per family the ScalaQueue state invariant (Concurrent), the ring-buffer invariant (Async), the BankersQueue lemma (Dequeue), the binomial-heap invariant for an order total only on the offered elements (PQueue). `std.Queue.twinSeq` needs both sides' `seqSpec` or a simulation.
 - Review batch 22: FAITHFUL (proven). The schedule `[]` encodes the documented precondition (the partner already waits); the row is one scenario (FIFO schedule, one partner, no cancel), as review batch 14 N1. Wrong functions (`tryTake` drops, `tryOffer` always `false`, `tryOffer` drops) break it (batch 14, kernel); a deadlock is a result and breaks it too; only a queue that never stops satisfies the "run that stops" form.
 - The generated files are large (0.8 MB and 1.0 MB). Regenerate them with the two scripts; the output is byte-identical.
 

@@ -86,6 +86,15 @@ Found while proving `mutexSeqSpec` for every script (2026-12-14, [Phase 8 proofs
 - **Hypotheses decide branches.** The model `if n ≤ permits` reaches the kernel as `Bool.rec … (decide (m + 1 ≤ p))`. With `h : m + 1 ≤ p` (or `¬ …`) in the goal, rewrite the instance to `isTrue h` (`isFalse h`). Name such a hypothesis `_h`: only the tactic uses it, and the unused-variable linter warns (`--wfail`).
 - **A match on a constructor with a free variable** (`(SOp.rel (m + 1)).tag`) does not reach a literal by the closed-term rule. Use Meta `whnfD` for it, never the kernel whnf: the kernel whnf of `ds.length + 575633280925833` counts in unary (9.4 GB). Skip Nat arithmetic heads and terms with `valToNat` or a power (Meta whnf logs "exponent … exceeds the threshold", a warning).
 
+## Symbolic runs with user functions and cede (track P3, Phase 8)
+
+Found while proving `acSeqSpec` (2026-12-14, [Phase 8 proofs](../methodology/phase8-proofs.md#track-p3-user-functions-and-cede-atomiccell)):
+
+- **State `n + 1` as `Nat.succ n`.** The kernel whnf of `j + 1` inside a value gives `Nat.add._f 0 PUnit.unit j` (structural-recursion internals). A match on `.effStep (j + 1) …` then does not reduce. The same lemma with `Nat.succ j` reduces. After `cases j`, rewrite `hf` with `Nat.add_one`.
+- **A free id needs a hypothesis.** A user call `G k f` with `f` free is stuck; an equation hypothesis `BH.ofId? f = some h` rewrites the decoder, and `¬ isLibId f = true` decides the lib/user test.
+- **Unify the context from the run.** For a segment through a loop, run to the loop state with a metavariable target, then `refine RunF.trans (cfLoop ⟨_, …, _⟩ …) ?_`: the elaborator unifies the 17 fields of `LoopCtx` with the reached state. No printed state is needed.
+- **Cost.** A segment with a lock (`lock.surround`) is about 25 s; an `eval*` segment with both `j = 0` and `j + 1` cases about 75 s; one module of 23 segments 20–21 min and 2.0 GB.
+
 ## Open points
 
 - `decide_cbv` memory grows with state size (7 GB at 48,000 three-fiber states). Large real states may need a compact state encoding or symmetry reduction.
@@ -100,7 +109,7 @@ Found while proving `mutexSeqSpec` for every script (2026-12-14, [Phase 8 proofs
 
 - [Lean v4.35.0 toolchain](toolchain-v4-35.md)
 
-- [Phase 8 proofs (tracks P, P2)](../methodology/phase8-proofs.md) (fixed run with a free value, `step_norm`; symbolic runs over families, `sym_run`)
+- [Phase 8 proofs (tracks P, P2, P3)](../methodology/phase8-proofs.md) (fixed run with a free value, `step_norm`; symbolic runs over families, `sym_run`; user functions and cede, `sym_run_ac`)
 - [Proof hygiene and agent tooling](proof-hygiene-and-agent-tooling.md)
 - [Modeling approaches for CE3 in Lean](../semantics/modeling-approaches.md)
 - [Project plan](../methodology/project-plan.md)

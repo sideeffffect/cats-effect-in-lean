@@ -133,7 +133,12 @@ lean_lib HeavyProofs where
     `CatsEffectInLean.Proofs.Phase8.RacePairReport,
     -- Phase 8, batch 8.3, track P2: std.Semaphore.seqSpec proof (14 sym_run segments: 4:40 min,
     -- 2.5 GB; decision 69)
-    `CatsEffectInLean.Proofs.Phase8.SemSeqSpec]
+    `CatsEffectInLean.Proofs.Phase8.SemSeqSpec,
+    -- Phase 8, batch 8.4, track P3: std.AtomicCell.seqSpec proof (23 sym_run_ac segments per
+    -- implementation, one module each, and the main theorem; decision 69)
+    `CatsEffectInLean.Proofs.Phase8.ACSeqK0,
+    `CatsEffectInLean.Proofs.Phase8.ACSeqK1,
+    `CatsEffectInLean.Proofs.Phase8.ACSeqSpec]
 
 lean_exe audit_heavy where
   srcDir := "tools"
