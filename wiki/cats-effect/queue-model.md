@@ -1,7 +1,7 @@
 # Queue and timeout model (CE-0003)
 
-> Sources: Cats Effect source at v3.7.1 (`Queue.scala:105-106`, `:160-167`, `:871-988`; `UnsafeUnbounded.scala:23-113`; `IO.scala:795-860`, `:1353-1368`, `:1418-1431`, `:1996-2104`; `Sync.scala:61-62`; `Async.scala:168`; `Outcome.scala:73-74`); own Lean work and scala-cli run, 2026-11-10
-> Raw: [Review 2 fixes notes](../../raw/cats-effect/2026-11-10-review2-ce0001-ce0004-notes.md); [Queue and timeout notes](../../raw/cats-effect/2026-11-10-queue-timeout-notes.md); [Calibration reproducers notes](../../raw/cats-effect/2026-11-10-calibration-reproducers-notes.md); [Review 1 fixes notes](../../raw/project-decisions/2026-11-10-review1-fixes-notes.md)
+> Sources: Cats Effect source at v3.7.1 (`Queue.scala:105-106`, `:160-167`, `:871-988`; `UnsafeUnbounded.scala:23-113`; `IO.scala:795-860`, `:1353-1368`, `:1418-1431`, `:1996-2104`; `Sync.scala:61-62`; `Async.scala:168`; `Outcome.scala:73-74`); own Lean work and scala-cli run, 2026-11-10; `IOFiber.scala:142-195`, `:959`, `:979`, `:1386-1389`, `GenTemporal.scala:73-148` (track N2, 2026-12-15)
+> Raw: [Track N2 notes](../../raw/project-decisions/2026-12-15-phase8-track-n2-notes.md); [Review 2 fixes notes](../../raw/cats-effect/2026-11-10-review2-ce0001-ce0004-notes.md); [Queue and timeout notes](../../raw/cats-effect/2026-11-10-queue-timeout-notes.md); [Calibration reproducers notes](../../raw/cats-effect/2026-11-10-calibration-reproducers-notes.md); [Review 1 fixes notes](../../raw/project-decisions/2026-11-10-review1-fixes-notes.md)
 
 ## Overview
 
@@ -36,6 +36,18 @@ No existing model file changed. Library code is written over the public API, so 
 - A schedule that runs the cancel fiber of the racer first gives `Some(42)`: the statement is not trivially false.
 - The witness is well-formed (`cx_wellFormed`): the start program by `decide +kernel`; each `PLam` case by `call_ok` (uses `q` and `consumer` only after it got them; reads only the outcome of `consumer`). The proof needs the codec roundtrip `natToVal_valToNat`.
 
+## CE-0143: timeout of an uncancelable source (Phase 8 batch 8.7, track N2)
+
+Scaladoc `IO.scala:807` ("If the source effect is uncancelable, a `TimeoutException` will never be raised") and `:840` ("If the source in uncancelable, `fallback` will never be evaluated"); the kernel twins `GenTemporal.scala:86`, `:121` say the same.
+
+- Statement `Props/Phase8/TimeoutUncancelable.lean` (harness namespace 152): root `IO.ref(0).flatMap(t => IO.uncancelable(k).timeoutTo(d, t.set(1)))`; `k` is user code that ignores the poll and returns any body (`constProg`). The fallback code is the token handle, so user code cannot name the fallback. Claim: the token stays `0`. Hypotheses: `HEnv` (the harness and timeout closures run as mirrored), `WellFormed`.
+- Refuted (`Proofs/Phase8/TimeoutUncancelable.lean`, kernel, seconds): body `IO.unit`, `d = 0`, choices `pick 0, 1, 1, 1`. `IO.sleep(0)` is `IO.cede` (`IOFiber.scala:959`, `:979`); the sleep fiber completes before the source fiber runs; `f.cancel` on the unstarted fiber sets `canceled` and joins; `execR` completes it `Canceled` (`IOFiber.scala:1386-1389`); `oc.fold(fallback, …)` runs the fallback.
+- Ordinary inputs `d > 0`: open (`core.IO.timeoutTo.uncancelableNoFallback.pos`). Witness: body `IO.sleep(5)`, `d = 1`. Wrong function (fallback without `f.cancel *> f.join`) writes the token. `tosmoke`: 0 violations in 225,123 runs with `d > 0`. Limit: model time moves only when nothing is ready, so a positive timer never fires before a ready fiber runs; with real time it can (not observed).
+- Real library: `reproducers/CE-0143` (TestControl: 53 of 200 seeds for `timeout(0)` and `timeoutTo(0)`, 0 for 1 ms; v3.7.1 and series/3.x); default runtime 10 of 20,000 (`spikes/timeout-uncancelable/Probe.scala`).
+- Low priority, maybe intended (likely) for the runtime part: cancel before the first run is by design (#4488, PR #3123); the sentence has no "ignoring races" hedge, unlike `GenSpawn#never`.
+- Review batch 27 ([review](../../review/2026-12-15-review-batch-27.md)): the refuted row is FAITHFUL (`d = 0` is an edge input of ordinary use; no upstream duplicate). The `.pos` row is HOLLOW: its conclusion is only "token 0", so a `timeoutTo` that always errors or never runs the source meets it. Fix (condition C2): add "will return the source's outcome" (`IO.scala:833-835`), for example outcome inclusion in the program without the timeout.
+- Related, not stated: #4731 (open): the fallback of `timeoutTo` runs masked (`IO.scala:852-857`, the fallback is inside the `uncancelable` region).
+
 ## Gotchas
 
 - `IO.never` is `async(_ => pure(Some(unit)))` (a finalizer `IO.unit`), not `pure(None)`.
@@ -44,7 +56,7 @@ No existing model file changed. Library code is written over the public API, so 
 
 ## Open points
 
-- Difftest (format v1, [differential testing](../methodology/differential-testing.md)): of the 58,957 agreeing cases, `queueNew` 9.0 %, `queueOffer` 5.8 %, `queueTake` 8.3 %, `queueTryTake` 6.1 %, `timeout` 12.5 % (`tpl_queue` is the CE-0003 shape). The fixed case `q-ce0003-a-fifo` replays the Lean FIFO schedule on the real library: `left unit`, join `canceled`. Below the 50,000-per-op level. `timeoutTo` with a user fallback is not mirrored (1,043 unsupported cases), so row `core.IO.timeoutTo` is `todo` (review batch 2).
+- Difftest (format v1, [differential testing](../methodology/differential-testing.md)): of the 58,957 agreeing cases, `queueNew` 9.0 %, `queueOffer` 5.8 %, `queueTake` 8.3 %, `queueTryTake` 6.1 %, `timeout` 12.5 % (`tpl_queue` is the CE-0003 shape). The fixed case `q-ce0003-a-fifo` replays the Lean FIFO schedule on the real library: `left unit`, join `canceled`. Below the 50,000-per-op level. `timeoutTo` with a user fallback was not mirrored at first (1,043 unsupported cases; review batch 2). Outdated since 2026-11-10: `Timeout.timeoutToIO` runs in the difftest (68,647 agreeing cases, [differential testing](../methodology/differential-testing.md)); row `core.IO.timeoutTo` is `modelled` since track N2 (CE-0143).
 - Fixed twin (decision 39): not done. Draft PR #4710 rewrites `IOFiber` cancelation (no finalizer stack, `onCancelGraceful`), so no small twin exists. Plan in `bugs/CE-0003.yaml` (`lean.fixed_twin`).
 - Not modelled: `tryOffer`, `size`, bounded/dropping/circular queues, the `Concurrent` queues, `timeoutAndForget`, `Duration.Inf`.
 - Program B of the reproducer (nested `timeout`, no outside cancel) is not stated in Lean.
@@ -53,6 +65,7 @@ No existing model file changed. Library code is written over the public API, so 
 
 - [Queue families model (Phase 7)](queue-families-model.md): the `Concurrent` and `Async` families as twins (this v1 mirror stays for CE-0003)
 - [race, both and fiber leaks](race-both-model.md) (`timeout` no-leak statement)
+- [Phase 8 search](../methodology/phase8-search.md) (track N2: CE-0143)
 
 - [Bug history](bug-history.md)
 - [Scheduler model (multi-fiber, replay)](scheduler-model.md)

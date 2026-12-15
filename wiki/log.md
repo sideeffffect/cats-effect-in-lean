@@ -788,3 +788,24 @@
 ## [2026-12-15] ingest | Paranoid heavy timeouts (review 26 C1, C2)
 - Added: raw/project-decisions/2026-12-15-paranoid-heavy-timeouts.md (decision 86)
 - Updated: methodology/project-plan.md (C1 closed by CI 49466830391; C2 closed with per-kernel results; C3 needs sharded heavy paranoid jobs, track K2)
+## [2026-12-15] ingest | Phase 8 batch 8.7, track N2 (new candidates, second round)
+- Added: raw/project-decisions/2026-12-15-phase8-track-n2-notes.md (candidate list T1, T2, D1, G1, R1, S1, A1; CE-0143; smoke logs)
+- Updated: methodology/phase8-search.md (track N2 section, gotcha on virtual time), cats-effect/queue-model.md (CE-0143 section; outdated `timeoutTo` open point marked), cats-effect/semantics.md (#4488 and CE-0143), index.md
+- New: bugs/CE-0143.yaml, reproducers/CE-0143, Props/Proofs Phase8 TimeoutUncancelable, tools/TimeoutSmoke (`lake exe tosmoke`), spikes/timeout-uncancelable
+
+## [2026-12-15] lint | after track N2
+- check_wiki.py run; see the commit
+
+## [2026-12-15] ingest | Phase 8 batch 8.7, track Q2: queue decoder and child segments
+- Added: raw/project-decisions/2026-12-15-phase8-track-q2-notes.md
+- Updated: methodology/phase8-proofs.md (track Q2 section), lean/kernel-evaluation.md (queue decoder and child segments), index.md
+
+## [2026-12-15] review | Review batch 27: Phase 8 batch 8.7 gate (tracks N2, Q2)
+- Added: review/2026-12-15-review-batch-27.md, raw/project-decisions/2026-12-15-review-batch-27-notes.md
+- Verdicts: `core.IO.timeoutTo.uncancelableNoFallback` FAITHFUL (refuted, CE-0143); `core.IO.timeoutTo.uncancelableNoFallback.pos` HOLLOW (open; "always error" meets "token 0"); queue `seqSpec` notes accurate, last verdicts stand
+- Gate batch 8.7: PASS on C1 (CI on a1af71d), C2 (fix the `.pos` statement before a proof), C3 (paranoid runs on a commit with a1af71d); review 26 C1, C2 closed
+- Updated: methodology/phase8-search.md (verdicts, citations `IO.scala:840`, `GenTemporal.scala:86`, `:121`, safety-claim gotcha), methodology/phase8-proofs.md (Q2 frame limits), methodology/agent-workflow.md (review log), cats-effect/queue-model.md (CE-0143 verdicts, citations), index.md
+
+## [2026-12-15] ingest | Phase 8 batch 8.7 gate and batch 8.8 start
+- Added: raw/project-decisions/2026-12-15-phase8-batch8-start.md (decisions 87–88)
+- Updated: methodology/project-plan.md (review 27: batch 8.7 gate PASS on C1–C3; batch 8.8 = tracks N3 and Q3; K2 continues)

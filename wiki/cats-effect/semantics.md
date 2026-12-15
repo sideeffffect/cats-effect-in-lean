@@ -49,7 +49,7 @@ The normative semantics of CE3 lives in three places: kernel scaladoc, the law f
 - The unhandled-error report of a `racePair` loser: CE-0141 (never reported, unlike a `start` fiber; low priority, likely intended: the report feature `1b503eeda7` targets "orphan fibers" (no listener), and a race loser keeps the race callback; issue #3151, closed 2022-09-24, made the report configurable). Lean fixed twin: a fixed scheduler step that clears a decided race callback (`Proofs/Phase8/RacePairReportFixed.lean`).
 - `IO#guaranteeCase` reports a finalizer error in the error case; the kernel default drops it (`MonadCancel.scala:365-372`; commits `40a7dde791`, `4764d05e48`). Deliberate; not a bug (Phase 8 track N, N3).
 - `parTraverseN` may start a task after another task failed, then cancel it (`IOSuite.scala:1671-1715` accepts it), although `GenConcurrent.scala:137-138` reads as "no new task". Deliberate (track N, N5). But returning before the canceled tasks finish their finalizers is a bug candidate: CE-0142 (the twin `parTraverseN_` and the cancel path wait; open upstream PR #4736 fixes it).
-- #4488 behaviour.
+- #4488 behaviour. It also breaks the unhedged Scaladoc sentences of `timeout`/`timeoutTo` ("if the source is uncancelable, a `TimeoutException` will never be raised"): CE-0143 (low priority, `doc-mismatch`, likely intended for the runtime part; [Queue and timeout model](queue-model.md)).
 - `MapRef` from one `Ref[Map]` (`ofSingleImmutableMap`, sharded): the `access` setter fails when another key changed in its window (CE-0130, kind `doc`). Deliberate: PR #2901 chose to "invalidate the B writes unconditionally"; commit `5d95d65ffa` removed the per-key check; PR #4116 relaxed `access` only in the concurrent-map implementations. A documentation gap and a twin mismatch, not a library bug ([MapRef model](mapref-model.md#ce-0130-2026-12-14)).
 
 ## See Also
@@ -60,3 +60,4 @@ The normative semantics of CE3 lives in three places: kernel scaladoc, the law f
 - [Source layout](source-layout.md)
 - [Bug history](bug-history.md)
 - [Phase 8 search (track E)](../methodology/phase8-search.md)
+- [Queue and timeout model](queue-model.md) (CE-0143)

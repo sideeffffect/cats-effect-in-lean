@@ -152,7 +152,10 @@ lean_lib HeavyProofs where
     -- root side of the Queue harness join protocol (no registry `thm` yet)
     `CatsEffectInLean.Proofs.Phase8.MChain,
     `CatsEffectInLean.Proofs.Phase8.MSymRun,
-    `CatsEffectInLean.Proofs.Phase8.JoinRoot]
+    `CatsEffectInLean.Proofs.Phase8.JoinRoot,
+    -- batch 8.7, track Q2: child-side queue script segments with a free capacity (msym_run_q,
+    -- import Lean; no registry `thm` yet)
+    `CatsEffectInLean.Proofs.Phase8.QueueChild]
 
 lean_exe audit_heavy where
   srcDir := "tools"
@@ -223,6 +226,12 @@ lean_exe latchsmoke where
 lean_exe memosmoke where
   srcDir := "tools"
   root := `MemoSmoke.Main
+
+-- Phase 8 batch 8.7, track N2: random search of the `timeoutTo` uncancelable-source statements
+-- (CE-0143 class `d = 0`, open entry `d > 0`) with a wrong `timeoutTo`. Not a default target.
+lean_exe tosmoke where
+  srcDir := "tools"
+  root := `TimeoutSmoke.Main
 
 -- Phase 8, track E: random search of the guarantee/bracket finalizer claims (harness of
 -- decision 54, random user code and schedules). Not a default target.

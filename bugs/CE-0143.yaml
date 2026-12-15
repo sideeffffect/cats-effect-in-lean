@@ -1,0 +1,97 @@
+id: CE-0143
+title: "timeout / timeoutTo of an uncancelable source raise the TimeoutException (run the fallback) without running the source when the source fiber is canceled before its first run (for example duration 0)"
+status: draft  # found in Phase 8 batch 8.7, track N2 (2026-12-15): Scaladoc candidate; refuted in Lean; reproduced on v3.7.1 and series/3.x
+priority: low
+kind: doc-mismatch
+area: core
+files:
+  - core/shared/src/main/scala/cats/effect/IO.scala:807       # timeout Scaladoc: "If the source effect is uncancelable, a TimeoutException will never be raised."
+  - core/shared/src/main/scala/cats/effect/IO.scala:843       # timeoutTo Scaladoc: "If the source in uncancelable, fallback will never be evaluated."
+  - core/shared/src/main/scala/cats/effect/IO.scala:850-860   # timeoutTo: poll(racePair(IO.sleep(d))); Right((f, _)) => f.cancel *> f.join.flatMap(oc => oc.fold(fallback, ...))
+  - core/shared/src/main/scala/cats/effect/IOFiber.scala:959  # Sleep with delay 0 is IO.cede (:979)
+  - core/shared/src/main/scala/cats/effect/IOFiber.scala:142-195   # _cancel of a fiber that is not suspended: set canceled, join
+  - core/shared/src/main/scala/cats/effect/IOFiber.scala:1386-1389 # execR: canceled before the first run => done(Canceled), the source never runs
+  - kernel/shared/src/main/scala/cats/effect/kernel/GenTemporal.scala:85    # same timeoutTo sentence (kernel twin, same body shape :99-106)
+  - kernel/shared/src/main/scala/cats/effect/kernel/GenTemporal.scala:120   # same timeout sentence (:135-148)
+functions:
+  - IO#timeout, IO#timeoutTo (and Temporal[IO].timeout, GenTemporal#timeout/timeoutTo for IO)
+summary: >
+  `fa.timeoutTo(d, fallback)` races `fa` against `IO.sleep(d)` with `racePair`, so `fa` runs in a
+  new fiber. If the sleep side completes first and the source fiber has not run yet, `f.cancel`
+  cancels a fiber that never started: `execR` completes it `Canceled` without running `fa`
+  (the cancel-before-start rule, #4488). `f.join` gives `Canceled`, so the fallback runs; for
+  `timeout` the fallback raises the `TimeoutException`. This also happens when `fa` is
+  `IO.uncancelable(_ => body)`: `body` never runs, and the `TimeoutException` is raised (the
+  fallback is evaluated), although the Scaladoc says that this never happens for an
+  uncancelable source. With `d = 0`, `IO.sleep(0)` is `IO.cede`, so the sleep fiber can complete
+  before the source fiber is scheduled: under TestControl in 53 of 200 seeds, on the default
+  runtime in about 10 of 20,000 runs.
+likelihood: >
+  Low. It needs a timer that wins before the source fiber starts. With duration 0 (also a
+  negative or computed zero duration, for example a deadline that has passed: `IO.sleep` of a
+  non-positive duration is `IO.cede`) this happens regularly (25 % of TestControl seeds, 0.05 %
+  on an idle default runtime). With a positive duration it needs a source fiber that waits in the
+  ready queues longer than the duration; not observed (TestControl and the idle default runtime:
+  0). The effect is mild: the uncancelable body does not run at all (it is not interrupted), and
+  the caller gets a `TimeoutException` / the fallback. Code that relies on the documented "never"
+  (for example to treat a `TimeoutException` of an uncancelable action as impossible, or to
+  assume that the uncancelable action ran) is wrong in that case.
+maybe_intended: >
+  Likely, for the runtime behaviour; the documentation sentence is the defect. A fiber canceled
+  before its first run is deliberate: #4488 ("Finalizers not executed when fiber canceled quickly
+  after start") was closed as designed ("start does not latch", djspiewak), and in PR #3123
+  (closed, `forceStart`) djspiewak calls the unstarted state "fundamental in the model". The
+  Scaladoc of `GenSpawn#never` hedges the same race ("ignoring race conditions between `start`
+  and `cancel`", GenSpawn.scala:283, :292); the `timeout`/`timeoutTo` sentences have no such
+  hedge. A fix in the code is possible too (see possible_fix).
+reproducer: reproducers/CE-0143/Repro.scala
+output:
+  # scripts/run_reproducers.sh CE-0143 (scala-cli), 2026-12-15
+  v3.7.1: |
+    (A) timeout(0) of uncancelable source: TimeoutException in 53 of 200 seeds; source never ran in 53 of them
+    (B) timeoutTo(0) of uncancelable source: fallback evaluated in 53 of 200 seeds; source never ran in 53 of them
+    (C) control timeout(1 ms): TimeoutException in 0 of 200 seeds
+    REPRODUCED CE-0143
+  # series/3.x = 3.7.1-89-de84c01 (publishLocal snapshot of origin/series/3.x de84c01f76);
+  # origin/series/3.x head afba151302 has the same IO.scala, IOFiber.scala and GenTemporal.scala as v3.7.1.
+  series/3.x: |
+    (A) timeout(0) of uncancelable source: TimeoutException in 53 of 200 seeds; source never ran in 53 of them
+    (B) timeoutTo(0) of uncancelable source: fallback evaluated in 53 of 200 seeds; source never ran in 53 of them
+    (C) control timeout(1 ms): TimeoutException in 0 of 200 seeds
+    REPRODUCED CE-0143
+  # default runtime (spikes/timeout-uncancelable/Probe.scala, v3.7.1): timeout(0) 10 of 20,000
+  # runs raised TimeoutException, the source ran 19,990 times; timeout(1 ms) 0 of 20,000.
+expected: |
+  (A) and (B) count 0: an uncancelable source is never timed out and the fallback never runs (the
+  source runs to completion and its result is returned). The last line is then
+  NOT REPRODUCED CE-0143.
+promised_by:
+  - "Scaladoc of IO#timeout (IO.scala:807): 'If the source effect is uncancelable, a `TimeoutException` will never be raised.'"
+  - "Scaladoc of IO#timeoutTo (IO.scala:843): 'If the source in uncancelable, `fallback` will never be evaluated.'"
+  - "Same sentences in GenTemporal#timeoutTo and #timeout (GenTemporal.scala:85, :120); also 'The resulting effect will always wait for the source effect to complete' (IO.scala:800-801, :831-832)."
+cause: >
+  `timeoutTo` runs the source in a `racePair` fiber. The source's `uncancelable` only starts
+  when that fiber runs its first iteration; before that, `cancel` succeeds without running
+  anything (`execR`, IOFiber.scala:1388-1389). The timer side can complete first: always possible
+  with `IO.sleep(0)` = `IO.cede`, and in real time with any duration if the source fiber waits
+  long enough in the queue.
+possible_fix: >
+  Documentation: add the caveat of GenSpawn#never ("ignoring race conditions between start and
+  cancel": a source that was canceled before it started is not run, and the fallback / the
+  TimeoutException follows). Code (optional): for a non-positive duration, do not race (for
+  example treat `d <= 0` as an immediate timeout without starting the source, or start the source
+  and only then the timer); or let the source fiber signal that it started (a latch, as in the
+  #4488 discussion) before the timer side may cancel it. The Lean statement
+  core.IO.timeoutTo.uncancelableNoFallback.pos (d > 0) has no counterexample in the model.
+duplicates:
+  upstream: []
+  related:
+    - "typelevel/cats-effect#4488 (closed, as designed): finalizers of a fiber canceled before it starts do not run; the root behaviour"
+    - "typelevel/cats-effect#3123 (closed pull request, forceStart): the unstarted fiber state; maintainers call it fundamental"
+    - "typelevel/cats-effect#4731 (open, 2026-11-28, 'timeoutTo fallback uncancelable?'): a different timeoutTo defect (the fallback runs masked); durban agrees it is a bug"
+  queries:
+    - "gh search issues and prs --repo typelevel/cats-effect (2026-12-15): 'timeout uncancelable', 'timeout TimeoutException uncancelable', 'timeout zero duration', 'timeout 0 seconds', 'timeout never raised uncancelable': no results"
+    - "'timeoutTo fallback uncancelable': issue #4731 (different defect); 'canceled before it starts': PR #3123 (related), #3311 and #362 (unrelated)"
+lean:
+  property: CatsEffectInLean.Props.Phase8.TimeoutUncancelable.timeoutToUncancelableNoFallback
+  theorem: CatsEffectInLean.Proofs.Phase8.TimeoutUncancelable.timeoutToUncancelableNoFallback_refuted
