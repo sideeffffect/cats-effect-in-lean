@@ -118,7 +118,9 @@ state), `4` `supervise` doubles (`supervise(fa) *> supervise(fa)`), `5` the fact
 (`use` fails before the body), `6` the factory never returns, `7` the finalizer drops (sets
 `doneR`, does not cancel or join), `8` `await = false` joins instead of cancels, `9` `add`
 ignores the shutdown (always `true`), `10` `remove` never removes, `11` the restart ignores
-`canceled` and `done`, `12` `await = true` cancels instead of joins.
+`canceled` and `done`, `12` `await = true` cancels instead of joins, `13` no `insertResult`
+gate (`SV:304-311`): the child runs `fa` at once, also when `add` then rejects the call
+(`checkRestart = None` only; review batch 24 N2).
 -/
 
 namespace CatsEffectInLean.Std.Supervisor
@@ -958,6 +960,9 @@ def call (uc : Nat → Val → View → UserResult) (ioOf : Val → IO) (ho : Li
         match sp.rs with
         -- `case None => F.start(fa).flatMap { fib => ... }` (`SV:290-292`)
         | .none =>
+          -- variant 13 (not Cats Effect code): no `insertResult` gate, the child runs `fa` at once
+          if sp.v == 13 then .flatMap (.start (ioOf src)) (SLam.monNone c.toVal).fn
+          else
           match D.ofVal? fa with
           | some dfa => .flatMap (.start (dIO dfa)) (SLam.monNone c.toVal).fn
           | none => .error illErr

@@ -16,7 +16,7 @@ insertion order (`id`). Schedules: the default (`pick 0` at each step).
 | Statement | Witness (`v = 0`) | Wrong variants (theorems) |
 |---|---|---|
 | `supNoLeak` | `aw = false`, a child that never ends: done, the child canceled (status 3) | 7 finalizer drops (11 restart ignores its flags: `SupervisorRestartWitness.lean`, separate CI job) |
-| `supClosedNoRun` (keyed, `runK`) | a late `supervise`: done, call 0 flagged, never ran; an accepted call: one start | 9 `add` ignores the close |
+| `supClosedNoRun` (keyed, `runK`) | a late `supervise`: done, call 0 flagged, never ran; an accepted call: one start | 9 `add` ignores the close (part 2); 13 no `insertResult` gate (part 1) |
 | `supRunsOnce` | a child canceled by the close: one start, one finalizer run | 4 `supervise` doubles |
 | `supAwaitJoins` | `aw = true`, two children: done `Succeeded(())`, both status 2 | 1 raises, 3 drops, 5 factory raises, 12 cancels |
 | `supNoDeadlock` | a child that supervises a grandchild: done | 2 `supervise` hangs, 6 factory hangs |
@@ -152,6 +152,27 @@ theorem closedNoRun_v9 : ¬ supClosedNoRunV 9 := by
   have := (h u id false false 0 [p] [late] p isOrder_id (by decide) (allWF_of id _ _ _ ok_p) 600 [] 0 0).2
     hd rfl (by decide)
   omega
+
+/-- The schedule of `closedNoRun_v13`: the FIFO run up to the `start` of the late child, then a
+preemption of the root and a pick of the child (ready task 1). -/
+def csV13 : List PChoice := List.replicate 37 (.pick 0) ++ [.preempt, .pick 1]
+
+/-- Variant 13 (no `insertResult` gate, `SV:304-311`; review batch 24 N2): a late `supervise`
+starts its child, the child runs its user code (`runsC 0 = 1`), and the call raises
+`IllegalStateException` (`rejectedC 0 = 1`). Breaks part 1 of the keyed statement. -/
+theorem closedNoRun_v13 : ¬ supClosedNoRunV 13 := by
+  intro h
+  have hr : rejectedC (runK id false false 0 [p] [late] p u 800 csV13 13) 0 = 1 := by decide +kernel
+  have hc : runsC (runK id false false 0 [p] [late] p u 800 csV13 13) 0 = 1 := by decide +kernel
+  have := (h u id false false 0 [p] [late] p isOrder_id (by decide) (allWF_of id _ _ _ ok_p) 800 csV13 0 0).1 hr
+  omega
+
+/-- The same schedule on v3.7.1 (`v = 0`): the call is rejected and its child never runs, so
+part 1 holds on this run (the variant, not the schedule, breaks it). -/
+theorem closedNoRun_v13_sched_v0 :
+    rejectedC (runK id false false 0 [p] [late] p u 800 csV13) 0 = 1 ∧
+      runsC (runK id false false 0 [p] [late] p u 800 csV13) 0 = 0 :=
+  ⟨by decide +kernel, by decide +kernel⟩
 
 /-! ## Statement 3: `supRunsOnce` -/
 

@@ -755,7 +755,7 @@ def registry : List Entry := [
       set of (summary, trace) results on both sides (all schedules). Async family under sequential \
       consistency. Satisfiable (QueueWitness.twinSeq_satisfiable: full queue, tryOffer false, FIFO, \
       size). Wrong function: wLifo on the Async side gives another trace (wLifo_twin_breaks). Smoke: \
-      qsmoke (twin loop). Open. Phase 8 batch 8.4, track P3: not proven. The P2/P3 method (SingleFiber.halts_of_good, outcomes_of_good and sym_run segments) does not apply: the harness runs the script in a child fiber that the root starts and joins (runs k [s] [] (.join [0])), so two fibers are live and a PChoice can preempt either one. Missing lemma: a two-fiber schedule lemma for start-one-child-then-join (every PChoice run of the root's start and join around the child's script halts with the observation of the run where the child runs alone, then the root's join completes). Further missing: both directions of SameResults need the seqSpec proofs of both sides (std.Queue.Concurrent.seqSpec, std.Queue.Async.seqSpec), or a simulation between the two implementations." },
+      qsmoke (twin loop). Open. Phase 8 batch 8.4, track P3: not proven. The P2/P3 method (SingleFiber.halts_of_good, outcomes_of_good and sym_run segments) does not apply: the harness runs the script in a child fiber that the root starts and joins (runs k [s] [] (.join [0])), so two fibers are live and a PChoice can preempt either one. Missing lemma: a two-fiber schedule lemma for start-one-child-then-join (every PChoice run of the root's start and join around the child's script halts with the observation of the run where the child runs alone, then the root's join completes). Further missing (corrected in review batch 24, N3): the seqSpec proofs of both sides (std.Queue.Concurrent.seqSpec, std.Queue.Async.seqSpec) are not enough. SameResults a b s is: for all o in runs a [s] [] (.join [0]), there exists o' in runs b [s] [] (.join [0]) with the same summary and trace; runs is outcomesP (there exist fuel and a PChoice list). seqSpec only constrains the runs that exist, so the check of one direction also needs a run of the other side that halts, for every script and every cap: a progress lemma (for example, the FIFO run of side b with enough fuel halts; as review batch 23 N1). Two more gaps: seqSpec fixes events o.out, and SameResults compares o.out itself (a lemma that every emitted value is an event of the harness closes this); ruleOf gives the same rule to the bounded and the dropping pairs, but block intMax to unboundedForConcurrent and unbounded to unbounded, so the unbounded pair needs a separate argument for scripts that offer intMax elements or more." },
   -- Phase 7, track S (Semaphore, Mutex)
   { id := "std.Semaphore.noLostPermit"
     rows := ["std.Semaphore.apply", "std.Semaphore.acquireN", "std.Semaphore.releaseN",
@@ -1103,7 +1103,12 @@ def registry : List Entry := [
       per-index form still fails in 13 plain runs (the 13 seeds of track R) and 13 keyed \
       runs; supsmoke 1 <seed> find on each of the 13 seeds: keyed part 1 holds, old \
       form fails. Open; HOLLOW until the next review judges the restatement \
-      (raw/project-decisions/2026-12-15-phase8-track-s-notes.md)." },
+      (raw/project-decisions/2026-12-15-phase8-track-s-notes.md). Review batch 24: \
+      FAITHFUL (open). Batch 8.5, track P4 (review 24 N2): mirror variant 13 (no \
+      insertResult gate, SV:304-311: the child runs fa at once, checkRestart = None only) \
+      breaks part 1 by kernel: closedNoRun_v13 (late call 0, schedule csV13 = 37 picks, \
+      preempt, pick 1: rejectedC 0 = 1 and runsC 0 = 1); the same schedule on v3.7.1 \
+      keeps runsC 0 = 0 (closedNoRun_v13_sched_v0)." },
   { id := "std.Supervisor.runsOnce"
     rows := ["std.Supervisor.supervise", "std.Supervisor.SupervisorImpl.supervise"]
     prop := ``Props.Phase7.Supervisor.supRunsOnce
