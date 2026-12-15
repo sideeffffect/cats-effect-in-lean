@@ -1,5 +1,6 @@
 import Lean
 import CatsEffectInLean.Proofs.Phase8.FamSymRun
+import CatsEffectInLean.Proofs.Phase8.QueueSegs
 
 /-!
 # Child script ops as family chains (track Q4, batch 8.9)
@@ -259,5 +260,41 @@ theorem offerC_F (o : Nat) (cap : Nat) (hq : DecQ o .bounded cap 0) (q : List Va
     FC (HasCell c) (offerC o cap hq q n hn x rest c hd) (offerD o cap hq q n hn x rest c hd) := by
   unfold offerC offerD
   fsym_run_q 60
+
+/-! ## The root join protocol as family chains over the root frame `RFr`
+
+The positions `QueueSegs.jp1` .. `jp8` take the fiber table `[w.g, w.c]` from the frame: the
+child changes its own entry and the heap between two root steps. Cuts: the cont cell (`jp3`,
+index `ci`) and the handle (`jp5`, index `hd`); `joinReg` also pushes the join callback on the
+child entry, a change of the frame. -/
+
+open CatsEffectInLean.Proofs.Phase8.QueueSegs (jp1 jp2 jp3 jp4 jp5 jp6 jp7 jp8 cell0)
+
+abbrev FR (P : RFr CounterMask → Prop) := FChain {} counterMaskModel (envOfG qG) TrR P
+
+theorem jpA_F (o : Nat) :
+    FR (fun _ => True) (fun w => jp1 o w.rt w.H [w.g, w.c])
+      (fun w => jp3 o w.rt { w.H with conts := w.H.conts ++ [QueueSegs.cell0] } [w.g, w.c] w.H.conts.length) := by
+  unfold jp1 jp3 QueueSegs.cell0 JoinRoot.rootF QueueSegs.osJ
+  fsym_run 2
+
+/-- The frame after `joinReg`: one more handle, the join callback on the child entry (whose
+outcome is `none`, the precondition of the step). -/
+def regR (w : RFr CounterMask) (ci : Nat) : RFr CounterMask :=
+  ⟨w.rt, w.g, { w.c with outcome := none, callbacks := (w.H.handles, .join ci) :: w.c.callbacks },
+    { w.H with handles := w.H.handles + 1 }⟩
+
+theorem jpB_F (o : Nat) (ci : Nat) :
+    FR (fun w => w.c.outcome = none) (fun w => jp3 o w.rt w.H [w.g, w.c] ci)
+      (fun w => jp5 o (regR w ci).rt (regR w ci).H [(regR w ci).g, (regR w ci).c] ci w.H.handles) := by
+  unfold jp3 jp5 regR QueueSegs.rootUnc JoinRoot.rootF QueueSegs.osJ
+  fsym_run 3
+
+theorem jpC_F (o : Nat) (ci hd : Nat) :
+    FR (fun w => w.H.conts[ci]? = some QueueSegs.cell0) (fun w => jp5 o w.rt w.H [w.g, w.c] ci hd)
+      (fun w => jp8 o w.rt w.H [w.g, w.c] ci hd) := by
+  unfold jp5 jp8 QueueSegs.cell0 QueueSegs.rootUnc JoinRoot.rootF QueueSegs.osJ QueueSegs.rootWaitG
+    QueueSegs.cellWait
+  fsym_run 6
 
 end CatsEffectInLean.Proofs.Phase8.QueueFam
