@@ -18,7 +18,7 @@
 
 ## Statement `core.IODeferred.completeOnceWakesAll` (open)
 
-- Source (c): the class Scaladoc (`Deferred.scala:32-40`: "completed exactly once", "`complete(a)` on an empty `Deferred` will set it to `a`, notify any and all readers currently blocked on a call to `get`, and return true", "already been completed … return false") and `DeferredSink#complete` (`:246-249`).
+- Source (c): the class Scaladoc (`Deferred.scala:33-41`: "completed exactly once", "`complete(a)` on an empty `Deferred` will set it to `a`, notify any and all readers currently blocked on a call to `get`, and return true", "already been completed … return false") and `DeferredSink#complete` (`:246-249`).
 - Harness: one `Deferred`; a script of `getter c` and `completer v` actions, each in a started fiber; the root cancels the getters with `c = true` after all starts, then joins all fibers in script order. No user code: the values are data (as the queue harnesses).
 - Claim (every script with a completer, every `DEnv` environment, all fuel and `pick` lists): the root ends `Succeeded(())` (no lost wake-up), exactly one `complete` returns true, every `get` returns the winner's value.
 - Wrong functions (kernel, `DEnv'` holds for each): a `get` that never returns (blocked), a `complete` that always returns true (two winners), a `get` that returns `0` (no winner with that value).

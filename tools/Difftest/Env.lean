@@ -443,6 +443,18 @@ def runClo (U : ResourceUse.UEnv) (c : Clo) (n : Prog) (arg : Val) (vw : View) :
     else if d.isNone && (i == 0 || i == 2 || i == 8 || i == 9) then ret (mrOptEnc arg)
     else ret arg
   | .mrOut, .mrSetter .. => ret arg
+  -- format v2 (Phase 8, track N4): `l => VLocal(h.newLocal(l))`; the handle number is not
+  -- observable (generated programs never print an `IOLocal`)
+  | .localHandle, _ => ret arg []
+  | .localPureFn, .localOp i _ _ fn =>
+    -- `s => call(fn, s)`; `modify` (`i = 4`): `asPair` (a `TypeError` if not a pair)
+    let r := callUser fn arg
+    if i == 4 then
+      match r.base.out with
+      | .ret (.pair _ _) => r
+      | .ret _ => { r with base := { out := .throw typeErr } }
+      | _ => r
+    else r
   | .mrAccK, .mrAccess _ _ d e =>
     -- `{ case (o, set) => run(e, env + (x -> optVal(o)) + (s -> VSetter(h.newSetter(...)))) }`
     match arg with
@@ -829,6 +841,11 @@ def dispatch (ho : List Val → List Val → List Val) (p : Prog) (id : Nat) (ar
     | none =>
       -- format v2 (track D): the `Dequeue` and `PQueue` mirrors (namespaces 120, 122; `Order` of
       -- numbers), then (track Q) the queue mirrors (namespaces 50, 52)
+      -- Phase 8, track N4: the `IOLocal` mirror (namespace 154; its `update`/`modify` call the
+      -- difftest function `localPureFn`)
+      match CatsEffectInLean.Model.IOLocal.LL.ofId? id with
+      | some l => CatsEffectInLean.Model.IOLocal.call (dispatchDt p) l arg vw
+      | none =>
       match CatsEffectInLean.Std.Dequeue.call? id arg vw with
       | some r => r
       | none =>

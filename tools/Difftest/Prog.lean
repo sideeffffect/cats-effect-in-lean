@@ -324,7 +324,17 @@ inductive Prog where
   /-- `ref(⟦m⟧, ⟦k⟧, d).access.flatMap { case (o, set) => I(e)[x := optVal(o), s := VSetter(...)] }`
   (`withDefaultValue`: `x := o`); `e` binds `x`, then `s`. -/
   | mrAccess (m k : Atom) (d : Option Atom) (e : Prog)
+  -- format v2 (Phase 8, batch 8.9, track N4): the mirror `Model/IOLocal.lean`
+  /-- `IOLocal(⟦v⟧).map(l => VLocal(h.newLocal(l)))`. -/
+  | localNew (v : Atom)
+  /-- `IOLocal` operation `i` (`IOLocal.opIO`; JSON name `localOpNames[i]`) on `localOf(⟦l⟧)` with
+  value `v` (`set`, `getAndSet`) or user function `fn` (`update`, `modify`). -/
+  | localOp (i : Nat) (l v : Atom) (fn : Nat)
   deriving DecidableEq, Repr
+
+/-- The JSON op names of the `IOLocal` operations (track N4), by `IOLocal.opIO` index. -/
+def localOpNames : List String := ["localGet", "localSet", "localReset", "localUpdate", "localModify",
+  "localGetAndSet", "localGetAndReset"]
 
 /-- The JSON op names of the `Dequeue` operations (track D), by `DOp.idx`. -/
 def dqOpNames : List String := ["dqOfferBack", "dqOfferFront", "dqTryOfferBack", "dqTryOfferFront",
@@ -452,6 +462,8 @@ def Prog.opName : Prog → String
   -- Phase 7, track M
   | .mrNew .. => "mrNew" | .mrVal i .. | .mrFn i .. => mrOpName i | .mrSetter .. => "mrSetter"
   | .mrAccess .. => "mrAccess"
+  -- Phase 8, track N4
+  | .localNew .. => "localNew" | .localOp i .. => localOpNames.getD i "localUnknown"
 
 /-- The two sub-programs of a v2 combinator (`race`, `raceOutcome`, `both`, `bothOutcome`). -/
 def Prog.combArgs? : Prog → Option (Prog × Prog)
@@ -589,7 +601,9 @@ def v2Ops : List String := ["race", "raceOutcome", "both", "bothOutcome", "guara
   -- Phase 7, track M
   "mrNew", "mrGet", "mrSet", "mrGetAndSet", "mrUpdate", "mrModify", "mrTryUpdate", "mrTryModify",
   "mrAccess", "mrGetAndUpdate", "mrUpdateAndGet", "mrModifyState", "mrTryModifyState", "mrUnsetKey",
-  "mrSetKeyValue", "mrGetAndSetKeyValue", "mrUpdateKeyValueIfSet", "mrModifyKeyValueIfSet", "mrSetter"] ++ dqOpNames ++ pqOpNames
+  "mrSetKeyValue", "mrGetAndSetKeyValue", "mrUpdateKeyValueIfSet", "mrModifyKeyValueIfSet", "mrSetter",
+  -- Phase 8, track N4
+  "localNew"] ++ dqOpNames ++ pqOpNames ++ localOpNames
 /-- The queue kinds of `qNew` (format v2, track Q), by index: the public factories, then the
 `Concurrent` factories that `IO` reaches only through `bounded(1)`, `bounded(n >= 65534)`,
 `dropping(1)` (`Queue.scala:93-110`). -/
@@ -881,6 +895,13 @@ partial def decodeProgIn (j : Json) (scope : Scope) (ver : Nat) (pos : Pos := .i
         pure (.mrNew f 0 es)
       | _ => fail s!"{ctx}.init: expected an array"
     else do only ["k"]; pure (.mrNew f 0 [])
+  -- format v2 (Phase 8, track N4)
+  else if op == "localNew" then do only ["v"]; .localNew <$> a "v"
+  else if localOpNames.contains op then do
+    let i := localOpNames.idxOf op
+    if i == 1 || i == 5 then do only ["l", "v"]; pure (.localOp i (← a "l") (← a "v") 0)
+    else if i == 3 || i == 4 then do only ["l", "fn"]; pure (.localOp i (← a "l") (.lit .unit) (← fn "fn"))
+    else do only ["l"]; pure (.localOp i (← a "l") (.lit .unit) 0)
   else if op == "mrAccess" then do
     let d ← match get? o "d" with
       | some x => some <$> atom x scope s!"{ctx}.d"

@@ -42,6 +42,8 @@ import CatsEffectInLean.Proofs.Phase8.DeferredOnce
 import CatsEffectInLean.Proofs.Phase8.GuaranteeBracketWitness
 import CatsEffectInLean.Props.Phase8.TimeoutUncancelable
 import CatsEffectInLean.Proofs.Phase8.TimeoutUncancelable
+import CatsEffectInLean.Props.Phase8.IOLocalThrow
+import CatsEffectInLean.Proofs.Phase8.IOLocalThrow
 
 /-!
 # Property registry
@@ -1339,7 +1341,46 @@ def registry : List Entry := [
       simulation between the source fiber inside racePair and the source as the root, for every \
       body (any number of fibers, timers), over all pick lists; no lemma of this project covers a \
       body with fibers. A proof would hold for virtual time only (see the limit above); CE-0143 \
-      stays the record for the real runtime. Open." },
+      stays the record for the real runtime. Batch 8.9, track N4 (review batch 28 C2: an \
+      always-fatal timeoutTo met the statement, SourceOutcome does not compare fatal and uncaught \
+      summaries): third conjunct PlainInput env body -> isFatalOrUncaught o.summary = false \
+      (PlainInput: the body and every program that user code returns have no fatal Error, no \
+      Local and no library closure except the body of IO.never; no user call throws a fatal \
+      error). Satisfiable: pos_satisfiable' (pos_plain). Wrong functions (kernel): fatalCall \
+      (always throws fatal 78) and uncaughtCall (a Local whose function throws) end fatal / \
+      uncaught on a plain input (fatalCall_breaks, uncaughtCall_breaks). tosmoke 200000 0 and \
+      100000 7000000: 225,123 plain runs with d > 0, 0 fatal or uncaught; the always-fatal and \
+      uncaught timeoutTo break all 225,123. Open." },
+  { id := "core.IOLocal.update.errorValue"
+    rows := ["core.IOLocal.update", "core.IOLocal.apply", "core.IOLocal.IOLocalImpl.getOrDefault",
+      "core.IOLocal.IOLocalImpl.set"]
+    prop := ``Props.Phase8.IOLocalThrow.updateErrorValue
+    status := .refuted
+    thm := some ``Proofs.Phase8.IOLocalThrow.updateErrorValue_refuted
+    bug := some "bugs/CE-0144.yaml"
+    note := "Phase 8, batch 8.9, track N4 (twin Ref#update, SyncRef.scala:65-72: an exception of f \
+      is the error of the IO; invariant: user-code exceptions become Errored, IOFiber.scala:280-286). \
+      Mirror Model/IOLocal.lean (namespace 154; IOLocal.scala:152-209, :285, :302-309; Local, \
+      IOFiber.scala:1058-1063, no try). Root IOLocal(d).flatMap(k), k = l => l.update(f) (OpK), \
+      HEnv = the mirror. All d, pure f (returns w: Succeeded(()); throws non-fatal e: Errored(e)), \
+      all fuel and pick lists. Refuted 2026-12-15 (CE-0144): d = 3, f throws UserError(5), FIFO, \
+      fuel 100 (decide +kernel): the run stops uncaught UserError(5). Fixed twin fixedOp \
+      (get.map(f).flatMap(set)): Errored; wrong functions (always error, never call f, always \
+      fatal, always cancel) refuted (wrong_err, wrong_skip, wrong_fatal, wrong_cancel). Difftest: \
+      IOLocal parts (tpl_local), see wiki/cats-effect/iolocal-model.md. Reproduced on v3.7.1 and \
+      series/3.x (attempt, guarantee, timeout hang)." },
+  { id := "core.IOLocal.modify.errorValue"
+    rows := ["core.IOLocal.modify", "core.IOLocal.apply", "core.IOLocal.IOLocalImpl.getOrDefault",
+      "core.IOLocal.IOLocalImpl.set"]
+    prop := ``Props.Phase8.IOLocalThrow.modifyErrorValue
+    status := .refuted
+    thm := some ``Proofs.Phase8.IOLocalThrow.modifyErrorValue_refuted
+    bug := some "bugs/CE-0144.yaml"
+    note := "Phase 8, batch 8.9, track N4: the statement of core.IOLocal.update.errorValue for \
+      modify (IOLocal.scala:179-183; twin Ref#modify, SyncRef.scala:86-95): f returns (a2, b): \
+      Succeeded(b); f throws non-fatal e: Errored(e). Refuted 2026-12-15 (CE-0144) on the same \
+      input (uncaught UserError(5)). Fixed twin: Errored; the returning case (f = (7, 8)): \
+      Succeeded(8) for the mirror and the twin (kernel runs)." },
   { id := "core.IO.guaranteeCase.unitBracketCase"
     rows := ["core.IO.guaranteeCase", "core.IO.bracketCase"]
     prop := ``Props.Phase8.GuaranteeCaseBracket.guaranteeCaseIsUnitBracketCase
@@ -1378,7 +1419,7 @@ def registry : List Entry := [
     rows := ["core.IODeferred.complete", "core.IODeferred.get", "core.IO.deferred"]
     prop := ``Props.Phase8.DeferredOnce.deferredCompleteOnceWakesAll
     status := .«open»
-    note := "Phase 8, batch 8.8, track N3, candidate D1 (Scaladoc Deferred.scala:32-40 and \
+    note := "Phase 8, batch 8.8, track N3, candidate D1 (Scaladoc Deferred.scala:33-41 and \
       DeferredSink#complete :246-249: completed exactly once; complete on an empty Deferred sets \
       a, notifies any and all readers blocked on get, returns true; on a completed one returns \
       false; get returns the content). IODeferred mirror: the runtime closures deferredDefer .. \

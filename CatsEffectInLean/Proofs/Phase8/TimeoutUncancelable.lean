@@ -208,10 +208,24 @@ theorem pos_satisfiable' :
     0 < 1 ∧ HEnv (wEnv (.sleep 5)) ∧ (2 : Nat) % 2 = 0 ∧ IOI.Lam.constProg (wEnv (.sleep 5)) 2 (.sleep 5) ∧
       WellFormed tlib [] (wEnv (.sleep 5)) (root 2 1) ∧
       outcomes {} counterMaskModel (wEnv (.sleep 5)) (root 2 1) posObs ∧
-      posObs.refs[0]? = some (.nat 0) ∧ SourceOutcome (wEnv (.sleep 5)) 2 posObs :=
+      posObs.refs[0]? = some (.nat 0) ∧ SourceOutcome (wEnv (.sleep 5)) 2 posObs ∧
+      (PlainInput (wEnv (.sleep 5)) (.sleep 5) → isFatalOrUncaught posObs.summary = false) :=
   ⟨by decide, w_henv _ _, rfl, fun a v => w_even _ _ 2 rfl a v,
     w_wf _ _ (fun _ => rfl) (fun _ _ => rfl) _ (by decide +kernel), ⟨200, [], by simp, pos_run⟩,
-    rfl, fun _ => ⟨posObs, ⟨200, [], by simp, posSrc_run⟩, rfl⟩⟩
+    rfl, fun _ => ⟨posObs, ⟨200, [], by simp, posSrc_run⟩, rfl⟩, fun _ => rfl⟩
+
+/-- The witness input is plain, so the third part is not vacuous on it. -/
+theorem wR_plain (body : IO) (hb : plainIO body = true) (n : Nat) : plainOut (wR body n).out = true := by
+  match n with
+  | 1 => exact hb
+  | 0 => rfl
+  | _ + 2 => rfl
+
+theorem w_plain (tcall : Timeout.TLam → Val → View → UserResult) (body : IO) (hb : plainIO body = true) :
+    PlainInput (envWith tcall body) body :=
+  ⟨hb, fun id a v hid => by rw [w_even _ _ id hid]; exact wR_plain body hb _⟩
+
+theorem pos_plain : PlainInput (wEnv (.sleep 5)) (.sleep 5) := w_plain _ _ rfl
 
 /-- The body of the wrong-function input. -/
 abbrev b7 : IO := .pure (.nat 7)
@@ -312,6 +326,70 @@ theorem unitCall_breaks : BreaksPos unitCall unitObs :=
 /-- "Never return" breaks the restated statement. -/
 theorem neverCall_breaks : BreaksPos neverCall neverObs :=
   breaksPos_of_run _ _ neverCall_run rfl (by decide)
+
+/-! ## Batch 8.9, track N4: the fatal part (review batch 28 C2)
+
+A `timeoutTo` that always throws a fatal error (`fatalCall`) or always ends with an uncaught
+exception (`uncaughtCall`: a `Local` whose function throws, `IOFiber.scala:1058-1063`) met the
+first two parts, because `SourceOutcome` does not compare `fatal` and `uncaught` summaries. On
+the input of `BreaksPos` (body `IO.pure(7)`, `d = 1`, FIFO), the input is plain (`w_plain`), all
+other hypotheses hold, and the run ends `fatal` or `uncaught`: the third part fails. -/
+
+/-- A wrong `timeoutTo` that always throws a fatal error (`VirtualMachineError` in Scala). -/
+def fatalCall (l : Timeout.TLam) (a : Val) (v : View) : UserResult :=
+  match l, a with
+  | .body _ _ _, .poll _ _ => { out := .prog (.error { code := 78, kind := .fatal }) }
+  | _, _ => Timeout.call srcIO l a v
+
+/-- A wrong `timeoutTo` that always ends with an uncaught exception: a `Local` whose function
+(user id `0`: throws error `0`) throws. -/
+def uncaughtCall (l : Timeout.TLam) (a : Val) (v : View) : UserResult :=
+  match l, a with
+  | .body _ _ _, .poll _ _ => { out := .prog (.local (.user 0)) }
+  | _, _ => Timeout.call srcIO l a v
+
+def fatalObs : Obs := { summary := .fatal { code := 78, kind := .fatal }, out := [], refs := [.nat 0], reports := [] }
+def uncaughtObs : Obs := { summary := .uncaught { code := 0 }, out := [], refs := [.nat 0], reports := [] }
+
+theorem fatalCall_run : runObs {} counterMaskModel (envWith fatalCall b7) 200 [] (root 2 1) = some fatalObs := by
+  decide +kernel
+theorem uncaughtCall_run :
+    runObs {} counterMaskModel (envWith uncaughtCall b7) 200 [] (root 2 1) = some uncaughtObs := by
+  decide +kernel
+
+/-- The wrong-function check of the third part: with the wrong closure semantics `tcall`, all
+hypotheses hold on the input (`k = 2`, body `IO.pure(7)`, `d = 1`, `0 < d`), the input is plain,
+and the observation `o` ends `fatal` or `uncaught`. -/
+def BreaksFatal (tcall : Timeout.TLam → Val → View → UserResult) (o : Obs) : Prop :=
+  HEnv' (envWith tcall b7) tcall ∧ IOI.Lam.constProg (envWith tcall b7) 2 b7 ∧
+    WellFormed tlib [] (envWith tcall b7) (root 2 1) ∧
+    outcomes {} counterMaskModel (envWith tcall b7) (root 2 1) o ∧
+    PlainInput (envWith tcall b7) b7 ∧ isFatalOrUncaught o.summary = true
+
+theorem breaksFatal_of_run (tcall : Timeout.TLam → Val → View → UserResult) (o : Obs)
+    (hrun : runObs {} counterMaskModel (envWith tcall b7) 200 [] (root 2 1) = some o)
+    (hf : isFatalOrUncaught o.summary = true) : BreaksFatal tcall o :=
+  ⟨w_henv _ _, fun a v => w_even _ _ 2 rfl a v,
+    w_wf _ _ (fun _ => rfl) (fun _ _ => rfl) _ (by decide +kernel), ⟨200, [], by simp, hrun⟩,
+    w_plain _ _ rfl, hf⟩
+
+/-- A `BreaksFatal` observation fails the conclusion of `timeoutToUncancelableNoFallbackPos`. -/
+theorem breaksFatal_not_concl (tcall : Timeout.TLam → Val → View → UserResult) (o : Obs)
+    (h : BreaksFatal tcall o) :
+    ¬ (o.refs[0]? = some (.nat 0) ∧ SourceOutcome (envWith tcall b7) 2 o ∧
+      (PlainInput (envWith tcall b7) b7 → isFatalOrUncaught o.summary = false)) := by
+  intro ⟨_, _, hp⟩
+  have := hp h.2.2.2.2.1
+  rw [h.2.2.2.2.2] at this
+  exact Bool.noConfusion this
+
+/-- "Always throw a fatal error" breaks the statement. -/
+theorem fatalCall_breaks : BreaksFatal fatalCall fatalObs :=
+  breaksFatal_of_run _ _ fatalCall_run rfl
+
+/-- "Always end with an uncaught exception" breaks the statement. -/
+theorem uncaughtCall_breaks : BreaksFatal uncaughtCall uncaughtObs :=
+  breaksFatal_of_run _ _ uncaughtCall_run rfl
 
 /-- The mirror meets the restated conclusion on the same input (FIFO): the timer of `d = 1` is
 not due before the source fiber runs, so the result is `Succeeded(7)`. -/

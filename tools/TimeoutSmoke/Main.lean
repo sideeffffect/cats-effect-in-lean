@@ -27,7 +27,13 @@ runs has (a sampled check of the existential: a miss is a candidate, to be check
 wrong `timeoutTo`s `errCall` (always error), `unitCall` (never runs the source) and `neverCall`
 (never returns) run on the same inputs; a break is a root result that no sampled source run has.
 
-Exit codes: 1 if a run with `d > 0` breaks the open statement (token or sampled outcome); 2 if the wrong function is never
+Batch 8.9, track N4 (review batch 28 C2): the third part of `.pos` (plain input ⇒ the run does
+not end `fatal` or `uncaught`). Every drawn body is plain (`plainIO`; the tool counts it) and the
+user functions `uR` are plain, so the tool checks the third part on every finished `d > 0` run.
+The wrong `timeoutTo`s `fatalCall` (always fatal) and `uncaughtCall` (always uncaught) run on the
+same inputs; a break is a `fatal` or `uncaught` summary.
+
+Exit codes: 1 if a run with `d > 0` breaks the open statement (token, sampled outcome or fatal part); 2 if the wrong function is never
 detected or `d = 0` never shows CE-0143 (no sensitivity); 3 if the schedule draw is weak.
 -/
 
@@ -143,7 +149,8 @@ def main (args : List String) : IO UInt32 := do
   let mut done0 := 0; let mut viol0 := 0; let mut donePos := 0; let mut violPos := 0
   let mut wrongPos := 0; let mut wrongDone := 0; let mut bodies : Std.HashSet String := {}
   let mut outPos := 0; let mut outMiss := 0
-  let mut wOut : Array Nat := #[0, 0, 0]; let mut wDone : Array Nat := #[0, 0, 0]
+  let mut wOut : Array Nat := #[0, 0, 0, 0, 0]; let mut wDone : Array Nat := #[0, 0, 0, 0, 0]
+  let mut plainPos := 0; let mut fatalPos := 0
   let mut ds : Array Nat := #[0, 0, 0, 0]
   for i in [b:b+n] do
     let x := seedOf i
@@ -163,6 +170,11 @@ def main (args : List String) : IO UInt32 := do
         if !tokenOk o then
           violPos := violPos + 1
           IO.println s!"VIOLATION d={d} seed={i} body={reprStr body}"
+        if plainIO body then
+          plainPos := plainPos + 1
+          if isFatalOrUncaught o.summary then
+            fatalPos := fatalPos + 1
+            IO.println s!"FATAL d={d} seed={i} summary={reprStr o.summary} body={reprStr body}"
         if isRootResult o.summary then
           outPos := outPos + 1
           let srcs := srcSummaries (env (Timeout.call srcIO) body) cs x
@@ -178,6 +190,12 @@ def main (args : List String) : IO UInt32 := do
           wDone := wDone.modify j (· + 1)
           if !srcOk srcs o then wOut := wOut.modify j (· + 1)
         | none => pure ()
+      for (j, tc) in [(3, fatalCall), (4, uncaughtCall)] do
+        match runObs {} counterMaskModel (env tc body) fuel cs (root 2 d) with
+        | some o =>
+          wDone := wDone.modify j (· + 1)
+          if isFatalOrUncaught o.summary then wOut := wOut.modify j (· + 1)
+        | none => pure ()
       match runObs {} counterMaskModel (env wrongCall body) fuel cs (root 2 d) with
       | some o => wrongDone := wrongDone + 1; if !tokenOk o then wrongPos := wrongPos + 1
       | none => pure ()
@@ -186,8 +204,10 @@ def main (args : List String) : IO UInt32 := do
   IO.println s!"d > 0 (open entry): {donePos} done, {violPos} violations"
   IO.println s!"wrong timeoutTo (no cancel/join), d > 0: {wrongDone} done, {wrongPos} break"
   IO.println s!"d > 0 SourceOutcome (sampled): {outPos} root results, {outMiss} not found in the source runs"
-  IO.println s!"wrong timeoutTo always error / never runs source / never returns, d > 0: done {wDone.toList}, break {wOut.toList}"
-  if violPos > 0 || outMiss > 0 then return 1
+  IO.println s!"d > 0 fatal part: {plainPos} runs with a plain body, {fatalPos} end fatal or uncaught"
+  IO.println s!"wrong timeoutTo always error / never runs source / never returns / always fatal / always uncaught, d > 0: done {wDone.toList}, break {wOut.toList}"
+  if violPos > 0 || outMiss > 0 || fatalPos > 0 then return 1
+  if plainPos == 0 then return 2
   if wrongPos == 0 || viol0 == 0 || wOut.any (· == 0) then return 2
   return 0
 

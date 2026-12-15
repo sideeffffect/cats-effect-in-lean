@@ -84,6 +84,7 @@ import CatsEffectInLean.Std.QueueFactory
 import CatsEffectInLean.Props.Phase7.Queue
 import CatsEffectInLean.Model.Semaphore
 import CatsEffectInLean.Model.Mutex
+import CatsEffectInLean.Model.IOLocal
 import CatsEffectInLean.Props.Phase7.Semaphore
 import CatsEffectInLean.Proofs.Phase7.SemaphoreCount
 import CatsEffectInLean.Proofs.Phase7.SemaphoreCountFixedDefs

@@ -1,6 +1,6 @@
 package cats.effect.difftest
 
-import cats.effect.{Deferred, Fiber, IO, Outcome, Poll, Ref, Resource}
+import cats.effect.{Deferred, Fiber, IO, IOLocal, Outcome, Poll, Ref, Resource}
 import cats.effect.std.{AtomicCell, CountDownLatch, MapRef, CyclicBarrier, Dispatcher, DispatcherShim, Mutex, Queue, Semaphore, Supervisor, SupervisorShim}
 import cats.effect.std.{CountDownLatch, CyclicBarrier, Dispatcher, DispatcherShim, Mutex, NonEmptyHotswap, Queue, Semaphore, Supervisor, SupervisorShim}
 import cats.effect.std.HotswapShim
@@ -79,6 +79,12 @@ final class Harness:
   def newDisp(d: Dispatcher[IO]): Int = synchronized { disps += d; disps.size - 1 }
   val futs = ArrayBuffer.empty[(Future[Val], () => Future[Unit])]
   def newFut(p: (Future[Val], () => Future[Unit])): Int = synchronized { futs += p; futs.size - 1 }
+  /** Phase 8, track N4: the `IOLocal`s, and the first exception that a function of an `IOLocal`
+    * operation threw (it leaves the run loop: the runner stops with outcome `uncaught`). */
+  val locals = ArrayBuffer.empty[IOLocal[Val]]
+  def newLocal(l: IOLocal[Val]): Int = synchronized { locals += l; locals.size - 1 }
+  @volatile var escaped: Option[Throwable] = None
+  def noteEscape(t: Throwable): Unit = synchronized { if escaped.isEmpty then escaped = Some(t) }
   val cells = ArrayBuffer.empty[AtomicCell[IO, Val]]
   def newCell(c: AtomicCell[IO, Val]): Int = synchronized { cells += c; cells.size - 1 }
   /** Phase 7, track H: the hotswaps, with their kind (`0` `NonEmptyHotswap[Val]`, `1` `NonEmptyHotswap[Option[Val]]`, `2` `Hotswap[Val]`). */
@@ -196,6 +202,17 @@ final class Interp(h: Harness):
   private def dispOf(v: Val): Dispatcher[IO] = v match
     case VDisp(i) => h.disps(i)
     case _ => throw TypeError(s"not a dispatcher handle: $v")
+
+  private def localOf(v: Val): IOLocal[Val] = v match
+    case VLocal(i) => h.locals(i)
+    case _ => throw TypeError(s"not a local handle: $v")
+
+  /** The function of an `IOLocal` operation: `call(fn, s)` (with `asPair` for `modify`). A throw
+    * is noted in the harness (only an observation; it is rethrown unchanged). */
+  private def localFn[B](g: => B): B =
+    try g
+    catch
+      case t if NonFatal(t) => h.noteEscape(t); throw t
 
   private def cellOf(v: Val): AtomicCell[IO, Val] = v match
     case VCell(i) => h.cells(i)
@@ -641,6 +658,18 @@ final class Interp(h: Harness):
               MapRef.mapRefOptionSyntax(m).updateKeyValueIfSet(k, y => call(fn, y)).map(_ => VUnit)
             case _ =>
               MapRef.mapRefOptionSyntax(m).modifyKeyValueIfSet(k, y => asPair(op, call(fn, y))).map(optVal)
+    // format v2 (Phase 8, track N4): `IOLocal`
+    case Prog.LocalNew(v) => IOLocal(atom(v, env)).map(l => VLocal(h.newLocal(l)))
+    case Prog.LocalOp(i, lv, v, fn) =>
+      val l = localOf(atom(lv, env))
+      i match
+        case 0 => l.get
+        case 1 => l.set(atom(v, env)).as(VUnit)
+        case 2 => l.reset.as(VUnit)
+        case 3 => l.update(s => localFn(call(fn, s))).as(VUnit)
+        case 4 => l.modify(s => localFn(asPair("localModify", call(fn, s))))
+        case 5 => l.getAndSet(atom(v, env))
+        case _ => l.getAndReset
     case Prog.MrAccess(mv, kv, d, x, st, e) =>
       val m = mapRefOf(atom(mv, env))
       val k = keyOf(atom(kv, env))

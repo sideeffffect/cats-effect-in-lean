@@ -137,6 +137,9 @@ WEIGHTS = {
     # format v2 (Phase 7, track M): a `MapRef` scenario, appended by `gen_case` with its own RNG
     # (`p_mr`), like `parTraverseN`. The weight scales the probability (`--boost`).
     'tpl_mr': 1.0,
+    # format v2 (Phase 8, track N4): an `IOLocal` scenario, appended by `gen_case` with its own RNG
+    # (`p_local`), like `parTraverseN`. The weight scales the probability (`--boost`).
+    'tpl_local': 1.0,
 }
 
 # Other knobs (probabilities and ranges).
@@ -169,6 +172,7 @@ CONFIG = {
     'p_hs': 0.08,              # Phase 7, track H: append a Hotswap part (own RNG, see gen_case)
     'p_dq': 0.03,              # Phase 7, track D: append a Dequeue part (own RNG, see gen_case)
     'p_pq': 0.03,              # Phase 7, track D: append a PQueue part (own RNG, see gen_case)
+    'p_local': 0.03,           # Phase 8, track N4: append an IOLocal part (own RNG, see gen_case; small: selftest.py 60 s bound)
     'p_mr': 0.08,              # Phase 7, track M: append a MapRef part (own RNG, see gen_case)
     'p_par_traverse': 0.08,    # batch 6.3: append a `parTraverseN` part (own RNG, see gen_case)         # replay case gets a `runtime` field (auto-yield every few iterations)
 }
@@ -1207,6 +1211,62 @@ class Gen:
             child = {'op': 'seq', 'ps': self.ac_ops(cv, self.pick([(1, 2), (2, 3), (2, 4), (1, 5)])) + [{'op': 'pure', 'v': {'t': 'unit'}}]}
             body = {'op': 'bind', 'x': f, 'e': {'op': 'start', 'e': child}, 'k': body}
         return {'op': 'bind', 'x': c, 'e': make, 'k': body}
+
+    # ---- Phase 8, track N4: `IOLocal`
+    def local_op(self, lv):
+        """One random `IOLocal` op on a local of nats; its result goes to the trace (`map fn1`). The
+        user functions are `2` (n -> n+1), `0` (identity), `5` (n -> (n+1, n)), `4` (a -> (a, a)), and
+        rarely `3` (raises: the exception escapes the run loop, CE-0144)."""
+        op = self.pick([(2, 'localGet'), (1.3, 'localSet'), (0.8, 'localReset'), (2, 'localUpdate'),
+                        (1.5, 'localModify'), (1, 'localGetAndSet'), (0.8, 'localGetAndReset')])
+        p = {'op': op, 'l': lv}
+        if op in ('localSet', 'localGetAndSet'):
+            p['v'] = {'t': 'nat', 'v': self.r.randint(0, 9)}
+        elif op == 'localUpdate':
+            p['fn'] = self.pick([(6, 2), (2, 0), (0.25, 3)])
+        elif op == 'localModify':
+            p['fn'] = self.pick([(6, 5), (2, 4), (0.25, 3)])
+        return {'op': 'map', 'e': p, 'fn': 1}
+
+    def local_ops(self, lv, n):
+        ps = []
+        for _ in range(n):
+            o = self.local_op(lv)
+            ps.append({'op': 'attempt', 'e': o} if self.r.random() < 0.3 else o)
+            if self.r.random() < 0.3:
+                ps.append({'op': 'cede'})
+        return ps
+
+    def tpl_local(self):
+        """An `IOLocal` scenario of type unit: a local of nats, parent ops, 0-2 started fibers (each
+        sees a copy of the parent's locals at `start`) that run 1-4 ops, the parent runs ops, cancels
+        or joins the fibers, then reads the local (`map fn1`)."""
+        l = self.fresh('l')
+        lv = {'t': 'var', 'x': l}
+        make = {'op': 'localNew', 'v': {'t': 'nat', 'v': self.r.randint(0, 5)}}
+        head = self.local_ops(lv, self.pick([(2, 0), (2, 1), (1, 2)]))
+        k = self.pick([(2, 0), (3, 1), (2, 2)])
+        fs = [self.fresh('f') for _ in range(k)]
+        tail = []
+        for f in fs:
+            fv = {'t': 'var', 'x': f}
+            tail += self.local_ops(lv, self.pick([(2, 0), (2, 1), (1, 2)]))
+            r = self.r.random()
+            if r < 0.25:
+                tail += [{'op': 'cede'} for _ in range(self.pick([(2, 0), (2, 1), (1, 3)]))]
+                tail.append({'op': 'cancel', 'f': fv})
+            elif r < 0.85:
+                tail.append({'op': 'attempt', 'e': {'op': 'join', 'f': fv}})
+        tail += self.local_ops(lv, self.pick([(1, 0), (2, 1)]))
+        tail.append({'op': 'map', 'e': {'op': 'localGet', 'l': lv}, 'fn': 1})
+        body = {'op': 'seq', 'ps': tail}
+        for f in reversed(fs):
+            child = {'op': 'seq', 'ps': self.local_ops(lv, self.pick([(1, 1), (2, 2), (2, 3), (1, 4)])) +
+                     [{'op': 'pure', 'v': {'t': 'unit'}}]}
+            body = {'op': 'bind', 'x': f, 'e': {'op': 'start', 'e': child}, 'k': body}
+        if head:
+            body = {'op': 'seq', 'ps': head + [body]}
+        return {'op': 'bind', 'x': l, 'e': make, 'k': body}
 
     # ---- Phase 7, track D: `Dequeue`, `PQueue`
     DQ_BLOCK = [(2.5, 'dqOfferBack'), (2.5, 'dqOfferFront'), (2.5, 'dqTakeFront'), (2.5, 'dqTakeBack')]
@@ -2456,6 +2516,16 @@ def gen_case(seed, i, max_size=40, weights=None, config=None):
         g3 = Gen(mr, weights, config)
         g3.names = 130000
         extra = g3.tpl_mr({}, mr.randint(3, 12), {})
+        prog = {'op': 'seq', 'ps': [prog, extra]}
+        check_prog(prog)
+    # Phase 8, track N4: append an `IOLocal` scenario. Own RNG, so the rest of the case does not
+    # change; the probability scales with the template weight. Name base 150000.
+    lr2 = random.Random(f"difftest-iolocal:{seed}:{i}")
+    if prog.get('op') != 'syncStep' and lr2.random() < g.c['p_local'] * w['tpl_local'] and \
+            case.get('maxSteps', 10000) > 5:
+        g3 = Gen(lr2, weights, config)
+        g3.names = 150000
+        extra = g3.tpl_local()
         prog = {'op': 'seq', 'ps': [prog, extra]}
         check_prog(prog)
     case['prog'] = prog

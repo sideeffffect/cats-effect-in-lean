@@ -14,8 +14,8 @@ Candidate D1. Source (c), Scaladoc sentences read in context (v3.7.1,
   immediately return its content. `complete(a)` on an empty `Deferred` will set it to `a`,
   notify any and all readers currently blocked on a call to `get`, and return true.
   `complete(a)` on a `Deferred` that has already been completed will not modify its content,
-  and return false." (`:32-40`);
-* `DeferredSink#complete` (`:243-254`): "If this `Deferred` is empty, sets the current value to
+  and return false." (`:33-41`);
+* `DeferredSink#complete` (`:245-254`): "If this `Deferred` is empty, sets the current value to
   `a`, and notifies any and all readers currently blocked on a `get`. Returns true. If this
   `Deferred` has already been completed, returns false." (`:246-249`).
 
@@ -210,7 +210,7 @@ def Claim (o : Obs) : Prop :=
 /-- The script has at least one completer. -/
 def HasCompleter (sc : List Act) : Prop := ∃ v, Act.completer v ∈ sc
 
-/-- `Deferred.scala:32-40`, `:246-249` (module doc). -/
+/-- `Deferred.scala:33-41`, `:246-249` (module doc). -/
 def deferredCompleteOnceWakesAll : Prop :=
   ∀ (env : UserEnv) (sc : List Act) (o : Obs),
     DEnv env →

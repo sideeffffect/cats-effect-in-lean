@@ -1380,19 +1380,19 @@ core.IOLocal.reset,core,method,core/shared/src/main/scala/cats/effect/IOLocal.sc
 core.IOLocal.get,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,152,todo,,
 core.IOLocal.set#2,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,158,todo,,
 core.IOLocal.reset#2,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,164,todo,,
-core.IOLocal.update,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,170,todo,,
-core.IOLocal.modify,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,179,todo,,
+core.IOLocal.update,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,170,modelled,,core.IOLocal.update.errorValue
+core.IOLocal.modify,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,179,modelled,,core.IOLocal.modify.errorValue
 core.IOLocal.getAndSet,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,195,todo,,
 core.IOLocal.getAndReset,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,208,todo,,
 core.IOLocal.lens,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,241,todo,,
 core.IOLocal.asLocal,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,247,todo,,
 core.IOLocal.asLocal#2,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,263,todo,,
-core.IOLocal.apply,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,285,todo,,
+core.IOLocal.apply,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,285,modelled,,core.IOLocal.update.errorValue;core.IOLocal.modify.errorValue
 core.IOLocal.isPropagating,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,290,todo,,
 core.IOLocal.getThreadLocalState,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,292,excluded,internal: private helper; modelled as part of its public caller,
 core.IOLocal.setThreadLocalState,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,297,excluded,internal: private helper; modelled as part of its public caller,
-core.IOLocal.IOLocalImpl.getOrDefault,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,304,todo,,
-core.IOLocal.IOLocalImpl.set,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,307,todo,,
+core.IOLocal.IOLocalImpl.getOrDefault,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,304,modelled,,core.IOLocal.update.errorValue;core.IOLocal.modify.errorValue
+core.IOLocal.IOLocalImpl.set,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,307,modelled,,core.IOLocal.update.errorValue;core.IOLocal.modify.errorValue
 core.IOLocal.IOLocalImpl.reset,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,309,todo,,
 core.IOLocal.IOLocalImpl.lens,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,311,todo,,
 core.IOLocal.IOLocalLens.getOrDefault,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,321,todo,,

@@ -18,6 +18,7 @@ import CatsEffectInLean.Std.Dispatcher
 import CatsEffectInLean.Std.Hotswap
 import CatsEffectInLean.Std.PQueue
 import CatsEffectInLean.Std.MapRef
+import CatsEffectInLean.Model.IOLocal
 
 /-!
 # Translation: difftest program → `Model.IO` + user environment
@@ -378,6 +379,16 @@ def mutexObj (env : List Val) (a : Atom) : Except TrErr Nat := do
 def cellObj (env : List Val) (a : Atom) : Except TrErr Nat := do
   match ← atomVal env a with
   | .fn k => if (CatsEffectInLean.Std.AtomicCell.cellOf? k).isSome then pure k else throw .typeError
+  | _ => throw .typeError
+
+/-- Phase 8, track N4: `localOf` (`Interp.scala`): the identity and default of an `IOLocal`
+object (a reference to `IOLocal.LL.obj`). -/
+def localObj (env : List Val) (a : Atom) : Except TrErr (Nat × Val) := do
+  match ← atomVal env a with
+  | .fn k =>
+    match CatsEffectInLean.Model.IOLocal.objOf? k with
+    | some o => pure o
+    | none => throw .typeError
   | _ => throw .typeError
 
 /-- Phase 7, track M: `mapRefOf` (`Interp.scala`): the `MapRef` object id of an atom. -/
@@ -907,6 +918,17 @@ def tr (R : Resource.REnv) : Prog → (node : Nat) → (env : List Val) → (vw 
     let kk ← mrKey env k
     let dv ← mrDflt env d
     pure (.flatMap (CatsEffectInLean.Std.MapRef.opIO 7 mo kk dv .unit) (clo node .mrAccK env))
+  -- format v2 (Phase 8, track N4): the mirror `Model/IOLocal.lean`
+  | .localNew v, node, env, _ => do
+    -- `IOLocal(⟦v⟧).map(l => VLocal(h.newLocal(l)))` (`IOLocal.scala:285`)
+    pure (.map (CatsEffectInLean.Model.IOLocal.applyIO (← atomVal env v)) (clo node .localHandle []))
+  | .localOp i l v _, node, env, _ => do
+    let (r, d) ← localObj env l
+    -- `update`/`modify`: the function `s => call(fn, s)` needs no environment (`fn` is in the node)
+    let x ← if i == 3 || i == 4 then pure (Val.fn (cloId node .localPureFn [])) else atomVal env v
+    let io := CatsEffectInLean.Model.IOLocal.opIO i r d x
+    -- `set`, `reset`, `update`: `.as(VUnit)`
+    pure (if i == 1 || i == 2 || i == 3 then .map io (clo node .asUnit []) else io)
   | .mrSetter s v, node, env, _ => do
     let (sid, opt) ← setterOf env s
     let x ← atomVal env v

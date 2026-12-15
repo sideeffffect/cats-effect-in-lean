@@ -38,6 +38,7 @@ enum Val:
   case VPq(id: Int) // v2 (Phase 7, track D): a `PQueue[IO, Val]`
   case VMapRef(id: Int) // v2 (Phase 7, track M): a `MapRef[IO, Int, Option[Val]]`
   case VSetter(id: Int) // v2 (Phase 7, track M): the setter of an `access`
+  case VLocal(id: Int) // v2 (Phase 8, track N4): an `IOLocal[Val]`
 
 /** An argument position: a literal value or a bound variable. */
 enum Atom:
@@ -227,6 +228,16 @@ enum Prog:
   case MrSetter(s: Atom, v: Atom)
   /** `ref.access.flatMap { case (o, set) => run(e, env + (x -> optVal(o)) + (s -> VSetter(...))) }`. */
   case MrAccess(m: Atom, k: Atom, d: Option[Atom], x: String, s: String, e: Prog)
+
+  // ---- format v2 (Phase 8, batch 8.9, track N4): `IOLocal`
+  /** `IOLocal(v).map(l => VLocal(h.newLocal(l)))`. */
+  case LocalNew(v: Atom)
+  /** `IOLocal` operation `i` (`Json.LocalOps(i)`) on `localOf(l)`: `get`, `set(v).as(VUnit)`,
+    * `reset.as(VUnit)`, `update(s => call(fn, s)).as(VUnit)`, `modify(s => asPair(call(fn, s)))`,
+    * `getAndSet(v)`, `getAndReset`. `v` is the value (`set`, `getAndSet`), `fn` the user function
+    * (`update`, `modify`); unused fields are `VUnit` / `0`. A throw of `fn` is recorded in
+    * `Harness.escaped` (it leaves the run loop, `IOFiber.scala:1058-1063`). */
+  case LocalOp(i: Int, l: Atom, v: Atom, fn: Int)
 
 /** A `Resource[IO, Val]` (format v1). It occurs only under `AllocatedCase`. */
 enum Res:

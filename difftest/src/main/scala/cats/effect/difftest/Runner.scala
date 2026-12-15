@@ -64,6 +64,22 @@ object Runner:
         case o => Err.Foreign(s"${o.getClass.getSimpleName}: ${o.getMessage}"))
     case Outcome.Canceled() => ujson.Obj("t" -> "canceled")
 
+  /** Phase 8, track N4: an exception left the run loop (a throw in an `IO.Local` function,
+    * `IOFiber.scala:1058-1063`). The real runtime reports it (`WorkerThread`: `reportFailure`) and
+    * drops the fiber, which never completes; the runner stops at the first one, as the Lean model
+    * (`Summary.uncaught`). */
+  private def uncaughtJson(t: Throwable): ujson.Value =
+    val e = Json.encodeErr(t match
+      case CodeOf(c) => Err.User(c)
+      case o => Err.Foreign(s"${o.getClass.getSimpleName}: ${o.getMessage}"))
+    e("t") = "uncaught"
+    e
+
+  /** Run one task; an exception that leaves it is noted (`Harness.escaped`). */
+  private def runTask(h: Harness, r: Runnable): Unit =
+    try r.run()
+    catch case t if scala.util.control.NonFatal(t) => h.noteEscape(t)
+
   def run(c: TestCase): ujson.Value =
     val r = c.mode match
       case Mode.Replay(choices) =>
@@ -154,8 +170,9 @@ object Runner:
                 val canceler = f.cancel.unsafeRunFiber((), _ => (), _ => (), registerCallback = false)(runtime)
                 ec.ready -= canceler
                 log += ujson.Obj("step" -> step, "ready" -> readyLabels, "cancel" -> hd, "task" -> ec.label(canceler))
-                canceler.run()
+                runTask(h, canceler)
                 step += 1
+                if h.escaped.isDefined then stop = Some("uncaught")
         case _ =>
           if step >= maxSteps then stop = Some("fuel")
           else if ec.ready.isEmpty && timers.isEmpty then stop = Some("blocked")
@@ -176,11 +193,13 @@ object Runner:
             val idx = i % ec.ready.size
             val r = ec.ready.remove(idx)
             log += ujson.Obj("step" -> step, "ready" -> readyLabels, "pick" -> idx, "task" -> ec.label(r))
-            r.run()
+            runTask(h, r)
             step += 1
+            if h.escaped.isDefined then stop = Some("uncaught")
 
     val outcome = result match
       case Some(oc) => outcomeJson(oc)
+      case None if stop.contains("uncaught") => uncaughtJson(h.escaped.get)
       case None => ujson.Obj("t" -> stop.get)
     val fibers = ujson.Obj.from(h.fibers.zipWithIndex.collect {
       // a `Supervisor` restart wrapper (track V) is a `Fiber` but not an `IOFiber`: no task label
@@ -202,6 +221,7 @@ object Runner:
 
     def loop(c: TestControl[Val], steps: Int): IO[(ujson.Value, Int)] =
       c.results.flatMap {
+        case _ if h.escaped.isDefined => IO.pure((uncaughtJson(h.escaped.get), steps))
         case Some(oc) => IO.pure((outcomeJson(oc), steps))
         case None if steps >= maxSteps => IO.pure((ujson.Obj("t" -> "inconclusive"), steps))
         case None =>

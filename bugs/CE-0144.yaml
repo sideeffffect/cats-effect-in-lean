@@ -1,0 +1,94 @@
+id: CE-0144
+title: "An exception thrown by the function of IOLocal#update / modify (or a lens getter / setter) leaves the IOFiber run loop: the fiber never completes, attempt / guarantee / timeout hang"
+status: draft  # found in Phase 8 batch 8.9, track N4 (2026-12-15): twin candidate; refuted in Lean; reproduced on v3.7.1 and series/3.x
+priority: medium
+kind: crash
+area: core
+files:
+  - core/shared/src/main/scala/cats/effect/IOFiber.scala:1058-1063  # case 22 (Local): `val (nextLocalState, value) = cur.f(localState)` with no try
+  - core/shared/src/main/scala/cats/effect/IOFiber.scala:280-286    # the try/catch pattern that every other user-code call has
+  - core/shared/src/main/scala/cats/effect/IOLocal.scala:170-171    # update(f) = IO.Local(state => (set(state, f(getOrDefault(state))), ()))
+  - core/shared/src/main/scala/cats/effect/IOLocal.scala:179-183    # modify(f): f(getOrDefault(state)) inside the Local function
+  - core/shared/src/main/scala/cats/effect/IOLocal.scala:241        # lens(get)(set): getter / setter run inside the Local functions (IOLocalLens :312-341)
+  - core/jvm-native/src/main/scala/cats/effect/unsafe/WorkerThread.scala:376-378  # try fiber.run() catch { case t if UnsafeNonFatal(t) => pool.reportFailure(t) }: the fiber is dropped
+functions:
+  - IOLocal#update, IOLocal#modify, IOLocal#lens (get, set, update, modify, getAndSet, getAndReset of the lens), IOFiber.runLoop (Local)
+summary: >
+  Each IOLocal operation is one `IO.Local(f)`. The run loop applies `f` to the fiber's local
+  state with no `try` (IOFiber.scala:1061). For `update(g)`, `modify(g)` and every operation of
+  a `lens(get)(set)`, `f` calls user code (`g`, the getter, the setter). If that user code throws
+  a non-fatal exception, the exception leaves `runLoop` and `fiber.run()`. `WorkerThread` catches
+  it, calls `reportFailure` (a stack trace on stderr) and drops the fiber. The fiber never
+  completes: no `Errored` outcome, no finalizer of `guarantee` / `bracket` / `onCancel`, no
+  `attempt` / `handleError`, and every `join` waits forever. A `timeout` around it also hangs
+  (the timer wins and `cancel` waits for the dead fiber). `unsafeRunSync` / `IOApp` hang. With
+  `IO.ref` instead of `IOLocal` (the twin `Ref#update`), or with `local.get.flatMap(a =>
+  local.set(g(a)))`, the same exception is an ordinary error (`Left(e)` under `attempt`).
+likelihood: >
+  Medium. The functions of `update` / `modify` / `lens` are user code; a partial function (for
+  example `Map#apply`, `.head`, `Integer.parseInt`, a `require`) in an IOLocal update is ordinary
+  code, and IOLocal is used for tracing / context propagation in libraries (otel4s, natchez).
+  The result is severe: a silent hang (only a reportFailure stack trace), finalizers never run,
+  resources leak. It needs a throwing function; most context updates are total.
+maybe_intended: >
+  Possibly, but not documented. The comment in IOLocalLens (IOLocal.scala:333, "After all, our
+  getters and setters are pure") suggests that the authors assume total functions, but the
+  Scaladoc of `update` / `modify` / `lens` says nothing about exceptions, and every other
+  user-code call in the run loop (Delay, Map, FlatMap, HandleErrorWith, Uncancelable, ...) catches
+  non-fatal exceptions. The twin Ref#update catches them. A hang with dropped finalizers is not a
+  documented outcome of any IO operation.
+reproducer: reproducers/CE-0144/Repro.scala
+output:
+  # scripts/run_reproducers.sh CE-0144 (scala-cli), 2026-12-15
+  v3.7.1: |
+    (A) update throws:            hung
+    (B) modify throws:            hung
+    (C) lens getter throws:       hung
+    (D) update under timeout(1s): hung
+    (E) update with guarantee:    hung, finalizer ran = false
+    (T1) twin Ref.update:         Left(Repro$Boom: boom)
+    (T2) twin get.flatMap(set):   Left(Repro$Boom: boom)
+    REPRODUCED CE-0144
+  # series/3.x = 3.7.1-89-de84c01 (publishLocal snapshot of origin/series/3.x de84c01f76);
+  # origin/series/3.x head afba151302 has the same IOFiber case 22 and IOLocal.scala as v3.7.1.
+  series/3.x: |
+    (A) update throws:            hung
+    (B) modify throws:            hung
+    (C) lens getter throws:       hung
+    (D) update under timeout(1s): hung
+    (E) update with guarantee:    hung, finalizer ran = false
+    (T1) twin Ref.update:         Left(Repro$Boom: boom)
+    (T2) twin get.flatMap(set):   Left(Repro$Boom: boom)
+    REPRODUCED CE-0144
+expected: |
+  (A)-(E) give Left(Boom) (and the finalizer of (E) runs), like the twins T1 and T2. The last
+  line is then NOT REPRODUCED CE-0144.
+promised_by:
+  - "Twin: Ref#update / Ref#modify (Ref.scala:99, :104; SyncRef.scala:65-72, :86-95 run the function in F.delay): an exception of the function is the error of the effect. IOLocal#update / modify have the same Scaladoc words (IOLocal.scala:167-183)."
+  - "Undisputed invariant: an exception of user code inside an IO becomes the Errored outcome of the fiber (every other user-code call in IOFiber.runLoop catches UnsafeNonFatal, for example IOFiber.scala:280-286); a fiber always completes or runs forever by its own code, and finalizers run."
+cause: >
+  IOFiber.scala:1058-1063 (case 22, `Local`) calls `cur.f(localState)` outside any `try`. The
+  IOLocal operations put user functions inside `cur.f`.
+possible_fix: >
+  In the run loop, wrap the call like the other cases:
+  `val (s, v) = try cur.f(localState) catch { case t if UnsafeNonFatal(t) => ... failed(t, 0) ... }`
+  (keep the old local state on failure). Or in IOLocal, run the user function outside the Local
+  function: `update(f) = get.flatMap(a => IO(f(a))).flatMap(set)` is the same operation, because
+  the state is fiber-local (no race); same for `modify` and the lens. The Lean fixed twin
+  (`Proofs/Phase8/IOLocalThrow.lean`, `fixedOp`) is the second form: it ends Errored(e).
+duplicates:
+  upstream: []
+  related: []
+  queries:
+    - "gh search issues --repo typelevel/cats-effect (2026-12-15): 'IOLocal update throws', 'IOLocal exception', 'IOLocal modify exception', 'IO.Local exception', 'IOLocal hang', 'IOLocal lens throw', 'IOLocal error': 0 results"
+    - "gh search prs --repo typelevel/cats-effect (2026-12-15): 'IOLocal update throws', 'IOLocal exception': 0 results"
+    - "gh search issues --repo typelevel/cats-effect 'IOLocal' (11 results, read): none is about an exception in the function (#3100 race context, #4687 syncStep, #3385, #2117, #2178 and others are about propagation and APIs)"
+lean:
+  property: CatsEffectInLean.Props.Phase8.IOLocalThrow.updateErrorValue, CatsEffectInLean.Props.Phase8.IOLocalThrow.modifyErrorValue
+  theorem: CatsEffectInLean.Proofs.Phase8.IOLocalThrow.updateErrorValue_refuted, CatsEffectInLean.Proofs.Phase8.IOLocalThrow.modifyErrorValue_refuted
+  registry: CatsEffectInLean/Registry.lean (core.IOLocal.update.errorValue, core.IOLocal.modify.errorValue, refuted)
+  run: "Proofs/Phase8/IOLocalThrow.lean: root IOLocal(3).flatMap(l => l.update(f)) (resp. modify), f = _ => throw UserError(5); one fiber, FIFO, fuel 100, kernel: the run stops uncaught UserError(5) (Model/Step.lean, .local: no try), not Errored."
+  fixed_twin: "fixedOp (update = get.map(f).flatMap(set), modify likewise): Errored(UserError(5)) on the same input; with a returning f the mirror and the twin give the same result (kernel runs)."
+  wrong_functions: "wrong_err, wrong_skip, wrong_fatal, wrong_cancel: an update that always raises, never calls f, always throws a fatal error or always cancels does not meet the statement (each refuted, kernel)."
+  ordinary_inputs: "The trigger (a throwing function) is ordinary user code, not an exotic input. The returning case alone is not stated as a separate entry; the difftest covers it (IOLocal parts, all agree)."
+  found_by: "Phase 8 batch 8.9 (track N4), source reading of IOFiber case 22 (no try) against the other cases; then the model (Model/IOLocal.lean, difftest) and the reproducer."

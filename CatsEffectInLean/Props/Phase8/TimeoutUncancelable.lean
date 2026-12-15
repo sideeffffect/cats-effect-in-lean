@@ -56,8 +56,16 @@ Why the summary and not the whole observation: the run stops when the root has a
 `timeoutTo`, fibers that `body` started can run between the end of the source fiber and the end
 of the root (the root is resumed by a callback task); without `timeoutTo` the root ends in the
 same task as `body`. So emitted values, `Ref` cells and reports of escaped fibers can differ by
-the observation cut, not by `timeoutTo`. For the same reason `fatal`, `uncaught` and `aborted`
-summaries are not compared (a fatal error of an escaped fiber).
+the observation cut, not by `timeoutTo`. For the same reason `SourceOutcome` does not compare
+`fatal`, `uncaught` and `aborted` summaries (a fatal error of an escaped fiber).
+
+Third part (batch 8.9, track N4, review batch 28 C2): a `timeoutTo` that always throws a fatal
+error met the first two parts. So the statement also says: if the input is plain (`PlainInput`:
+the body and every program that user code returns contain no fatal `Error`, no `Local` and no
+library closure except the body of `IO.never`, and no user call throws a fatal error), the run
+does not end `fatal` or `uncaught`. A correct `timeoutTo` adds no fatal error and no `Local`.
+`aborted` is a model stop (an unsupported constructor or an ill-typed runtime call), not a Scala
+behaviour, so it is not in the third part.
 
 No other hypothesis. The model has only finite durations (`Nat`, the `Sleep` unit): `handleDuration`
 (`GenTemporal.scala:316-323`) takes the finite branch. `IO.sleep(d)` with `d = 0` is `IO.cede`
@@ -205,6 +213,54 @@ def SourceOutcome (env : UserEnv) (k : Nat) (o : Obs) : Prop :=
   isRootResult o.summary = true →
     ∃ o', outcomes {} counterMaskModel env (rootSrc k) o' ∧ resultKey o'.summary = resultKey o.summary
 
+/-- A function reference that a plain user program may hold: user code (even id) or a runtime
+closure. -/
+def plainFn : Fn → Bool
+  | .user id => id % 2 == 0
+  | .rt _ => true
+
+/-- A plain user program (batch 8.9, track N4, review batch 28 C2): it contains no fatal `Error`,
+no `Local` (`IO.scala:2318-2321`; its function runs with no `try`, so any throw is uncaught,
+`IOFiber.scala:1058-1063`), and no library closure, except the body of `IO.never` in its
+`IOCont` (`Timeout.neverIO`, `IO.scala:1560`). Library closures are left out because the model
+calls a library closure with an argument of the wrong type by a fatal error (the model's
+ill-typed marker, code `999999`); in Scala the types forbid this call. -/
+def plainIO : IO → Bool
+  | .error t => t.isNonFatal
+  | .delay f => plainFn f
+  | .map a f => plainIO a && plainFn f
+  | .flatMap a f => plainIO a && plainFn f
+  | .attempt a => plainIO a
+  | .handleErrorWith a f => plainIO a && plainFn f
+  | .onCancel a b => plainIO a && plainIO b
+  | .uncancelable f => plainFn f
+  | .unmaskRunLoop a _ _ => plainIO a
+  | .ioCont f => plainFn f || f == Timeout.TLam.neverBody.fn
+  | .start a => plainIO a
+  | .racePair a b => plainIO a && plainIO b
+  | .evalOn a _ => plainIO a
+  | .blocking _ f => plainFn f
+  | .local _ => false
+  | _ => true
+
+/-- The output of a plain user call: no fatal throw, and a returned program is plain. -/
+def plainOut : UserOut → Bool
+  | .throw e => e.isNonFatal
+  | .prog p => plainIO p
+  | .ret _ => true
+
+/-- Ordinary user input for the fatal part of `timeoutToUncancelableNoFallbackPos`: the body is
+plain, and no user call (even id) throws a fatal error or returns a program that is not plain.
+User code can still raise non-fatal errors, cancel itself, start fibers, sleep and never end. -/
+def PlainInput (env : UserEnv) (body : IO) : Prop :=
+  plainIO body = true ∧ ∀ (id : Nat) (a : Val) (v : View), id % 2 = 0 → plainOut (env.callV id a v).out = true
+
+/-- The summaries of a fatal error (`onFatalFailure`, `IOFiber.scala:1597`) or an uncaught
+exception (`Local`). -/
+def isFatalOrUncaught : Summary → Bool
+  | .fatal _ | .uncaught _ => true
+  | _ => false
+
 /-- `IO.scala:840` / `:807` (module doc): the fallback of `timeoutTo` on an uncancelable source
 is never evaluated. -/
 def timeoutToUncancelableNoFallback : Prop :=
@@ -218,7 +274,10 @@ def timeoutToUncancelableNoFallback : Prop :=
 
 /-- Positive durations (ordinary inputs), with both halves of the Scaladoc (batch 8.8 track N3,
 review batch 27 C2): the fallback is never evaluated (`IO.scala:840`, token `0`), and the result is
-the source's outcome (`IO.scala:833-835`, `SourceOutcome`). -/
+the source's outcome (`IO.scala:833-835`, `SourceOutcome`). Third part (batch 8.9 track N4, review
+batch 28 C2): if the input is plain (`PlainInput`: no user call throws a fatal error), the run does
+not end `fatal` or `uncaught`. `SourceOutcome` does not compare these summaries (observation cut),
+so without the third part a `timeoutTo` that always throws a fatal error met the statement. -/
 def timeoutToUncancelableNoFallbackPos : Prop :=
   ∀ (env : UserEnv) (k : Nat) (body : IO) (d : Nat) (o : Obs),
     0 < d →
@@ -227,6 +286,7 @@ def timeoutToUncancelableNoFallbackPos : Prop :=
     IOI.Lam.constProg env k body →
     WellFormed tlib [] env (root k d) →
     outcomes {} counterMaskModel env (root k d) o →
-    o.refs[0]? = some (.nat 0) ∧ SourceOutcome env k o
+    o.refs[0]? = some (.nat 0) ∧ SourceOutcome env k o ∧
+      (PlainInput env body → isFatalOrUncaught o.summary = false)
 
 end CatsEffectInLean.Props.Phase8.TimeoutUncancelable

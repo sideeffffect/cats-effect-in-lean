@@ -185,12 +185,26 @@ Raw: [track N3 notes](../../raw/project-decisions/2026-12-15-phase8-track-n3-not
 |---|---|---|
 | C2 | restate `core.IO.timeoutTo.uncancelableNoFallback.pos` with "will return the source's outcome" (`IO.scala:833-835`) | done: token `0` and `SourceOutcome` (summary of the source alone, handle names erased); kernel wrong functions always error, never run the source, never return; still **open** |
 | N1, N2 | citation slips (`IO.scala:840`, `GenTemporal.scala:86`, `:121`, `IO.scala:833-834`) in Lean, registry, CE-0143, reproducer, `Probe.scala`; review-27 duplicate queries | done (raw notes are not edited; the N2 raw note keeps the old numbers) |
-| D1 | `Deferred`: complete true exactly once, every waiting `get` woken with the value (`Deferred.scala:32-40`, `:246-249`); `AsyncDeferred` twin | **open** (`core.IODeferred.completeOnceWakesAll`); no counterexample in the model or the real library (both implementations) |
+| D1 | `Deferred`: complete true exactly once, every waiting `get` woken with the value (`Deferred.scala:33-41`, `:246-249`); `AsyncDeferred` twin | **open** (`core.IODeferred.completeOnceWakesAll`); no counterexample in the model or the real library (both implementations) |
 | G1 | `io.guarantee(f) <-> IO.unit.bracket(_ => io)(_ => f)` (`IO.scala:490`) | **open** (`core.IO.guarantee.unitBracket`); no counterexample in the model or the real library |
 
 Details: [Queue and timeout model](../cats-effect/queue-model.md) (C2), [Deferred model](../cats-effect/deferred-model.md) (D1), [guarantee and bracket model](../cats-effect/bracket-model.md) (G1). Smoke and real-library counts: the raw note.
 
 Review batch 28 ([review](../../review/2026-12-15-review-batch-28.md)): `.pos` (restated) HOLLOW, narrow: a `timeoutTo` that always throws a fatal error meets it (`fatal`/`uncaught`/`aborted` summaries are not compared); fix before any proof (C2). `core.IODeferred.completeOnceWakesAll` FAITHFUL (open; citation `Deferred.scala:33-41`). `core.IO.guarantee.unitBracket` FAITHFUL (open; `WellFormed f` is a type invariant). Review 27 C2 closed in its letter, N1/N2 fixed. Batch 8.8 gate PASS on C1–C3.
+
+## Batch 8.9, track N4: review 28 C2, new candidates, fourth round (2026-12-15)
+
+Raw: [track N4 notes](../../raw/project-decisions/2026-12-15-phase8-track-n4-notes.md). Areas with low coverage: `Resource` combinators, `IO.race`/`both` cancel paths, `Ref`/`IOLocal`, `Dispatcher`/`Supervisor`.
+
+| # | Candidate or task (source) | Outcome |
+|---|---|---|
+| C2 | `.pos`: an always-fatal `timeoutTo` met it (review 28) | third conjunct `PlainInput env body → isFatalOrUncaught o.summary = false`; kernel `fatalCall_breaks`, `uncaughtCall_breaks`; tosmoke 0 fatal in 225,123 plain runs; still **open** |
+| D1 | citation `Deferred.scala:33-41` (Lean, registry, wiki) | done |
+| L1 | `IOLocal#update`/`modify`: an exception of the function (twin `Ref#update`; run-loop invariant) | **CE-0144** refuted: `Local` has no `try` (`IOFiber.scala:1061`), the fiber is dropped, `attempt`/`guarantee`/`timeout` hang; reproduced on v3.7.1 and series/3.x |
+| R1 | `Resource.race` cancels the winner when the loser self-cancels | same as `GenSpawn#race` (deliberate since 3.5); not stated |
+| R2 | `Resource.start` fiber state protocol, `memoizedAcquire` | read; no defect found; not stated |
+
+L1 details: [IOLocal model and CE-0144](../cats-effect/iolocal-model.md). C2 details: [Queue and timeout model](../cats-effect/queue-model.md).
 
 ## Gotchas
 
@@ -206,6 +220,8 @@ Review batch 28 ([review](../../review/2026-12-15-review-batch-28.md)): `.pos` (
 - `WellFormed lib [] env (bracketCaseIO …)` is never true: `IO#bracketCase` names the library closure `_ => this` (odd id), and a library closure is available only if held (decision 58). A statement must not have it as a hypothesis (it is vacuous); state `WellFormed` of the user parts instead (track N, found by the satisfiability witness).
 - `twinsmoke` prints a family only at its end; the 4th argument runs one family (track N).
 - A one-sentence safety claim ("X never happens") alone fails the wrong-function test: "always error" meets it. Pair it with the result half of the same Scaladoc or name a companion (review batch 27).
+- A library closure that user code calls with an argument of the wrong type gives the model's ill-typed marker, a fatal error (`code 999999`). A "no fatal" claim must exclude library closures in user programs (`PlainInput`, track N4).
+- The run loop has one user-code call with no `try`: `Local` (`IOFiber.scala:1061`). Look for such gaps by comparing the `try` pattern over all cases of a run loop (track N4, CE-0144).
 - A model statement with a `Sleep` race cannot show real-time effects: the replay scheduler moves time only when nothing is ready, so a positive timer never fires before a ready fiber runs (track N2).
 - An exact-set tool (`twinsmoke`) is slow: about 7 min per 100 law samples at depth 3 (bound 3000).
 - Comparing two programs' results needs the names of runtime objects erased: a fiber handle in a result has another id when the other program allocates more fibers (track N3, `resultKey`).

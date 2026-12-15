@@ -290,6 +290,23 @@ New ops, each one `IO#` entry point. `"v":2`; a v2 op in a v0/v1 case is a decod
 - Lean side: `Prog.mrNew`, `mrVal i`, `mrFn i`, `mrAccess`, `mrSetter` (`i` = the mirror's operation index, `mrOpName i` the JSON name); lambdas `mrHandle`, `mrUserFn`, `mrOut`, `mrAccK`; mirror `Std/MapRef.lean` (`factoryIO`, `opIO`); `Env.dispatchMR`. Library exception `IllegalArgumentException: Shards count should be greater than zero` (`mrNew` k 7, 8 with `n = 0`): `Prog.mrIaeCode`, `Replay.errText`, `drive.py` `LIB_EXNS`.
 - Fixed cases `cases/mapref.jsonl` (`cases/gen_mapref.py`, 109). Generator: `tpl_mr`, appended by `gen_case` with its own RNG (`p_mr`); keys 0-3 only (the mirror of the immutable `Map` object identity is exact for at most 4 keys in one map). See [MapRef model](../cats-effect/mapref-model.md).
 
+### Format v2 ops of track N4, batch 8.9 (Phase 8; same version, same `checkNoV2` gate)
+
+`IOLocal[Val]` (`cats.effect.IOLocal`).
+
+| op | fields | term |
+|----|--------|------|
+| `localNew` | `v` | `IOLocal(⟦v⟧).map(l => local(h.newLocal(l)))` |
+| `localGet`, `localReset`, `localGetAndReset` | `l` | `localOf(⟦l⟧).<op>` |
+| `localSet`, `localGetAndSet` | `l`, `v` | `localOf(⟦l⟧).<op>(⟦v⟧)` |
+| `localUpdate`, `localModify` | `l`, `fn` | `localOf(⟦l⟧).<op>(s => call(fn, s))`; `modify` results must be pairs |
+
+- Unit results (`set`, `reset`, `update`) map to `unit`.
+- Value `{"t":"local","id":n}` (output only); a literal is a decode error. Type `('local', A)` in `typecheck.py`.
+- An exception of `fn` leaves the run loop (CE-0144). The Scala harness records it (`noteEscape`, also in `WorkerThread`-style task runs); the replay stops with outcome `{"t":"uncaught","code":n}` (or `"exn"`) after that step. Lean: `Summary.uncaught` (`Replay.summaryJson`).
+- Lean side: `Prog.localNew`, `Prog.localOp i` (`i` = `IOLocal.opIO` index, `localOpNames`); lambdas `localHandle`, `localPureFn`; mirror `Model/IOLocal.lean`; `Env.dispatch` decodes `IOLocal.LL` ids first.
+- Generator: `tpl_local`, appended by `gen_case` with its own RNG (`p_local`, name base 150000): parent ops, 0-2 started fibers (copied state), joins or cancels, a final `get`; `fn` 3 (raise) rarely. See [IOLocal model](../cats-effect/iolocal-model.md).
+
 ## User function table
 
 `call(fn, v)` first emits `{"ev":"call","fn":fn,"arg":v}`, then applies the function. Lean must implement the same table.
@@ -343,7 +360,7 @@ Input line: `{"v":1,"id":"…","mode":"replay","choices":[…],"maxSteps":n,"run
 
 Output line: `{"v":0,"id","mode","outcome","trace","steps","time","schedule","fifoFrom","fibers","pending","failures"}`.
 
-- `outcome`: `succeeded`/`errored`/`canceled` of the root, or `blocked`, `fuel`, `inconclusive`.
+- `outcome`: `succeeded`/`errored`/`canceled` of the root, or `blocked`, `fuel`, `inconclusive`, `uncaught` (an exception left a run loop, track N4).
 - `schedule`: replay: list of `{"step","ready","pick"|"cancel","task"}` and `advance` entries; testcontrol: `{"seed":n}`.
 - `fibers`: fiber handle → task label. `pending`: ready tasks + timers left at the end (a leak signal). `failures`: `reportFailure` calls.
 - A bad line gives `{"v":0,"id":…,"error":"decode: …"}`.
@@ -401,3 +418,4 @@ Code: `tools/Difftest/` (`lean_lib Difftest`, `lean_exe cediff`). It is test cod
 - [Agent workflow and review protocol](agent-workflow.md)
 - [Semaphore and Mutex model](../cats-effect/semaphore-mutex-model.md)
 - [MapRef model](../cats-effect/mapref-model.md)
+- [IOLocal model](../cats-effect/iolocal-model.md)

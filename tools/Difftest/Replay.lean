@@ -346,6 +346,11 @@ def summaryJson (hOf : Ren) : Summary → Json
   | .done .canceled => Json.mkObj [("t", "canceled")]
   | .blocked => Json.mkObj [("t", "blocked")]
   | .taskLimit => Json.mkObj [("t", "fuel")]
+  -- Phase 8, track N4: an exception left the run loop (`Local`); the Scala runner stops there too
+  | .uncaught e =>
+    match userCodeV? e with
+    | some c => Json.mkObj [("t", "uncaught"), ("code", toJson c)]
+    | none => Json.mkObj [("t", "uncaught"), ("exn", .str (errText e))]
   | s => Json.mkObj [("t", .str s!"model:{(repr s).pretty}")]
 
 /-- The fields of the output line that the driver compares (all of the Scala replay fields). -/
