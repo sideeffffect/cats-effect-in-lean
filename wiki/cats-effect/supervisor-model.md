@@ -1,7 +1,7 @@
 # Supervisor model
 
 > Sources: Cats Effect v3.7.1 (`std/.../Supervisor.scala`, `kernel/.../Resource.scala:156-208`, `:849-920`, `kernel/.../Sync.scala:38-39`, `std/.../Dispatcher.scala:254`); cats-core 2.13.0 (`list.scala`, `Chain.scala:1190-1234`, `Parallel.scala:296-299`, `Foldable.scala:603-604`, `Traverse.scala:299-309`); own Lean, difftest and smoke runs, 2026-11-25
-> Raw: [Track V notes](../../raw/cats-effect/2026-11-25-track-v-supervisor-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track S notes](../../raw/project-decisions/2026-12-15-phase8-track-s-notes.md), [review batch 24 notes](../../raw/project-decisions/2026-12-15-review-batch-24-notes.md)
+> Raw: [Track V notes](../../raw/cats-effect/2026-11-25-track-v-supervisor-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track S notes](../../raw/project-decisions/2026-12-15-phase8-track-s-notes.md), [review batch 24 notes](../../raw/project-decisions/2026-12-15-review-batch-24-notes.md), [Phase 8 track P4 notes](../../raw/project-decisions/2026-12-15-phase8-track-p4-notes.md)
 
 ## Overview
 
@@ -11,7 +11,7 @@ Phase 7, batch 7.2, track V. Mirror of `std.Supervisor` with `F = IO`: both stat
 
 | File | Content |
 |---|---|
-| `Std/Supervisor.lean` | Mirror: `SLam` closures, descriptors `D`, `useIO` (factory + `use`), `superviseIO`, `dispatch`/`env`; variants 1-12 (wrong functions) |
+| `Std/Supervisor.lean` | Mirror: `SLam` closures, descriptors `D`, `useIO` (factory + `use`), `superviseIO`, `dispatch`/`env`; variants 1-13 (wrong functions) |
 | `Props/Phase7/Supervisor.lean` | Harness (`HLam`), seven statements `supXV v` |
 | `Proofs/Phase7/SupervisorWitness.lean` | Witnesses, wrong-function and battery theorems (kernel, about 4.5 min, 2.5 GB) |
 | `Proofs/Phase7/SupervisorRestartWitness.lean` | Variant 11 (restart ignores its flags) breaks `noLeak`, kernel; v3.7.1 on the same input; `TwinChecks`, not in the default build (3 min, 5 GB) |
@@ -53,7 +53,7 @@ Harness: `Supervisor.use(s => save s; supervise the root children; b.attempt)`, 
 | Entry | Claim | Wrong variants (kernel) |
 |---|---|---|
 | `std.Supervisor.noLeak` | done root ⇒ no child runs user code | 7; 11 (`SupervisorRestartWitness.noLeak_v11`, twin-check job, 3 min, 5 GB) |
-| `std.Supervisor.closedNoRun` | keyed run `runK`: a rejected `supervise` call ⇒ its child never ran (one key per call); done `Succeeded` ⇒ every late child flagged | 9 |
+| `std.Supervisor.closedNoRun` | keyed run `runK`: a rejected `supervise` call ⇒ its child never ran (one key per call); done `Succeeded` ⇒ every late child flagged | 9 (part 2); 13 (part 1) |
 | `std.Supervisor.runsOnce` | no restart: ≤ 1 start, ≤ 1 finalizer run per child | 4 |
 | `std.Supervisor.awaitJoins` | `aw = true`, flat, pure: done `Succeeded(())`, every child status 2 | 1, 3, 5, 12 |
 | `std.Supervisor.noDeadlock` | pure programs, any nesting: never blocked | 2, 6 |
@@ -95,7 +95,8 @@ Review batch 23, C2. The harness has a keyed mode, used only by statement 2.
 - Kernel (`SupervisorWitness`, 4:50, 2.5 GB): `closedNoRun_sat` (a late call is rejected and never runs), `closedNoRun_sat_accepted` (an accepted call: `runsC 0 = 1`), `closedNoRun_v9` (breaks part 2).
 - `supsmoke 6000 11000000 v0`: 0 violations of all 7 statements. The old form fails in 13 runs, the same 13 seeds as track R. On each of the 13 seeds the keyed form holds.
 - Status: `open`. It counts as HOLLOW until the next review judges the new statement.
-- Review batch 24: the keyed statement is FAITHFUL (open). The keyed arms equal the plain arms plus the cells 5 and 6; a restart keeps the key (it is a field of `srcK s j n`). Part 2 breaks by kernel (`closedNoRun_v9`). Part 1 breaks only by reading: a `supervise` that runs `fa` without the `insertResult` gate (`SV:304-311`) starts the child, then raises. No mirror variant does this yet (review 24 N2).
+- Review batch 24: the keyed statement is FAITHFUL (open). The keyed arms equal the plain arms plus the cells 5 and 6; a restart keeps the key (it is a field of `srcK s j n`). Part 2 breaks by kernel (`closedNoRun_v9`). Part 1 breaks only by reading: a `supervise` that runs `fa` without the `insertResult` gate (`SV:304-311`) starts the child, then raises. No mirror variant did this (review 24 N2; variant 13 since batch 8.5).
+- Batch 8.5, track P4 (review 24 N2): variant 13 has no `insertResult` gate (`SV:304-311`): in the `checkRestart = None` branch the child runs `fa` at once, also when `add` then rejects the call. `closedNoRun_v13 : ¬ supClosedNoRunV 13` by kernel: late call 0, schedule `csV13` (37 × `pick 0`, `preempt`, `pick 1`), `rejectedC 0 = 1` and `runsC 0 = 1`. With schedule `[]` the late child never runs, so the schedule needs the preemption. The same schedule on v3.7.1 keeps `runsC 0 = 0` (`closedNoRun_v13_sched_v0`). `SupervisorWitness` now builds in 6:11.
 - N7 (`supNoLeak` shares the status cell of child `j` between calls) is not changed. The keyed mode can serve a restatement later.
 
 ## See Also

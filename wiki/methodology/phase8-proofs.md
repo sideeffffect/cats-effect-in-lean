@@ -1,7 +1,7 @@
-# Phase 8 tracks P, P2 and P3: settling open entries by proof (2026-12-14)
+# Phase 8 tracks P, P2, P3 and P4: settling open entries by proof (2026-12-14)
 
-> Sources: Lean model and proofs (`Proofs/Phase8/SyncHandoff*.lean`, `SingleFiber*.lean`, `SeqEnv.lean`, `SymRun.lean`, `MutexSeqSpec.lean`, `SemSeqSpec.lean`, `ACEnv.lean`, `SymRunAC.lean`, `ACSeq*.lean`), `spikes/mutex-seq/MutexSeqCheck.scala`, `spikes/sem-seq/SemSeqCheck.scala`, `spikes/atomiccell-seq/AtomicCellSeqCheck.scala`, Cats Effect v3.7.1 `std/shared/src/main/scala/cats/effect/std/Queue.scala:139-148, :274-290, :347-353`, the real-library check `spikes/sync-handoff/HandoffCheck.scala`
-> Raw: [Review batch 24 notes](../../raw/project-decisions/2026-12-15-review-batch-24-notes.md), [Track P3 AtomicCell proof notes](../../raw/project-decisions/2026-12-15-phase8-track-p3-atomiccell-proof-notes.md), [Track P2 Mutex proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p2-mutex-proof-notes.md), [Track P2 Semaphore proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p2-semaphore-proof-notes.md), [Track P ranking](../../raw/project-decisions/2026-12-14-phase8-track-p-ranking.md), [Track P proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md)
+> Sources: Lean model and proofs (`Proofs/Phase8/SyncHandoff*.lean`, `SingleFiber*.lean`, `SeqEnv.lean`, `SymRun.lean`, `MutexSeqSpec.lean`, `SemSeqSpec.lean`, `ACEnv.lean`, `SymRunAC.lean`, `ACSeq*.lean`, `MultiFiber.lean`), `spikes/mutex-seq/MutexSeqCheck.scala`, `spikes/sem-seq/SemSeqCheck.scala`, `spikes/atomiccell-seq/AtomicCellSeqCheck.scala`, Cats Effect v3.7.1 `std/shared/src/main/scala/cats/effect/std/Queue.scala:139-148, :274-290, :347-353`, the real-library check `spikes/sync-handoff/HandoffCheck.scala`
+> Raw: [Track P4 notes](../../raw/project-decisions/2026-12-15-phase8-track-p4-notes.md), [Review batch 24 notes](../../raw/project-decisions/2026-12-15-review-batch-24-notes.md), [Track P3 AtomicCell proof notes](../../raw/project-decisions/2026-12-15-phase8-track-p3-atomiccell-proof-notes.md), [Track P2 Mutex proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p2-mutex-proof-notes.md), [Track P2 Semaphore proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p2-semaphore-proof-notes.md), [Track P ranking](../../raw/project-decisions/2026-12-14-phase8-track-p-ranking.md), [Track P proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md)
 
 ## Overview
 
@@ -69,6 +69,23 @@ Kernel facts behind this method: [Kernel evaluation](../lean/kernel-evaluation.m
 4. **Profiles.** `sym_run` takes a `Profile` (dispatch family and lemmas); `sym_run_ac` (`SymRunAC.lean`) is the profile of `envB` (`ACEnv.lean`, decoder copies with equality proofs `go_succP`, `go_libP`, `go_userP`).
 5. **Layout.** `ACSeqStep.Segs k` lists the segments of one implementation; `acSeqSpec_of_segs : Segs 0 → Segs 1 → acSeqSpec` (light). `ACSeqK0`, `ACSeqK1` (23 segments each) and `ACSeqSpec` are heavy modules (decision 69).
 
+## Track P4: the schedule lemma for any number of fibers (batch 8.5)
+
+`Proofs/Phase8/MultiFiber.lean`, `outcomes_of_spec`: every observation in `outcomesP` (all fuel, all `PChoice` lists) satisfies `Q` if a `Spec` holds. A `Spec` has two predicates and six obligations:
+
+- `run x t`: a good running state. `idle fs h`: a good world between two tasks (fiber table `fs`, heap `h`).
+- `init`: the world of `Sched.init` is good.
+- `step`: one iteration of a good running state, for all counters, is good (`GoodRes`): a good running state, or a good world after the task ends. Never `fatal`, `uncaught` or `aborted`.
+- `preempt`: a preemption (not at `EndFiber`) gives a good world.
+- `resume`: in a good world where the root has no outcome, each ready task is a fiber task, and its `resume` is good.
+- `done` and `blocked`: a halt satisfies `Q`. `blocked` also gives "no timers" (only the blocked halt needs it).
+
+The lemma does the scheduler part once: any ready task, any preemption, auto-yield, the end of a task, the halt checks. It does not count fibers.
+
+Non-vacuity: `sfSpec` builds a `Spec` from the hypotheses of `SingleFiber.outcomes_of_good`, and `outcomes_of_good_via_spec` proves the single-fiber lemma from the new one. Toolkit: `MStep` (`SingleFiber.Step` without `chkRun`), `goodRes_of_mStep`, `goodRes_of_mCStep`.
+
+Not done: a `Spec` instance for the queue harness (start one child, then join it). See [Limits](#limits).
+
 ## Real-library check
 
 `spikes/sync-handoff/HandoffCheck.scala` runs the same two programs on a FIFO executor (the schedule `[]`), for 225 element values and `null`.
@@ -97,7 +114,8 @@ Kernel facts behind this method: [Kernel evaluation](../lean/kernel-evaluation.m
 ## Limits
 
 - The fixed-run method needs one closed run. The track P2/P3 method covers scripts of any length over all schedules, but only for one fiber (user code as a behaviour table is fine, track P3).
-- The queue-family `seqSpec` harnesses run the script in a child fiber that the root starts and joins (`runs k [s] [] (.join [0])`). Two fibers are live, so the single-fiber lemma does not apply. Missing: a two-fiber schedule lemma for start-then-join; then per family the ScalaQueue state invariant (Concurrent), the ring-buffer invariant (Async), the BankersQueue lemma (Dequeue), the binomial-heap invariant for an order total only on the offered elements (PQueue). `std.Queue.twinSeq` needs both sides' `seqSpec` or a simulation. Correction (review batch 24, N3): the `seqSpec` of both sides is not enough. `SameResults` is `∀ o … → ∃ o' …` over `outcomesP` (`∃ fuel cs`), so each side also needs a halting run for every script (a progress lemma, as review 23 N1).
+- The queue-family `seqSpec` harnesses run the script in a child fiber that the root starts and joins (`runs k [s] [] (.join [0])`). Two fibers are live, so the single-fiber lemma does not apply. Missing: a two-fiber schedule lemma for start-then-join; then per family the ScalaQueue state invariant (Concurrent), the ring-buffer invariant (Async), the BankersQueue lemma (Dequeue), the binomial-heap invariant for an order total only on the offered elements (PQueue). `std.Queue.twinSeq` needs both sides' `seqSpec` or a simulation. Correction (review batch 24, N3): the `seqSpec` of both sides is not enough. `SameResults` is `∀ o … → ∃ o' …` over `outcomesP` (`∃ fuel cs`), so each side also needs a halting run for every script (a progress lemma, as review 23 N1). Track P4 (batch 8.5) proved the generic lemma (`MultiFiber.outcomes_of_spec`). Still missing: the `Spec` instance for start-then-join. It needs predicates for the product of the root's join-protocol states and the child's script families, a frame for the shared heap fields (`conts`, `handles`, `trace`, `ready`; the child's blocking paths allocate conts and handles), the join callback of the child's `done` (cont `initial` → result; `waiting` → wake), and `sym_run` support for two-fiber states (`MStep`). A tiny program (child `pure 7`, root joins) has 247 reachable states over all `PChoice` lists, all `done (succeeded (ocSucceeded 7))`.
+- `std.Queue.twinSeq`, unbounded pair: `ruleOf` gives `block intMax` to `unboundedForConcurrent`. A script with 2^31 - 1 offers or more blocks on the Concurrent side in the model and not on the Async side. Not a bug record: a refutation needs the progress lemma, and a Scala reproducer needs about 2^31 elements.
 - Review batch 22: FAITHFUL (proven). The schedule `[]` encodes the documented precondition (the partner already waits); the row is one scenario (FIFO schedule, one partner, no cancel), as review batch 14 N1. Wrong functions (`tryTake` drops, `tryOffer` always `false`, `tryOffer` drops) break it (batch 14, kernel); a deadlock is a result and breaks it too; only a queue that never stops satisfies the "run that stops" form.
 - The generated files are large (0.8 MB and 1.0 MB). Regenerate them with the two scripts; the output is byte-identical.
 
@@ -111,4 +129,5 @@ Kernel facts behind this method: [Kernel evaluation](../lean/kernel-evaluation.m
 - [Registry and audit](registry-and-audit.md)
 - [Review batch 22](../../review/2026-12-14-review-batch-22.md)
 - [Review batch 23](../../review/2026-12-14-review-batch-23.md): both track P2 rows FAITHFUL (proven; one fiber, no user code); the `SeqEnv` decoder copies have equality proofs (`BP.callP_eq`, `MP.callP_eq`, `go_succP`, `go_libP`), so they are not a second model
+- [Supervisor model](../cats-effect/supervisor-model.md) (track P4: variant 13)
 - [Review batch 24](../../review/2026-12-15-review-batch-24.md): `std.AtomicCell.seqSpec` FAITHFUL (proven; one fiber, user code = behaviour table); segment hypotheses come from the split of `stepSpec`; the `twinSeq` plan needs a halting run per side (N3)
