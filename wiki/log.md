@@ -762,3 +762,7 @@
 ## [2026-12-15] ingest | Phase 8 batch 8.6 start
 - Added: raw/project-decisions/2026-12-15-phase8-batch6-start.md (decisions 82–83)
 - Updated: methodology/project-plan.md (batch 8.5 gate PASS on C1; Phase 8 gate PASS on C1–C3; batch 8.6 = tracks Q and N)
+
+## [2026-12-15] ingest | Phase 8 batch 8.6 track N: new candidates
+- Added: raw/project-decisions/2026-12-15-phase8-track-n-notes.md (7 candidates ranked; CE-0142; N4 smoke; vacuous WellFormed found)
+- Updated: methodology/phase8-search.md (track N section, gotchas), cats-effect/partraverse-model.md (CE-0142), cats-effect/bracket-model.md (guaranteeCase as unit.bracketCase), cats-effect/semantics.md (N3, N5 deliberate; CE-0142), index.md
