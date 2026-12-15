@@ -15,7 +15,9 @@ Checks:
    plus fuel outcomes below COV_MAX_STUCK.
 """
 
+import concurrent.futures
 import json
+import os
 import sys
 import tempfile
 import time
@@ -93,6 +95,9 @@ def check(cond, msg):
 
 def main():
     t0 = time.time()
+    # Each Scala run here is short (at most a few thousand cases), so the JIT start-up dominates:
+    # C1 only (no C2) needs about a third of the CPU time and gives the same output (difftest/run.sh)
+    os.environ.setdefault('DIFFTEST_JAVA_OPTS', '-XX:TieredStopAtLevel=1')
     # 1. type checker
     basic = [json.loads(x) for f in ('basic', 'syncstep', 'resource', 'queue', 'race', 'bracket', 'memoize', 'resuse', 'partraverse',
                                             'semaphore', 'latch', 'queue2', 'supervisor', 'mapref')
@@ -162,50 +167,58 @@ def main():
     b = gen.gen_cases(SEED, N)
     check([gen.dumps(c) for c in a] == [gen.dumps(c) for c in b], "generator is deterministic")
     check(gen.dumps(gen.gen_case(SEED, N // 2)) == gen.dumps(a[N // 2]), "case i does not depend on N")
-    v1cov = {op: sum(1 for c in a if drive._has_op(c['prog'], (op,))) / N for op in V1_OPS}
+    # the op names of each case, computed once (`op in drive.ops_of(p)` iff `drive._has_op(p, (op,))`)
+    a_ops = [drive.ops_of(c['prog']) for c in a]
+    v1cov = {op: sum(1 for ops in a_ops if op in ops) / N for op in V1_OPS}
     low = {op: f for op, f in v1cov.items() if f < (V1_MIN_TIMEOUTTO if op == 'timeoutTo' else V1_MIN)}
     check(not low, f"each format v1 op in >= {V1_MIN:.0%} of {N} cases (timeoutTo {V1_MIN_TIMEOUTTO:.1%}) {low}")
-    v2cov = {op: sum(1 for c in a if drive._has_op(c['prog'], (op,))) / N for op in V2_OPS}
+    v2cov = {op: sum(1 for ops in a_ops if op in ops) / N for op in V2_OPS}
     low2 = {op: f for op, f in v2cov.items() if f < V2_MIN}
     check(not low2, f"each format v2 op in >= {V2_MIN:.0%} of {N} cases {low2}")
     rt = sum(1 for c in a if 'runtime' in c) / N
     check(rt >= RUNTIME_MIN, f"small runtime thresholds in {rt:.0%} >= {RUNTIME_MIN:.0%} of {N} cases")
-    v2gcov = {op: sum(1 for c in a if drive._has_op(c['prog'], (op,))) / N for op in V2G_OPS}
+    v2gcov = {op: sum(1 for ops in a_ops if op in ops) / N for op in V2G_OPS}
     lowg = {op: f for op, f in v2gcov.items() if f < V2G_MIN}
     check(not lowg, f"each format v2 op of track G in >= {V2G_MIN:.0%} of {N} cases {lowg}")
-    v2mcov = {op: sum(1 for c in a if drive._has_op(c['prog'], (op,))) / N for op in V2M_OPS}
+    v2mcov = {op: sum(1 for ops in a_ops if op in ops) / N for op in V2M_OPS}
     lowm = {op: f for op, f in v2mcov.items() if f < V2M_MIN}
     check(not lowm, f"each format v2 op of track M in >= {V2M_MIN:.0%} of {N} cases {lowm}")
-    v2rcov = {op: sum(1 for c in a if drive._has_op(c['prog'], (op,))) / N for op in V2RES_OPS}
+    v2rcov = {op: sum(1 for ops in a_ops if op in ops) / N for op in V2RES_OPS}
     lowr = {op: f for op, f in v2rcov.items() if f < V2RES_MIN}
     check(not lowr, f"each format v2 op of track Res in >= {V2RES_MIN:.0%} of {N} cases {lowr}")
-    v2pcov = {op: sum(1 for c in a if drive._has_op(c['prog'], (op,))) / N for op in V2PT_OPS}
+    v2pcov = {op: sum(1 for ops in a_ops if op in ops) / N for op in V2PT_OPS}
     lowp = {op: f for op, f in v2pcov.items() if f < V2PT_MIN}
     check(not lowp, f"each format v2 op of batch 6.3 in >= {V2PT_MIN:.0%} of {N} cases {lowp}")
-    v2scov = {op: sum(1 for c in a if drive._has_op(c['prog'], (op,))) / N for op in V2S_OPS}
+    v2scov = {op: sum(1 for ops in a_ops if op in ops) / N for op in V2S_OPS}
     lows = {op: f for op, f in v2scov.items() if f < V2S_MIN}
     check(not lows, f"each format v2 op of track S (Semaphore, Mutex) in >= {V2S_MIN:.0%} of {N} cases {lows}")
-    v2lcov = {op: sum(1 for c in a if drive._has_op(c['prog'], (op,))) / N for op in V2L_OPS}
+    v2lcov = {op: sum(1 for ops in a_ops if op in ops) / N for op in V2L_OPS}
     lowl = {op: f for op, f in v2lcov.items() if f < V2L_MIN}
     check(not lowl, f"each format v2 op of track L in >= {V2L_MIN:.1%} of {N} cases {lowl}")
-    v2vcov = {op: sum(1 for c in a if drive._has_op(c['prog'], (op,))) / N for op in V2V_OPS}
+    v2vcov = {op: sum(1 for ops in a_ops if op in ops) / N for op in V2V_OPS}
     lowv = {op: f for op, f in v2vcov.items() if f < V2V_MIN}
     check(not lowv, f"each format v2 op of track V in >= {V2V_MIN:.1%} of {N} cases {lowv}")
-    v2acov = {op: sum(1 for c in a if drive._has_op(c['prog'], (op,))) / N for op in V2A_OPS}
+    v2acov = {op: sum(1 for ops in a_ops if op in ops) / N for op in V2A_OPS}
     lowa = {op: f for op, f in v2acov.items() if f < V2A_MIN}
     check(not lowa, f"each format v2 op of track A (AtomicCell) in >= {V2A_MIN:.1%} of {N} cases {lowa}")
-    v2mrcov = {op: sum(1 for c in a if drive._has_op(c['prog'], (op,))) / N for op in V2MR_OPS}
+    v2mrcov = {op: sum(1 for ops in a_ops if op in ops) / N for op in V2MR_OPS}
     lowmr = {op: f for op, f in v2mrcov.items() if f < V2MR_MIN}
     check(not lowmr, f"each format v2 op of track M (MapRef) in >= {V2MR_MIN:.0%} of {N} cases {lowmr}")
-    v2qcov = {op: sum(1 for c in a if drive._has_op(c['prog'], (op,))) / N for op in V2Q_OPS}
+    v2qcov = {op: sum(1 for ops in a_ops if op in ops) / N for op in V2Q_OPS}
     lowq = {op: f for op, f in v2qcov.items() if f < V2Q_MIN}
     check(not lowq, f"each format v2 op of track Q (Queue) in >= {V2Q_MIN:.0%} of {N} cases {lowq}")
 
     # 3 + 4. Scala runs: no generator bug, deterministic
     tcs = [gen.to_testcontrol(c, t) for c in a[:N // 2] for t in (1, 2)]
     cases = a + tcs
-    s1 = drive.run_scala(cases)
-    s2 = drive.run_scala(cases)
+    # the two Scala runs and the mock Lean run (section 5) are independent processes: run them at
+    # the same time
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        f2 = ex.submit(drive.run_scala, cases)
+        flo = ex.submit(drive.run_lean, f"{sys.executable} {HERE / 'mock_lean.py'}", cases)
+        s1 = drive.run_scala(cases)
+        s2 = f2.result()
+        lo = flo.result()
     probs = [(c['id'], drive.scala_problem(s1.get(c['id']))) for c in cases if drive.scala_problem(s1.get(c['id']))]
     check(not probs, f"{len(cases)} Scala runs: no decode error, TypeError, or hang {probs[:3]}")
     nd = [c['id'] for c in cases if s1[c['id']]['_raw'] != s2[c['id']]['_raw']]
@@ -215,8 +228,7 @@ def main():
 
     # 5. driver with a fake Lean side
     mock = f"{sys.executable} {HERE / 'mock_lean.py'}"
-    sample = cases
-    lo = drive.run_lean(mock, sample)
+    sample = cases  # `lo` is the mock run of `cases` above
     bins = {}
     for c in sample:
         b_, d = drive.compare(c, s1[c['id']], lo.get(c['id']))

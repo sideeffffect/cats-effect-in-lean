@@ -21,6 +21,7 @@ Examples:
 
 import argparse
 import collections
+import concurrent.futures
 import datetime
 import json
 import os
@@ -151,6 +152,15 @@ def run_scala(cases):
 
 def run_lean(lean_cmd, cases):
     return run_cmd(shlex.split(lean_cmd), cases, timeout_per_case=1.0, base_timeout=120)
+
+
+def run_both(cases, lean_cmd):
+    """`(run_scala(cases), run_lean(lean_cmd, cases))`, the two processes at the same time.
+    The two sides are independent processes, so the results are the same as one after the other."""
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
+        lo = ex.submit(run_lean, lean_cmd, cases)
+        s = run_scala(cases)
+        return s, lo.result()
 
 
 # --------------------------------------------------------------- comparing
@@ -368,8 +378,7 @@ def shrink(case, lean_cmd, field, max_rounds=200, log=None, bin_='mismatch'):
             break
         for j, c in enumerate(cands):
             c['id'] = f"{case['id']}~s{rnd}.{j}"
-        s = run_scala(cands)
-        lo = run_lean(lean_cmd, cands)
+        s, lo = run_both(cands, lean_cmd)
         ok = [c for c in cands if compare(c, s.get(c['id']), lo.get(c['id'])) == (bin_, field)]
         if not ok:
             break
@@ -530,8 +539,7 @@ def cmd_corpus(a):
         print("corpus: empty")
         return 0
     cases = [e['case'] for _, e in entries]
-    s = run_scala(cases)
-    lo = run_lean(a.lean, cases) if a.lean else None
+    s, lo = run_both(cases, a.lean) if a.lean else (run_scala(cases), None)
     fails = 0
     for (path, e), c in zip(entries, cases):
         so = s.get(c['id'])
