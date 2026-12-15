@@ -140,6 +140,9 @@ WEIGHTS = {
     # format v2 (Phase 8, track N4): an `IOLocal` scenario, appended by `gen_case` with its own RNG
     # (`p_local`), like `parTraverseN`. The weight scales the probability (`--boost`).
     'tpl_local': 1.0,
+    # format v2 (Phase 8, track N5): a resource whose `flatMap` function throws (`rThrow`),
+    # appended by `gen_case` with its own RNG (`p_res_throw`). The weight scales the probability.
+    'tpl_resThrow': 1.0,
 }
 
 # Other knobs (probabilities and ranges).
@@ -172,6 +175,7 @@ CONFIG = {
     'p_hs': 0.08,              # Phase 7, track H: append a Hotswap part (own RNG, see gen_case)
     'p_dq': 0.03,              # Phase 7, track D: append a Dequeue part (own RNG, see gen_case)
     'p_pq': 0.03,              # Phase 7, track D: append a PQueue part (own RNG, see gen_case)
+    'p_res_throw': 0.03,       # Phase 8, track N5: append an rThrow part (own RNG, see gen_case)
     'p_local': 0.03,           # Phase 8, track N4: append an IOLocal part (own RNG, see gen_case; small: selftest.py 60 s bound)
     'p_mr': 0.08,              # Phase 7, track M: append a MapRef part (own RNG, see gen_case)
     'p_par_traverse': 0.08,    # batch 6.3: append a `parTraverseN` part (own RNG, see gen_case)         # replay case gets a `runtime` field (auto-yield every few iterations)
@@ -1733,6 +1737,72 @@ class Gen:
         rest = {'op': 'rEval', 'e': {'op': 'seq', 'ps': [stop, self.prog(t, kenv, max(1, sk - 2), ctx)]}}
         return {'op': 'allocatedCase', 'res': {'op': 'rFlatMap', 'res': self.res_make(s, renv, sm, ctx), 'x': y, 'k': rest}}
 
+    @staticmethod
+    def res_pure_path(r):
+        """True if the `allocatedCase`/`fold` loop on `r` (empty stack) reaches a `Pure` with an
+        empty stack, or an `rThrow`, while Scala builds the term (no `Allocate`/`Eval` first)."""
+        op = r['op']
+        if op in ('rPure', 'rThrow'):
+            return True
+        if op == 'rFlatMap':
+            return Gen.res_pure_path(r['res']) and Gen.res_pure_path(r['k'])
+        return False  # rMake, rEval, rBoth (a `Bind` of an `Allocate`)
+
+    def res_make_done(self, t, env, size, ctx):
+        """`res_make` whose acquire always completes (`pure`, sometimes after a `cede`), so a
+        throwing `flatMap` function after it runs (track N5). The release stays arbitrary."""
+        m = self.res_make(t, env, size, ctx)
+        v = {'op': 'pure', 'v': self.atom(t, self.res_env(env))}
+        if self.r.random() < 0.3:
+            v = {'op': 'seq', 'ps': [{'op': 'cede'}, v]}
+        m['acq'] = v
+        return m
+
+    def res_throwing(self, env, size, ctx):
+        """`rFlatMap(first, x, rThrow(c))` (Phase 8, track N5, CE-0145): the `flatMap` function
+        throws. `first` reaches an `Allocate` or `Eval` first, so the throw happens at run time.
+        Often `first` is `make(..).flatMap(y => Resource.pure(y))` (a `Pure` frame after the
+        `Allocate`, the shape of `Resource#map`), or a `make` before the throwing part."""
+        renv = self.res_env(env)
+        s = self.small_type()
+        shape = self.pick([(3, 'make'), (2, 'map'), (2, 'any'), (1, 'nested')])
+        if shape == 'make':
+            first = self.res_make_done(s, renv, max(3, size - 1), ctx)
+        elif shape == 'map':
+            y = self.fresh('x', renv)
+            first = {'op': 'rFlatMap', 'res': self.res_make_done(s, renv, max(3, size - 1), ctx), 'x': y,
+                     'k': {'op': 'rPure', 'v': {'t': 'var', 'x': y}}}
+        elif shape == 'nested':
+            y = self.fresh('x', renv)
+            inner = self.res_throwing({**env, y: ('val', s)}, max(3, size - 2), ctx)
+            return {'op': 'rFlatMap', 'res': self.res_make_done(s, renv, max(3, size - 2), ctx), 'x': y, 'k': inner}
+        else:
+            first = self.g_res(s, renv, max(1, size - 1), ctx)
+            if self.res_pure_path(first):
+                first = {'op': 'rFlatMap', 'res': self.res_make_done(s, renv, 3, ctx), 'x': self.fresh('x', renv),
+                         'k': first}
+        return {'op': 'rFlatMap', 'res': first, 'x': self.fresh('x', renv), 'k': {'op': 'rThrow', 'code': self.code()}}
+
+    def tpl_res_throw(self, size):
+        """Phase 8, track N5: a resource with a throwing `flatMap` function, used by `use`,
+        `allocated`, `allocatedCase` or one side of `both` (CE-0145: `allocatedCase` skips the
+        release of the `make` before the throw; `use` and `both` release it)."""
+        env = {}
+        s = self.small_type()
+        res = self.res_throwing(env, size, {})
+        kind = self.pick([(3, 'rUse'), (3, 'rAllocated'), (2, 'allocatedCase'), (2, 'rBoth')])
+        x = self.fresh('x', env)
+        if kind == 'allocatedCase':
+            p = {'op': 'allocatedCase', 'res': res}
+        elif kind == 'rBoth':
+            other = self.res_make(s, env, 3, {})
+            a, b = (res, other) if self.r.random() < 0.5 else (other, res)
+            p = {'op': 'rUse', 'res': {'op': 'rBoth', 'a': a, 'b': b}, 'x': x,
+                 'k': {'op': 'pure', 'v': {'t': 'unit'}}}
+        else:
+            p = {'op': kind, 'res': res, 'x': x, 'k': self.prog(UNIT, {}, max(1, size // 3), {})}
+        return {'op': 'attempt', 'e': p} if self.r.random() < 0.5 else p
+
     def tpl_res_both(self, t, env, size, ctx):
         """rUse(rBoth(rMake(..), rMake(..)), x, k) (format v2, track Res). The release of one side
         often raises an error (the shape of CE-0020: the other side's release can be canceled)."""
@@ -2526,6 +2596,17 @@ def gen_case(seed, i, max_size=40, weights=None, config=None):
         g3 = Gen(lr2, weights, config)
         g3.names = 150000
         extra = g3.tpl_local()
+        prog = {'op': 'seq', 'ps': [prog, extra]}
+        check_prog(prog)
+    # Phase 8, track N5: append a resource with a throwing `flatMap` function. Own RNG, so the
+    # rest of the case does not change; the probability scales with the template weight. Name
+    # base 160000.
+    tr2 = random.Random(f"difftest-resthrow:{seed}:{i}")
+    if prog.get('op') != 'syncStep' and tr2.random() < g.c['p_res_throw'] * w['tpl_resThrow'] and \
+            case.get('maxSteps', 10000) > 5:
+        g3 = Gen(tr2, weights, config)
+        g3.names = 160000
+        extra = g3.tpl_res_throw(tr2.randint(3, 10))
         prog = {'op': 'seq', 'ps': [prog, extra]}
         check_prog(prog)
     case['prog'] = prog

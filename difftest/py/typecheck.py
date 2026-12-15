@@ -631,13 +631,19 @@ class Checker:
             return a
         if op == 'rFlatMap':
             a = self.res(r['res'], env)
-            return self.res(r['k'], {**env, r['x']: ('val', a)})
+            k = r['k']
+            if k.get('op') == 'rThrow':  # Phase 8, track N5: only as the k of an rFlatMap
+                c = k.get('code')
+                if not isinstance(c, int) or isinstance(c, bool) or not 0 <= c <= MAX_NAT:
+                    raise TypeErr(f"rThrow: code {c!r}")
+                return self.fresh()
+            return self.res(k, {**env, r['x']: ('val', a)})
         if op == 'rBoth':
             return ('pair', self.res(r['a'], env), self.res(r['b'], env))
         raise TypeErr(f"op {op!r} at a resource position")
 
 
-RES_OPS = ('rPure', 'rEval', 'rMake', 'rFlatMap', 'rBoth')
+RES_OPS = ('rPure', 'rEval', 'rMake', 'rFlatMap', 'rBoth', 'rThrow')
 MAX_LIMIT = 2**31 - 1
 
 

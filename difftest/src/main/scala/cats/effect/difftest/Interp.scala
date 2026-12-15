@@ -730,3 +730,5 @@ final class Interp(h: Harness):
     case Res.RMake(acq, x, rel) => Resource.make(run(acq, env))(a => run(rel, env + (x -> Bound.V(a))).void)
     case Res.RFlatMap(r0, x, k) => res(r0, env).flatMap(v => res(k, env + (x -> Bound.V(v))))
     case Res.RBoth(a, b) => res(a, env).both(res(b, env)).map { case (x, y) => VPair(x, y) }
+    // Phase 8, track N5: the `flatMap` function of the enclosing `RFlatMap` throws (CE-0145)
+    case Res.RThrow(c) => throw UserError(c)

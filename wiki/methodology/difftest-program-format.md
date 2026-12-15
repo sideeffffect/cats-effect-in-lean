@@ -307,6 +307,16 @@ New ops, each one `IO#` entry point. `"v":2`; a v2 op in a v0/v1 case is a decod
 - Lean side: `Prog.localNew`, `Prog.localOp i` (`i` = `IOLocal.opIO` index, `localOpNames`); lambdas `localHandle`, `localPureFn`; mirror `Model/IOLocal.lean`; `Env.dispatch` decodes `IOLocal.LL` ids first.
 - Generator: `tpl_local`, appended by `gen_case` with its own RNG (`p_local`, name base 150000): parent ops, 0-2 started fibers (copied state), joins or cancels, a final `get`; `fn` 3 (raise) rarely. See [IOLocal model](../cats-effect/iolocal-model.md).
 
+### Format v2 op of track N5, batch 8.10 (Phase 8; same version, same `checkNoV2` gate)
+
+| op | fields | term |
+|----|--------|------|
+| `rThrow` | `code` | only as `rFlatMap.k`: `I_R(res).flatMap(_ => throw UserError(code))` (the `flatMap` function throws; it does not return a `Resource`) |
+
+- `rThrow` anywhere else (root, `allocatedCase.res`, `rUse.res`, `rFlatMap.res`) is a decode error on both sides (Scala `Json.res(kPos)`, Lean `Pos.resK`).
+- Lean side: `Prog.rThrow`; `Translate.trRes` raises `TrErr.userThrow e` (not a type error); `allocatedCase`/`rUse` build sites turn a user `.error e` into `TrErr.ofErr e`; `Env.ofTr` re-raises it as the user's exception, so the model's `Bind` function throws (CE-0145). A throw while the root itself is built is a translate error.
+- Generator: `tpl_resThrow` (weight 1.0) appended by `gen_case` with its own RNG (`difftest-resthrow:{seed}:{i}`, `p_res_throw` 0.03, name base 160000): shapes: after `make`, after `map` (a `Pure` frame after the `Allocate`), nested, after any resource tree (a pure tree gets a `make` first); consumers `rUse`, `rAllocated`, `allocatedCase`, `rBoth`, half under `attempt`. `typecheck.py` accepts it only as `k`.
+
 ## User function table
 
 `call(fn, v)` first emits `{"ev":"call","fn":fn,"arg":v}`, then applies the function. Lean must implement the same table.

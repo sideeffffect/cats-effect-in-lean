@@ -258,6 +258,8 @@ inductive TrErr where
   | typeError
   /-- The model cannot express this op yet. -/
   | unsupported (op : String)
+  /-- Scala throws this user error while it builds the term (Phase 8, track N5: `rThrow`). -/
+  | userThrow (e : Err)
   deriving DecidableEq, Repr
 
 /-- What the model lacks for each unsupported op. Every op of formats v0 and v1 runs on the
@@ -470,6 +472,12 @@ def neverTerm (node : Nat) : IO := .ioCont (clo node .neverBody [])
 def TrErr.toErr : TrErr → Err
   | .typeError => typeErr
   | .unsupported _ => harnessErr
+  | .userThrow e => e
+
+/-- The inverse of `TrErr.toErr` for an error of a build-time call (a `Bind` function of a
+resource term): `TypeError`, the harness error, or a user error (`rThrow`). -/
+def TrErr.ofErr (e : Err) : TrErr :=
+  if e == typeErr then .typeError else if e == harnessErr then .unsupported "harness" else .userThrow e
 
 /-- The two source codes of a v2 combinator at `node` (`raceSrcA`, `raceSrcB`, with the
 snapshot); `Env.srcIO` rebuilds `I(a)` and `I(b)` from them. -/
@@ -619,9 +627,9 @@ def tr (R : Resource.REnv) : Prog → (node : Nat) → (env : List Val) → (vw 
     let res ← trRes R r (node + 1) env
     match Resource.allocatedCase R res with
     | .ok io => pure (.map io (clo node .allocFst []))
-    | .error _ => throw .typeError
+    | .error e => throw (TrErr.ofErr e)
   | .rPure _, _, _, _ | .rEval _, _, _, _ | .rMake _ _, _, _, _ | .rFlatMap _ _, _, _, _
-  | .rBoth _ _, _, _, _ =>
+  | .rBoth _ _, _, _, _ | .rThrow _, _, _, _ =>
     throw .typeError -- a resource node at an `IO` position: the decoder prevents this
   -- format v2 (track Res): `I_R(r).use(x => I(k))` = `r.fold(f, _.apply(_))`
   -- (`Resource.scala:207-208`, mirror `Model/ResourceUse.lean`). `fold` runs `loop` now; a `Pure`
@@ -635,7 +643,7 @@ def tr (R : Resource.REnv) : Prog → (node : Nat) → (env : List Val) → (vw 
     match (ResourceUse.foldLoop R.bind out (ResourceUse.OnOut.user (cloId node .ruUse env)).toVal
         ResourceUse.OnRel.apply.toVal Resource.loopFuel res []).2 with
     | .ok io => pure io
-    | .error _ => throw .typeError
+    | .error e => throw (TrErr.ofErr e)
   -- format v2 (batch 6.3): `IO.parTraverseN(n)(xs)(x => I(f)).map(list)` (`IO.scala:1593-1594`,
   -- mirror `Model/ParTraverse.lean`); the atoms are read now
   | .parTraverseN k xs _, node, env, _ => do
@@ -961,6 +969,8 @@ def trRes (R : Resource.REnv) : Prog → (node : Nat) → (env : List Val) → E
       (ResourceUse.bothRes (.nat (Clo.encode { node, lam := .rbA, vals := env }))
         (.nat (Clo.encode { node, lam := .rbB, vals := env })))
       (Clo.encode { node, lam := .rbPair, vals := [] }))
+  -- Phase 8, track N5: `throw UserError(c)` (`Interp.scala` `res`, `RThrow`)
+  | .rThrow c, _, _ => throw (.userThrow (userErr c))
   | _, _, _ => throw .typeError
 end
 

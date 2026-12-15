@@ -53,6 +53,9 @@ def processLine (line : String) : Json × Bool × Bool :=
       | .error .typeError =>
         (Json.mkObj (base ++ [kv "error" (.str "translate: TypeError while building the root term")]),
          false, false)
+      | .error (.userThrow _) =>
+        (Json.mkObj (base ++ [kv "error" (.str "translate: user throw while building the root term")]),
+         false, false)
       | .error (.unsupported op) =>
         (Json.mkObj (base ++ [kv "outcome" (.str "unsupported"), kv "size" .null, unsJ,
           kv "reason" (.str s!"{op}: {unsupportedReason op}")]), true, false)

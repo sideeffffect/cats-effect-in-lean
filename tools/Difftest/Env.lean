@@ -26,6 +26,7 @@ def ofTr : Except TrErr IO → DResult
   | .ok io => { base := { out := .prog io } }
   | .error .typeError => { base := { out := .throw typeErr } }
   | .error (.unsupported _) => DResult.harness
+  | .error (.userThrow e) => { base := { out := .throw e } }
 
 /-- Return a value. -/
 def ret (v : Val) (trace : List TraceEv := []) : DResult := { base := { out := .ret v }, trace }

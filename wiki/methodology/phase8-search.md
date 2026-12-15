@@ -206,6 +206,19 @@ Raw: [track N4 notes](../../raw/project-decisions/2026-12-15-phase8-track-n4-not
 
 L1 details: [IOLocal model and CE-0144](../cats-effect/iolocal-model.md). C2 details: [Queue and timeout model](../cats-effect/queue-model.md).
 
+## Batch 8.10, track N5: audit of user-code calls, new candidates, fifth round (2026-12-15)
+
+Raw: [track N5 audit](../../raw/project-decisions/2026-12-15-phase8-track-n5-audit.md) (every site, guarded or not); [track N5 notes](../../raw/project-decisions/2026-12-15-phase8-track-n5-notes.md).
+
+| # | Candidate or task (source) | Outcome |
+|---|---|---|
+| A1 | CE-0144 follow-up: every `IOFiber.runLoop` case, `SyncIO.runLoop`, continuations, `done`, `scheduleOnForeignEC` | only `Local` (`IOFiber.scala:1061`, CE-0144) calls user code with no `try`; `evalOn` with an `ExecutionContext` whose `execute` throws (not `RejectedExecutionException`) drops the fiber: exotic input, not filed |
+| A2 | std/kernel user calls: `SyncRef`, `LensRef`, `MapRef`, `IOLocal`, `Supervisor` restart, `Dispatcher` | guarded, or not reachable (`Supervisor.apply(await, checkRestart)` is `private[std]`) |
+| A3 | `Resource#allocatedCase`: `continue(head(b), ...)` is a strict argument before `.onCancel`/`.onError` (`Resource.scala:507-510`) | **CE-0145** refuted: a throwing `flatMap`/`map` function after `make` leaks the release on `allocated`, `Resource#attempt`, `Hotswap#swap`; `use` releases; reproduced on v3.7.1 and series/3.x, not on series/3.7.x (PR #4630) |
+| A4 | `IO#guaranteeCase`, `IO.bracketFull`: `finalizer(Outcome.canceled)` is built at once (`IO.scala:525`, `:1829`) | not filed: a release that throws for `Canceled` fails every call (deterministic); IO and kernel agree |
+
+A3 details: [Resource use model, CE-0145](../cats-effect/resource-use-both-model.md). Format: [rThrow](difftest-program-format.md).
+
 ## Gotchas
 
 - A kernel `decide` over an exact outcome set grows fast with `cede`s: the first CE-0141 witness (`cede >> raise`, a 3-`cede` continuation) went over 25 GB. A failing effect with no `cede` gave 430 states.
@@ -231,6 +244,7 @@ Review batch 29 ([review](../../review/2026-12-15-review-batch-29.md)): `.pos` *
 - A comparison that skips some summary kinds (`fatal`, `uncaught`, `aborted`) for an observation-cut reason leaves a wrong function that always ends in a skipped kind: check the wrong-function test once per skipped kind (review batch 28).
 - A free fuel variable in a run lemma (`f + 7`) needs one more fuel step than the halt (`runSchedState` matches on the fuel before it checks `halt`), and the elaborator's `rfl` on a long run needs a higher `maxHeartbeats` (track N3, `src7_nil`).
 
+- A strict argument in Scala (`continue(head(b), ...).onError(...)`) runs user code before the handler exists, even when the run loop catches the throw. Look for user calls in the arguments of a call that adds a handler (track N5, CE-0145).
 - An uncaught exception that stops the whole model run is a convention, not the real behaviour (the real runtime drops one fiber). A one-fiber refutation transfers; a claim about other fibers after the escape does not (review batch 29).
 
 ## See Also

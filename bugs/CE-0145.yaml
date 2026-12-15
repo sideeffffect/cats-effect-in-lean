@@ -1,0 +1,117 @@
+id: CE-0145
+title: "Resource#allocatedCase does not release an acquired resource when the next flatMap (or map) function throws: allocated, Resource#attempt, Hotswap#swap and the other allocatedCase users leak it"
+status: draft  # found in Phase 8 batch 8.10, track N5 (2026-12-15): CE-0144 follow-up audit; refuted in Lean; reproduced on v3.7.1 and series/3.x
+priority: medium
+kind: resource-leak
+area: kernel
+files:
+  - kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala:485-513  # allocatedCase, case Allocate: `poll(continue(head(b), tail, rel2)).onCancel(rel(..)).onError { .. }`
+  - kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala:507-510  # head(b) is evaluated before onCancel / onError exist
+  - kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala:518-523  # case Pure: loop(head(v), tail, release), also before the handlers of an earlier Allocate
+  - kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala:533-552  # allocated and its Scaladoc ("If the outer F fails ... the finalizers will be called")
+  - kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala:396-397  # map(f) = flatMap(a => Resource.pure(f(a))): f runs as head(b)
+  - kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala:156-196  # the twin interpreter fold (use): head(a) inside the use function of F.bracketFull
+  - kernel/shared/src/main/scala/cats/effect/kernel/MonadCancel.scala:449-454  # bracketFull: "we need to lazily evaluate `use` so that uncaught exceptions are caught"
+functions:
+  - Resource#allocatedCase, Resource#allocated, Resource#attempt, Resource#race, Resource#onCancel, Resource#guaranteeCase, Resource#evalOn, Resource.uncancelable, Hotswap#swap, NonEmptyHotswap#swap (all through allocatedCase)
+summary: >
+  `allocatedCase` interprets `Bind(Allocate(resource), f)` as
+  `F.uncancelable(poll => resource(poll).flatMap { case (b, rel) => poll(continue(head(b), tail,
+  rel2)).onCancel(rel(Canceled)).onError { case e => rel(Errored(e)) } })`. The argument
+  `continue(head(b), ...)` is evaluated first, so the user's `flatMap` function `head` runs before
+  `onCancel` and `onError` exist. If it throws a non-fatal exception, the run loop turns the
+  exception into the error of the `flatMap` (the error reaches the caller), but no handler calls
+  `rel`: the resource that was just acquired is never released. `map(f)` is
+  `flatMap(a => Resource.pure(f(a)))`, so a throwing `map` function after a `make` has the same
+  effect (the `Pure` frame runs `loop(head(v), ...)` in the same lambda). Every combinator built
+  on `allocatedCase` leaks: `allocated` (whose Scaladoc promises the finalizers on failure),
+  `Resource#attempt`, `race`, `onCancel`, `guaranteeCase`, `evalOn`, `Resource.uncancelable`,
+  `Hotswap#swap`. The other interpreter, `fold` (`use`, `both`), calls `head(a)` inside the `use`
+  function of `F.bracketFull` and releases; `flatMap(_ => Resource.raiseError(e))` also releases.
+likelihood: >
+  Medium. A `flatMap`/`map` function that throws is ordinary code: a constructor that validates its
+  argument (`require`), `Map#apply`, `.head`, a parser, a wrapper around a Java API that throws, for
+  example `Resource.make(open)(close).map(conn => new Client(conn))`. The leak is silent (only the
+  error is seen), and it happens only on the `allocatedCase` path: `use` is safe, but `allocated`
+  is common in test frameworks and in library code, and `Hotswap#swap`, `Resource#attempt`,
+  `race`, `timeout` also use it. A function that returns `Resource.raiseError` or
+  `Resource.eval(IO.raiseError(..))` is safe, so code in pure FP style is less exposed.
+maybe_intended: >
+  Unlikely. The Scaladoc of `allocated` promises the finalizers when the outer `F` fails; the twin
+  interpreter `fold` and `MonadCancel#bracketFull` defer the user call on purpose ("we need to
+  lazily evaluate `use` so that uncaught exceptions are caught within the effect runtime,
+  otherwise we'll throw here and the error handler will never be registered",
+  MonadCancel.scala:451-452), which is exactly the case here. The fix of #4627 (PR #4630, merged
+  into series/3.7.x on 2026-10-12, not in a release and not on series/3.x) changes the same line to
+  `(poll(F.unit) >> continue(head(b), tail, rel2)).onCancel(..).onError(..)`; because `>>` takes
+  its argument by name, it also removes this leak (the series/3.7.x snapshot does not reproduce).
+reproducer: reproducers/CE-0145/Repro.scala
+output:
+  # scripts/run_reproducers.sh CE-0145 (scala-cli), 2026-12-15
+  v3.7.1: |
+    (A) flatMap throws, allocated:     Left(Boom), released = false
+    (B) map throws, allocated:         Left(Boom), released = false
+    (C) flatMap throws, attempt.use:   Left(Boom), released = false
+    (D) flatMap throws, Hotswap.swap:  Left(Boom), released = false
+    (T1) twin use_:                    Left(Boom), released = true
+    (T2) twin raiseError, allocated:   Left(Boom), released = true
+    REPRODUCED CE-0145
+  # series/3.x = 3.7.1-89-de84c01 (publishLocal snapshot of origin/series/3.x de84c01f76; the
+  # kernel at origin/series/3.x head afba151302 differs only in two import lines, Resource.scala is
+  # the same as v3.7.1 in allocatedCase)
+  series/3.x: |
+    (A) flatMap throws, allocated:     Left(Boom), released = false
+    (B) map throws, allocated:         Left(Boom), released = false
+    (C) flatMap throws, attempt.use:   Left(Boom), released = false
+    (D) flatMap throws, Hotswap.swap:  Left(Boom), released = false
+    (T1) twin use_:                    Left(Boom), released = true
+    (T2) twin raiseError, allocated:   Left(Boom), released = true
+    REPRODUCED CE-0145
+  # series/3.7.x = 3.7.1-15-2f94201 (publishLocal snapshot with PR #4630): fixed as a side effect
+  series/3.7.x: |
+    (A) flatMap throws, allocated:     Left(Boom), released = true
+    (B) map throws, allocated:         Left(Boom), released = true
+    (C) flatMap throws, attempt.use:   Left(Boom), released = true
+    (D) flatMap throws, Hotswap.swap:  Left(Boom), released = true
+    (T1) twin use_:                    Left(Boom), released = true
+    (T2) twin raiseError, allocated:   Left(Boom), released = true
+    NOT REPRODUCED CE-0145
+expected: |
+  (A)-(D) give Left(Boom) and released = true, like the twins T1 and T2. The last line is then
+  NOT REPRODUCED CE-0145.
+promised_by:
+  - "Scaladoc of allocated (Resource.scala:537-538): 'If the outer `F` fails or is interrupted, `allocated` guarantees that the finalizers will be called.'"
+  - "Twin: the other interpreter fold (use, both; Resource.scala:156-196) calls head(a) inside the use function of F.bracketFull, so the release runs; MonadCancel#bracketFull (MonadCancel.scala:451-452) defers `use` for exactly this reason. Twin: flatMap(_ => Resource.raiseError(e)) releases."
+  - "Undisputed invariant: an acquired resource is released exactly once when the program that holds it fails (Resource.make Scaladoc: the release is the finalizer of the acquired value)."
+cause: >
+  Resource.scala:507 evaluates `continue(head(b), tail, rel2)` (strict argument of `poll`) before
+  `.onCancel` (:508) and `.onError` (:509-510) wrap it. A throw of `head(b)` (or of a later
+  `Pure` frame, :522-523, reached in the same call) leaves the lambda of
+  `resource(poll) flatMap { ... }` before the handlers exist.
+possible_fix: >
+  Defer the user call so that it runs inside the handlers, as `fold` does: for example
+  `(F.unit >> continue(head(b), tail, rel2))` or `F.defer(continue(...))` in place of
+  `continue(...)` at :507. PR #4630 (series/3.7.x, for #4627) already does this with
+  `poll(F.unit) >> continue(head(b), tail, rel2)`; porting that change to series/3.x and a release
+  removes the leak. The Lean fixed twin (`Proofs/Phase8/ResourceThrow.lean`, `fixedEnv`,
+  `fixedRoot`: `allocated` with the PR #4630 mirror `allocatedCaseFixed`) ends Errored(e) with the
+  release run on the same input.
+duplicates:
+  upstream: []
+  related:
+    - "typelevel/cats-effect PR #4630 (merged into series/3.7.x 2026-10-12, 'Fix #4627 resource early cancelation'): changes Resource.scala:507 for another reason; removes this leak as a side effect; not on series/3.x (afba151302) and not in a release"
+    - "typelevel/cats-effect issue #4627 (CE-0002 in this repository): Resource.eval cancelation point in allocatedCase; same function, different defect (no throw involved)"
+    - "typelevel/cats-effect PR #4128 (merged 2024-11-22): 'safer Resource.attempt which releases acquired resource(s) in case of error' (moves attempt to allocatedCase; the error case of this record is not covered)"
+  queries:
+    - "gh search issues --repo typelevel/cats-effect (2026-12-15): 'Resource flatMap throw release', 'Resource allocated exception leak', 'allocatedCase exception', 'Resource map throws finalizer', 'Resource release not called exception', 'allocated finalizer not run', 'Resource leak throw flatMap', 'Resource exception flatMap', 'Resource throw', 'exception in Resource', 'Resource map exception': 0 results"
+    - "gh search prs --repo typelevel/cats-effect (2026-12-15): 'allocatedCase' (10 results, read: #4712, #4630, #4617, #4128, #3227, #2617, #2688, #2733, #2700, #810; none is about a throwing flatMap function), 'Resource flatMap throw': 0 results"
+lean:
+  property: CatsEffectInLean.Props.Phase8.ResourceThrow.allocatedReleasesOnError
+  theorem: CatsEffectInLean.Proofs.Phase8.ResourceThrow.allocatedReleasesOnError_refuted
+  registry: CatsEffectInLean/Registry.lean (kernel.Resource.allocated.releaseOnError, refuted)
+  run: "Proofs/Phase8/ResourceThrow.lean: make(IO.pure(1))(_ => IO.delay(emit 101)).flatMap(f), f throws UserError(5), root allocated (allocatedIO); one fiber, FIFO, fuel 100, kernel: Errored(UserError(5)), no output (the release never ran)."
+  fixed_twin: "fixedEnv / fixedRoot (allocated with allocatedCaseFixed, the PR #4630 mirror of Model/ResourceFixed.lean): Errored(UserError(5)) and output [101]; with f returning Resource.pure(7): Succeeded((7, _)) and no output, as the mirror (kernel runs)."
+  wrong_functions: "wrong_err, wrong_cancel, wrong_skip: an allocated that always raises, always cancels, or never calls f does not meet the statement (each refuted, kernel)."
+  ordinary_inputs: "The trigger (a throwing flatMap or map function) is ordinary user code, not an exotic input."
+  difftest: "New resource node rThrow (only as the k of an rFlatMap; Scala throws UserError(c) when the term is built); generator tpl_resThrow (own RNG). Agreement: see wiki/cats-effect/resource-use-both-model.md (seeds 161-163)."
+  found_by: "Phase 8 batch 8.10 (track N5), CE-0144 follow-up audit of user-code calls without a guard (raw/project-decisions/2026-12-15-phase8-track-n5-audit.md): reading Resource.scala:507 against fold (:175-179) and MonadCancel.bracketFull (:451-453)."

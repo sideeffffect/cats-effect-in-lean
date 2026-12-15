@@ -247,6 +247,9 @@ enum Res:
   case RFlatMap(r: Res, x: String, k: Res)
   /** `I_R(a).both(I_R(b)).map { case (x, y) => VPair(x, y) }` (format v2, track Res). */
   case RBoth(a: Res, b: Res)
+  /** `throw UserError(c)` when the term is built (format v2, Phase 8 track N5). Only as the `k` of
+    * an `RFlatMap`: the `flatMap` function throws (CE-0145). */
+  case RThrow(c: Long)
 
 /** One entry of a replay choice list. */
 enum Choice:

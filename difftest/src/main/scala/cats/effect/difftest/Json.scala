@@ -113,7 +113,7 @@ object Json:
   val V1Ops: Set[String] =
     Set("syncStep", "timeout", "timeoutTo", "queueNew", "queueOffer", "queueTake", "queueTryTake",
       "allocatedCase", "rPure", "rEval", "rMake", "rFlatMap")
-  private val ResOps = Set("rPure", "rEval", "rMake", "rFlatMap", "rBoth")
+  private val ResOps = Set("rPure", "rEval", "rMake", "rFlatMap", "rBoth", "rThrow")
 
   /** Ops of format v2 (a decode error in a v0 or v1 case). */
   val V2Ops: Set[String] = Set("race", "raceOutcome", "both", "bothOutcome", "guarantee", "bracket", "bracketCase",
@@ -140,7 +140,9 @@ object Json:
     "mrTryModify", "mrAccess", "mrGetAndUpdate", "mrUpdateAndGet", "mrModifyState", "mrTryModifyState",
     "mrUnsetKey", "mrSetKeyValue", "mrGetAndSetKeyValue", "mrUpdateKeyValueIfSet", "mrModifyKeyValueIfSet",
     // Phase 8, track N4
-    "localNew") ++ DqOps ++ PqOps ++ LocalOps
+    "localNew",
+    // Phase 8, track N5
+    "rThrow") ++ DqOps ++ PqOps ++ LocalOps
 
   /** The `Dequeue` operations (format v2, track D), by index (`DOp.idx` of `Std/Dequeue.lean`);
     * `tools/Difftest/Prog.lean` `dqOpNames`. */
@@ -199,8 +201,9 @@ object Json:
     if ver < 2 && V2Ops.contains(op) then fail(s"op '$op': not in format v$ver (use \"v\":2)")
     (o, op)
 
-  /** A resource position (format v1). */
-  private def res(j: Value, scope: Scope, v1: Long): Res =
+  /** A resource position (format v1). `kPos`: the `k` of an `rFlatMap` (the only place of
+    * `rThrow`). */
+  private def res(j: Value, scope: Scope, v1: Long, kPos: Boolean = false): Res =
     val (o, op) = opOf(j, v1)
     val ctx = s"op '$op'"
     def only(ks: String*) = keys(o, Set("op") ++ ks, ctx)
@@ -213,9 +216,13 @@ object Json:
         Res.RMake(prog(field(o, "acq", ctx), scope, v1), x, prog(field(o, "rel", ctx), scope + (x -> Kind.V), v1))
       case "rFlatMap" =>
         only("res", "x", "k"); val x = s("x")
-        Res.RFlatMap(res(field(o, "res", ctx), scope, v1), x, res(field(o, "k", ctx), scope + (x -> Kind.V), v1))
+        Res.RFlatMap(res(field(o, "res", ctx), scope, v1), x, res(field(o, "k", ctx), scope + (x -> Kind.V), v1, kPos = true))
       case "rBoth" => only("a", "b"); Res.RBoth(res(field(o, "a", ctx), scope, v1), res(field(o, "b", ctx), scope, v1))
-      case _ => fail(s"$ctx: not a resource op (expected rPure, rEval, rMake, rFlatMap or rBoth)")
+      case "rThrow" =>
+        only("code")
+        if !kPos then fail(s"$ctx: only as the k of an rFlatMap")
+        Res.RThrow(nat(field(o, "code", ctx), s"$ctx.code"))
+      case _ => fail(s"$ctx: not a resource op (expected rPure, rEval, rMake, rFlatMap, rBoth or rThrow)")
 
   private def prog(j: Value, scope: Scope, v1: Long): Prog =
     val (o, op) = opOf(j, v1)

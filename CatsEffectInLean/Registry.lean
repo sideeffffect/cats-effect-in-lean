@@ -44,6 +44,8 @@ import CatsEffectInLean.Props.Phase8.TimeoutUncancelable
 import CatsEffectInLean.Proofs.Phase8.TimeoutUncancelable
 import CatsEffectInLean.Props.Phase8.IOLocalThrow
 import CatsEffectInLean.Proofs.Phase8.IOLocalThrow
+import CatsEffectInLean.Props.Phase8.ResourceThrow
+import CatsEffectInLean.Proofs.Phase8.ResourceThrow
 
 /-!
 # Property registry
@@ -1440,7 +1442,30 @@ def registry : List Entry := [
       (raw/project-decisions/2026-12-15-phase8-track-n3-notes.md). The AsyncDeferred twin \
       (Deferred.scala:90-190) has no Lean mirror (real-library check only). Open: a proof needs \
       a MultiFiber.Spec instance for a script of any length (start, cancel, join protocol and \
-      the Deferred callback list)." }
+      the Deferred callback list)." },
+  { id := "kernel.Resource.allocated.releaseOnError"
+    rows := ["kernel.Resource.allocated", "kernel.Resource.allocatedCase", "kernel.Resource.make",
+      "kernel.Resource.flatMap"]
+    prop := ``Props.Phase8.ResourceThrow.allocatedReleasesOnError
+    status := .refuted
+    thm := some ``Proofs.Phase8.ResourceThrow.allocatedReleasesOnError_refuted
+    bug := some "bugs/CE-0145.yaml"
+    note := "Phase 8, batch 8.10, track N5 (Scaladoc of allocated, Resource.scala:533-549: 'If the \
+      outer F fails or is interrupted, allocated guarantees that the finalizers will be called'; \
+      twin fold/use, Resource.scala:156-196, which calls head(a) inside F.bracketFull; \
+      MonadCancel.scala:451-452). Mirrors Model/Resource.lean (allocatedCase, Clo.allocK: \
+      Resource.scala:485-513) and Model/ResourceUse.lean (allocatedIO, Resource.scala:550-552). \
+      Resource make(acquire)(release).flatMap(f), root allocated; all REnv with acquire = \
+      IO.pure(v) and release(v) = IO.delay(g), g emits t (EmitRelease); all fuel and pick lists: \
+      f returns Resource.pure(w): Succeeded((w, _)) and no output; f throws non-fatal e: \
+      Errored(e) and output [t]. Refuted 2026-12-15 (CE-0145): f throws UserError(5), FIFO, fuel \
+      100 (decide +kernel): Errored(UserError(5)), no output (head(b) runs before onCancel/onError \
+      exist, Resource.scala:507-510). Fixed twin (PR #4630, allocatedCaseFixed): both cases hold \
+      on the witness (fixed_throw_run, fixed_ret_run); mirror returning case holds \
+      (mirror_ret_run); wrong functions (always error, always cancel, never call f) refuted. \
+      Difftest: rThrow node (rFlatMap.k), tpl_resThrow; see wiki/cats-effect/resource-use-both-model.md. \
+      Reproduced on v3.7.1 and series/3.x (allocated, map, Resource#attempt, Hotswap#swap); not \
+      on series/3.7.x (PR #4630)." }
 ]
 
 end CatsEffectInLean

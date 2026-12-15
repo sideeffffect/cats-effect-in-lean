@@ -171,6 +171,9 @@ inductive Prog where
   | rEval (e : Prog)
   | rMake (acq rel : Prog)
   | rFlatMap (res k : Prog)
+  /-- Phase 8, track N5: `throw UserError(c)` when the term is built; only as the `k` of an
+  `rFlatMap` (the `flatMap` function throws, CE-0145). -/
+  | rThrow (c : Nat)
   -- format v2 (track R)
   /-- `I(a).race(I(b))` then `Left(v) ↦ left v`, `Right(v) ↦ right v`. -/
   | race (a b : Prog)
@@ -434,6 +437,7 @@ def Prog.opName : Prog → String
   | .queueNew => "queueNew" | .queueOffer .. => "queueOffer" | .queueTake .. => "queueTake"
   | .queueTryTake .. => "queueTryTake" | .allocatedCase .. => "allocatedCase"
   | .rPure .. => "rPure" | .rEval .. => "rEval" | .rMake .. => "rMake" | .rFlatMap .. => "rFlatMap"
+  | .rThrow .. => "rThrow"
   | .race .. => "race" | .raceOutcome .. => "raceOutcome" | .both .. => "both"
   | .bothOutcome .. => "bothOutcome"
   | .guarantee .. => "guarantee" | .bracket .. => "bracket" | .bracketCase .. => "bracketCase"
@@ -603,14 +607,16 @@ def v2Ops : List String := ["race", "raceOutcome", "both", "bothOutcome", "guara
   "mrAccess", "mrGetAndUpdate", "mrUpdateAndGet", "mrModifyState", "mrTryModifyState", "mrUnsetKey",
   "mrSetKeyValue", "mrGetAndSetKeyValue", "mrUpdateKeyValueIfSet", "mrModifyKeyValueIfSet", "mrSetter",
   -- Phase 8, track N4
-  "localNew"] ++ dqOpNames ++ pqOpNames ++ localOpNames
+  "localNew",
+  -- Phase 8, track N5
+  "rThrow"] ++ dqOpNames ++ pqOpNames ++ localOpNames
 /-- The queue kinds of `qNew` (format v2, track Q), by index: the public factories, then the
 `Concurrent` factories that `IO` reaches only through `bounded(1)`, `bounded(n >= 65534)`,
 `dropping(1)` (`Queue.scala:93-110`). -/
 def qKinds : List String := ["bounded", "dropping", "circularBuffer", "synchronous", "unbounded",
   "boundedConc", "unboundedConc", "droppingConc"]
 /-- The resource ops. -/
-def resOps : List String := ["rPure", "rEval", "rMake", "rFlatMap", "rBoth"]
+def resOps : List String := ["rPure", "rEval", "rMake", "rFlatMap", "rBoth", "rThrow"]
 /-- `Json.DefaultMaxSteps` in `Json.scala`. -/
 def defaultMaxSteps : Nat := 10000
 /-- Number of user functions (`UserFns.size`). -/
@@ -724,6 +730,8 @@ private def cb (j : Json) : D CbCall := do
 inductive Pos where
   | io
   | res
+  /-- The `k` of an `rFlatMap` (a resource position; the only place of `rThrow`). -/
+  | resK
   deriving DecidableEq
 
 /-- Decode a program (`Json.prog`) or, at a resource position, a resource (`Json.res`).
@@ -734,12 +742,13 @@ partial def decodeProgIn (j : Json) (scope : Scope) (ver : Nat) (pos : Pos := .i
   let ctx := s!"op '{op}'"
   if ver < 1 && v1Ops.contains op then fail s!"{ctx}: not in format v0 (use v 1)"
   if ver < 2 && v2Ops.contains op then fail s!"{ctx}: not in format v{ver} (use v 2)"
-  if pos == .res && !resOps.contains op then
-    fail s!"{ctx}: not a resource op (expected rPure, rEval, rMake, rFlatMap or rBoth)"
+  if pos != .io && !resOps.contains op then
+    fail s!"{ctx}: not a resource op (expected rPure, rEval, rMake, rFlatMap, rBoth or rThrow)"
   if pos == .io && resOps.contains op then fail s!"{ctx}: a resource op outside a resource position"
   let only (ks : List String) : D Unit := keys o ("op" :: ks) ctx
   let p (k : String) (s : Scope := scope) : D Prog := do decodeProgIn (← field o k ctx) s ver
   let r (k : String) (s : Scope := scope) : D Prog := do decodeProgIn (← field o k ctx) s ver .res
+  let rk (k : String) (s : Scope := scope) : D Prog := do decodeProgIn (← field o k ctx) s ver .resK
   let a (k : String) : D Atom := do atom (← field o k ctx) scope s!"{ctx}.{k}"
   let n (k : String) : D Nat := do nat (← field o k ctx) s!"{ctx}.{k}"
   let s (k : String) : D String := do str (← field o k ctx) s!"{ctx}.{k}"
@@ -1012,7 +1021,12 @@ partial def decodeProgIn (j : Json) (scope : Scope) (ver : Nat) (pos : Pos := .i
       pure (.rMake (← p "acq") (← p "rel" ((x, .v) :: scope)))
     | "rFlatMap" =>
       only ["res", "x", "k"]; let x ← s "x"
-      pure (.rFlatMap (← r "res") (← r "k" ((x, .v) :: scope)))
+      pure (.rFlatMap (← r "res") (← rk "k" ((x, .v) :: scope)))
+    -- Phase 8, track N5
+    | "rThrow" =>
+      only ["code"]
+      if pos != .resK then fail s!"{ctx}: only as the k of an rFlatMap"
+      .rThrow <$> n "code"
     | "race" => only ["a", "b"]; pure (.race (← p "a") (← p "b"))
     | "raceOutcome" => only ["a", "b"]; pure (.raceOutcome (← p "a") (← p "b"))
     | "both" => only ["a", "b"]; pure (.both (← p "a") (← p "b"))

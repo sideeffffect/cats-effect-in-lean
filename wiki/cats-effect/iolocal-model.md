@@ -59,3 +59,4 @@ The `Local` case of the run loop has **no** `try` (`IOFiber.scala:1061`). Every 
 - [Phase 8 search](../methodology/phase8-search.md)
 - [Differential testing](../methodology/differential-testing.md)
 - [Difftest program format](../methodology/difftest-program-format.md)
+- [Resource use model, CE-0145](resource-use-both-model.md) (track N5 audit of the other user-code calls)
