@@ -56,6 +56,7 @@ When `fa` cancels itself, the memo becomes `Finished(Right(canceled *> never))`.
 - Decision 54: the observed cells (memo cell, counter) are made by library-side code; user code holds no handle to them. `forged_*` show that programs naming the closures that write them are not `WellFormed`.
 - Why open: a proof for all `fa` needs a state invariant over `SchedP` (memo cell, `Deferred` cell, `go` fiber outcome, subscriber count). Not done.
 - Not stated: "cancel of one waiting `get` does not cancel the evaluation for the others" (MemoizeSuite tests it; difftest shape `cancelOne` covers it). A candidate for later.
+- Not stated (track N12 M1, [notes](../../raw/project-decisions/2026-12-16-phase8-track-n12-notes.md)): if the last `get` is canceled after `fa` ends but before `tryComplete` stores the result (`GenConcurrent.scala:55-61`, `:95-103`), `unsubscribe` sets `Unevaluated`, the result is dropped and the next `get` runs `fa` again, although `fa` completed. The Scaladoc promises a new run only when all `get`s are canceled "prior to `fa` completing". The window has no async boundary; a model run of `memoizeIO` with a cancel in the schedule is the cheap check (`atMostOnce` has no cancel).
 
 ## Difftest
 

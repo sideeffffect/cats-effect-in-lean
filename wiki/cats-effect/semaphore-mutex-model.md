@@ -168,6 +168,8 @@ series/3.7.x.
 
 Ninth search round ([notes](../../raw/project-decisions/2026-12-16-phase8-track-n9-notes.md)): four `MutexSuite` tests run on `Mutex[IO]` and on the documented twin `Semaphore(1).permit` (`spikes/n9-probe/Probe.scala`, v3.7.1): FIFO on a non-race cancel (`MutexSuite.scala:187-209`, TestControl, 50 runs), canceled waiters (`:121-133`), concurrent cancels during release (`:164-185`, 200 rounds), canceled acquire (`:145-161`, 300 rounds). Both pass every run. No new statement.
 
+Track N12 ([notes](../../raw/project-decisions/2026-12-16-phase8-track-n12-notes.md)): the N9 probe M1–M4 on Cats Effect 3.6.3 (Mutex `AsyncImpl`, before `LockQueue`) gives the same results as on v3.7.1 for `Mutex[IO]` and `Semaphore(1).permit` (version twin agrees). `Semaphore#count` with canceled waiters is CE-0060 (PR #4648 keeps canceled requests in the queue).
+
 ## See Also
 
 - [parTraverseN model](partraverse-model.md) (its `MiniSemaphore` got the same lazy cancelation in PR #4648)

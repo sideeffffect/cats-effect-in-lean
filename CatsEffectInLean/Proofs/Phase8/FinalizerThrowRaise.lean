@@ -223,9 +223,11 @@ theorem bracketCaseKeepsPrimary_refuted : ¬ bracketCaseKeepsPrimary := by
     (userFnOK 6 (Or.inr (Or.inr rfl))) (userFnOK 2 (Or.inl rfl)) _ ho).1
   simp [obs, e1, e2] at this
 
-/-- CE-0160: both parts are false (each is refuted above). -/
+/-- CE-0160: both parts are false (each is refuted above). The term uses both refutations, so the
+axiom check of this registered theorem (`lake exe audit`, `collectAxioms`) also covers
+`bracketCaseKeepsPrimary_refuted` (review batch 36 N4). -/
 theorem finalizerErrorKeepsPrimary_refuted : ¬ finalizerErrorKeepsPrimary :=
-  fun h => guaranteeCaseKeepsPrimary_refuted h.1
+  fun h => And.left (⟨guaranteeCaseKeepsPrimary_refuted h.1, bracketCaseKeepsPrimary_refuted h.2⟩ : False ∧ False)
 
 /-- Witness (decision 53): the raise form meets every hypothesis and the conclusion (exact set). -/
 theorem raise_sat :

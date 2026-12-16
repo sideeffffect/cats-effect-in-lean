@@ -38,7 +38,7 @@ The `Local` case of the run loop has **no** `try` (`IOFiber.scala:1061`). Every 
 - Refutation: `d = 3`, `f` throws `UserError(5)`: the run stops `uncaught` (kernel).
 - Fixed twin: `update(f) = get.map(f).flatMap(set)` (exact, because the state is fiber-local): `Errored`. Wrong functions (always error, never call `f`, always fatal, always cancel): each refuted.
 - Real library (`scripts/run_reproducers.sh CE-0144`, v3.7.1 and series/3.x): `attempt`, `guarantee` (finalizer never runs), `timeout(1s)` and a lens getter all hang; twins `Ref#update` and `get.flatMap(set(f(_)))` give `Left(Boom)`. `WorkerThread` reports the exception and drops the fiber.
-- Track N11 probe L1: `IOLocal#asLocal` and `asLocal[F]` (new in 3.7.0, `IOLocal.scala:247-269`) build `local(fa)(f)` with `self.modify(e => f(e) -> e)`, so a throwing `f` hangs too (TestControl non-termination). Added to `bugs/CE-0144.yaml`; not a new record. Correction (review batch 36 N6): `asLocal` exists since 3.6.0 (`IOLocal.scala:243` at v3.6.0); only `asLocal[F]` is new in 3.7.0.
+- Track N11 probe L1: `IOLocal#asLocal` (since 3.6.0) and `asLocal[F]` (new in 3.7.0; both at `IOLocal.scala:247-269` at v3.7.1) build `local(fa)(f)` with `self.modify(e => f(e) -> e)`, so a throwing `f` hangs too (TestControl non-termination). Added to `bugs/CE-0144.yaml`; not a new record. Correction (review batch 36 N6): `asLocal` exists since 3.6.0 (`IOLocal.scala:243` at v3.6.0); only `asLocal[F]` is new in 3.7.0. Track N12 fixed the record line (`bugs/CE-0144.yaml` `functions`).
 - `maybe_intended`: possibly. `IOLocalLens` says "our getters and setters are pure" (`IOLocal.scala:333`); the Scaladoc of `update`/`modify` says nothing about exceptions.
 
 ## Gotchas

@@ -14,7 +14,7 @@ files:
 functions:
   - IO#guaranteeCase (and MonadCancel[IO].guaranteeCase, IO.asyncForIO forwards to it, IO.scala:2026-2027)
   - IO#bracketCase, IO.bracketFull, IO#bracket (release functions go through guaranteeCase)
-  - Resource#use with Resource.make / makeCase / onFinalizeCase release functions (Resource.fold calls F.bracketFull; track N11 probe T1-T4, reproducer cases E and F)
+  - "Resource#use with a Resource.makeCase release (or an onFinalizeCase function) that throws for ExitCase.Errored only (Resource.fold calls F.bracketFull, Resource.scala:174-182; track N12 probe T4a/T2c, reproducer cases E and F). Not Resource.make (review batch 36 N1): make calls release(a) when the acquire ends (Resource.scala:900-902, :826-831), so a throwing make release fails the acquire and use never runs; an onFinalizeCase function that throws for every exit case throws at the eager Outcome.canceled call (IO.scala:525). Both are the track N5 A4 class (user function called when the program is built), not this record."
 summary: >
   When the source of `io.guaranteeCase(finalizer)` fails with E1 and the finalizer fails with E2,
   `IO` keeps E1 and reports E2 to the `ExecutionContext` (`.reportError`, IO.scala:527, :967-972).
@@ -54,12 +54,22 @@ output:
     (C) bracketCase, release throws E2:      result Left(Repro$E: E2), reported List()
     (D) bracketCase, release raises E2:      result Left(Repro$E: E1), reported List(E2)
     REPRODUCED CE-0160
-  # Track N11 (2026-12-16): cases (E) and (F) added (Resource.make release, information only, the
-  # condition is unchanged). Rerun: v3.7.1 and 3.7.1-89-de84c01 print, after the four lines above,
-  #   (E) Resource.make, release throws E2:    result Left(Repro$E: E2), reported List()
-  #   (F) Resource.make, release raises E2:    result Left(Repro$E: E1), reported List(E2)
-  # and REPRODUCED CE-0160. origin/series/3.x afba151302: IO.scala, IOLocal.scala and Resource.scala
-  # are the same as at de84c01f76.
+  # Track N11 (2026-12-16) added cases (E) and (F) with Resource.make; that was wrong (review batch
+  # 36 N1: make calls release(a) at acquire, so (E) showed the eager call, use never ran).
+  # Track N12 (2026-12-16) changed (E) and (F) to Resource.makeCase with a release that throws /
+  # raises E2 for ExitCase.Errored only (probe T4a/T4b, spikes/n12-probe/ProbeN1.scala). Information
+  # only, the condition is unchanged. Rerun (scripts/run_reproducers.sh CE-0160): v3.7.1 and
+  # 3.7.1-89-de84c01 print, after the four lines above,
+  #   (E) Resource.makeCase, release throws E2: result Left(Repro$E: E2), reported List()
+  #   (F) Resource.makeCase, release raises E2: result Left(Repro$E: E1), reported List(E2)
+  # and REPRODUCED CE-0160. Probe ProbeN1 on v3.7.1 (use body counts its runs):
+  #   T4a makeCase, release throws E2 for Errored:  Left(E2), reported List(), use ran 1
+  #   T4b makeCase, release raises E2 for Errored:  Left(E1), reported List(E2), use ran 1
+  #   T1a make, release always throws E2:           Left(E2), reported List(), use ran 0
+  #   T2a onFinalizeCase, f always throws E2:       Left(E2), reported List(), use ran 0
+  #   T2c onFinalizeCase, f throws E2 for Errored:  Left(E2), reported List(), use ran 1
+  # origin/series/3.x afba151302: IO.scala, IOLocal.scala and Resource.scala are the same as at
+  # de84c01f76.
   # series/3.x = 3.7.1-89-de84c01 (publishLocal snapshot of origin/series/3.x de84c01f76; head
   # afba151302 changes only kernel Async.scala and GenSpawnInstances.scala since then, and
   # IO.scala:527 is the same at afba151302)

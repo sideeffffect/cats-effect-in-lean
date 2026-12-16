@@ -95,6 +95,7 @@ The new-axiom fixture is generated at test time and deleted on exit, because `ch
 - Write names with double backticks (``` ``Foo.bar ```). Then Lean rejects a wrong name at compile time.
 - The source grep matches `sorry` as a word, so a direct `sorryAx` term passes `check_forbidden.py`. The audit axiom check and `lake check` find it.
 - `String.trim` is not in Lean v4.35.0. Use `trimAscii`.
+- The audit checks the axioms of the registered `thm` only, through `collectAxioms` (every constant in the proof term). A helper theorem that the registered term does not use is checked only by the lean-action `axiom-audit` (every declaration of `CatsEffectInLean`) or, in a heavy module, by `tools/ModuleAxioms.lean`. To put a part refutation under the audit, use it in the registered term: `finalizerErrorKeepsPrimary_refuted` takes both parts (review batch 36 N4, track N12).
 
 ## See Also
 

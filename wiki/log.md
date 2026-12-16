@@ -973,3 +973,8 @@
 ## [2026-12-16] ingest | Phase 8 batch 8.16 gate (review batch 36) and batch 8.17 start
 - Added: raw/project-decisions/2026-12-16-phase8-batch17-start.md (decisions 105–106: gate PASS on C1–C2; heavy audit timeout on dfeefc7 and track T2; batch 8.17 = tracks Q12, N12; merge order Q12 after T2)
 - Updated: methodology/project-plan.md (Phase 8 status), index.md
+
+## [2026-12-16] ingest | Phase 8 batch 8.17 track N12: review 36 N1, N4, N6 and twelfth search round
+- Added: raw/project-decisions/2026-12-16-phase8-track-n12-notes.md (N1 probe table T4a/T4b/T1a/T2a/T2c; N4 audit coverage; N6 tags; round table R, E, S, V, Mu, M1; duplicate searches), spikes/n12-probe/ProbeN1.scala, ProbeR.scala, ProbeE.scala
+- Updated: methodology/phase8-search.md (batch 8.17 track N12 section, gotcha), cats-effect/bracket-model.md (T1 correction done, N12 line), cats-effect/resource-model.md (gotchas: `make` releases at acquire, default `racePair` report = #4697), cats-effect/semaphore-mutex-model.md (3.6.3 twin), cats-effect/memoize-model.md (cancel window candidate), cats-effect/iolocal-model.md (record fixed), methodology/registry-and-audit.md (gotcha: axioms through the registered term), index.md
+- Changed outside the wiki: bugs/CE-0160.yaml (`functions`, output), reproducers/CE-0160/Repro.scala (cases E, F with `makeCase`), bugs/CE-0144.yaml (`asLocal` since 3.6.0), Proofs/Phase8/FinalizerThrowRaise.lean (`finalizerErrorKeepsPrimary_refuted` uses both parts). No new bug record.

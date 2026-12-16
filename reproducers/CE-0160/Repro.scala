@@ -21,11 +21,15 @@
 //   (B) io.guaranteeCase(finalizer that returns IO.raiseError(E2) for Errored)  (the twin)
 //   (C) IO.unit.bracketCase(_ => io)(release that throws E2 for Errored)
 //   (D) IO.unit.bracketCase(_ => io)(release that returns IO.raiseError(E2) for Errored)
-//   (E) Resource.make(IO.unit)(release that throws E2).use(_ => io)       (track N11, information)
-//   (F) Resource.make(IO.unit)(release that returns IO.raiseError(E2)).use(_ => io)
+//   (E) Resource.makeCase(IO.unit)(release that throws E2 for Errored).use(_ => io)  (information)
+//   (F) Resource.makeCase(IO.unit)(release that returns IO.raiseError(E2) for Errored).use(_ => io)
 // Expected: (A) = (B) = Left(E1), reported [E2]; (C) = (D) likewise.
 // REPRODUCED if (A) differs from (B) or (C) differs from (D). (E) and (F) show the same cause
-// through Resource#use (Resource.fold calls F.bracketFull); they do not change the condition.
+// through Resource#use (Resource.fold calls F.bracketFull, IO.scala:1826-1830, and the release
+// call for Errored is the finalizer call of IO.scala:527); they do not change the condition.
+// Track N12 (review batch 36 N1): (E) and (F) used Resource.make before. `Resource.make` calls
+// `release(a)` when the acquire ends (Resource.scala:900-902, :826-831), so a `make` release that
+// throws fails the acquire before `use` runs; that is not the IO.scala:527 path.
 
 import cats.effect.*
 import cats.effect.kernel.Resource
@@ -54,6 +58,14 @@ object Repro {
       case Outcome.Errored(_) => IO.raiseError(E(2))
       case _ => IO.unit
     }
+    val thrR: Resource.ExitCase => IO[Unit] = {
+      case Resource.ExitCase.Errored(_) => throw E(2)
+      case _ => IO.unit
+    }
+    val raiR: Resource.ExitCase => IO[Unit] = {
+      case Resource.ExitCase.Errored(_) => IO.raiseError(E(2))
+      case _ => IO.unit
+    }
     val src: IO[Int] = IO.raiseError(E(1))
     val a = outcome(src.guaranteeCase(thr))
     val b = outcome(src.guaranteeCase(rai))
@@ -63,10 +75,10 @@ object Repro {
     println(s"(B) guaranteeCase, finalizer raises E2:  result ${b._1}, reported ${b._2}")
     println(s"(C) bracketCase, release throws E2:      result ${c._1}, reported ${c._2}")
     println(s"(D) bracketCase, release raises E2:      result ${d._1}, reported ${d._2}")
-    val e = outcome(Resource.make(IO.unit)(_ => (throw E(2)): IO[Unit]).use(_ => src))
-    val f = outcome(Resource.make(IO.unit)(_ => IO.raiseError[Unit](E(2))).use(_ => src))
-    println(s"(E) Resource.make, release throws E2:    result ${e._1}, reported ${e._2}")
-    println(s"(F) Resource.make, release raises E2:    result ${f._1}, reported ${f._2}")
+    val e = outcome(Resource.makeCase(IO.unit)((_: Unit, ec: Resource.ExitCase) => thrR(ec)).use(_ => src))
+    val f = outcome(Resource.makeCase(IO.unit)((_: Unit, ec: Resource.ExitCase) => raiR(ec)).use(_ => src))
+    println(s"(E) Resource.makeCase, release throws E2: result ${e._1}, reported ${e._2}")
+    println(s"(F) Resource.makeCase, release raises E2: result ${f._1}, reported ${f._2}")
     println(if (a != b || c != d) "REPRODUCED CE-0160" else "NOT REPRODUCED CE-0160")
   }
 }

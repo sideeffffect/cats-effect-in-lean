@@ -71,6 +71,8 @@ Why `EqvP`, not `Eqv` (review batch 2): the right side has one more run-loop ite
 - `rfl` on a run with a free fuel `f + 7` fails when the run calls a `Resource` closure (old `Eqv` proof). The `EqvP` proof avoids it: the closed state list covers all fuel values.
 - One `decide +kernel` for many programs runs out of memory (8 GB). Use one declaration per program and side.
 - A user release function with a side effect shows the strict call `rel(ExitCase.Canceled)` at build time, even when that finalizer never runs.
+- `Resource.make` calls `release(a)` when the acquire ends (`Resource.scala:900-902`, `:826-831`); `makeCase` waits for the exit case (`:917-920`). A throwing `make` release fails the acquire (review batch 36 N1, track N12).
+- `Resource`'s `Spawn` instance has no own `racePair`: it uses the kernel default (`GenConcurrent.scala:339-364`, `start` then `join`). So `Spawn[Resource]` `raceOutcome`, `racePair` and `bothOutcome` report an error that they return as an unhandled fiber error (`IOFiber.scala:1099-1104`); `IO`'s native `racePair` does not. Open upstream issue #4697 (track N12 E). `Resource#race`/`Resource#both` have own implementations and do not report. The #4489 leak check (+1 at acquire, -1 at release) passes for 16 combinators (track N12 R).
 
 ## Limits
 

@@ -13,7 +13,7 @@ files:
   - core/jvm-native/src/main/scala/cats/effect/unsafe/WorkerThread.scala:376-378  # try fiber.run() catch { case t if UnsafeNonFatal(t) => pool.reportFailure(t) }: the fiber is dropped
 functions:
   - IOLocal#update, IOLocal#modify, IOLocal#lens (get, set, update, modify, getAndSet, getAndReset of the lens), IOFiber.runLoop (Local)
-  - IOLocal#asLocal and IOLocal#asLocal[F] (new in 3.7.0, IOLocal.scala:247-269): local(fa)(f) calls self.modify(e => f(e) -> e), so a throwing f hangs the fiber (track N11 probe L1, TestControl NonTerminationException; also with .guarantee)
+  - "IOLocal#asLocal (since 3.6.0, IOLocal.scala:243 at v3.6.0, same local body) and IOLocal#asLocal[F] (new in 3.7.0; both at IOLocal.scala:247-269 at v3.7.1; review batch 36 N6): local(fa)(f) calls self.modify(e => f(e) -> e), so a throwing f hangs the fiber (track N11 probe L1, TestControl NonTerminationException; also with .guarantee)"
 summary: >
   Each IOLocal operation is one `IO.Local(f)`. The run loop applies `f` to the fiber's local
   state with no `try` (IOFiber.scala:1061). For `update(g)`, `modify(g)` and every operation of
