@@ -98,6 +98,9 @@ as `true`). Fixed twin `33` (CE-0147, Phase 8 batch 8.12, track N7): the `promis
 result promise with a `CancellationException` (`cancelExErr`) when its `poll` region is canceled,
 as `IO#unsafeToFutureCancelable` does (`IO.scala:1092-1102`):
 `poll(fe.guarantee(completeState)).onCancel(Sync[F].delay(result.failure(...)))`.
+Wrong functions of the success companion (Phase 8 batch 8.13, track N8): `34` the `promisory`
+always fails the result promise (`battErr`), also when the effect succeeds; `35` the `promisory`
+always completes the result promise with `()`, also when the effect raises or returns another value.
 -/
 
 namespace CatsEffectInLean.Std.Dispatcher
@@ -225,6 +228,8 @@ inductive E where
   | pill (q dn v : Nat)
   /-- The `promisory` of the fixed twin `33` (CE-0147; not Cats Effect code). -/
   | promF (st : Nat) (src : Val) (res : Nat)
+  /-- The `promisory` of the wrong functions `34` and `35` (track N8; not Cats Effect code). -/
+  | promW (st : Nat) (src : Val) (res : Nat) (w : Nat)
   deriving DecidableEq, Repr
 
 def E.toVal : E → Val
@@ -245,6 +250,7 @@ def E.toVal : E → Val
   | .setTrue r => cloVal effNs 14 [.ref r]
   | .pill q dn v => cloVal effNs 15 [.ref q, .ref dn, .nat v]
   | .promF st src res => cloVal effNs 16 [.ref st, src, .ref res]
+  | .promW st src res w => cloVal effNs 17 [.ref st, src, .ref res, .nat w]
 
 def E.ofVal? (c : Val) : Option E :=
   match ofCloVal c with
@@ -268,6 +274,7 @@ def E.ofVal? (c : Val) : Option E :=
     | 14, [.ref r] => some (.setTrue r)
     | 15, [.ref q, .ref dn, .nat v] => some (.pill q dn v)
     | 16, [.ref st, src, .ref res] => some (.promF st src res)
+    | 17, [.ref st, src, .ref res, .nat w] => some (.promW st src res w)
     | _, _ => none
   | none => none
 
@@ -400,6 +407,11 @@ inductive DL where
   /-- `poll => poll(fe.guarantee(completeState)).onCancel(fail).redeemWith(...).void`: the
   `promisory` of the fixed twin `33` (CE-0147; not Cats Effect code). -/
   | promBodyF (st : Nat) (src : Val) (res : Nat)
+  /-- `poll => poll(fe.guarantee(completeState)).attempt.flatMap(wrong completion).void`: the
+  `promisory` of the wrong functions `34` and `35` (track N8; not Cats Effect code). -/
+  | promBodyW (st : Nat) (src : Val) (res : Nat) (w : Nat)
+  /-- `x => complete(res, ...)` of the wrong functions: `34` always a failure, `35` always `()`. -/
+  | redeemW (res : Nat) (w : Nat)
   deriving DecidableEq, Repr
 
 def DL.toVal : DL → Val
@@ -461,6 +473,8 @@ def DL.toVal : DL → Val
   | .waitWd wd => cloVal ns 56 [.ref wd]
   | .selWd wd => cloVal ns 57 [.ref wd]
   | .promBodyF st src res => cloVal ns 58 [.ref st, src, .ref res]
+  | .promBodyW st src res w => cloVal ns 59 [.ref st, src, .ref res, .nat w]
+  | .redeemW res w => cloVal ns 60 [.ref res, .nat w]
 
 def DL.ofFields : Nat → List Val → Option DL
   | 0, [] => some .always
@@ -521,6 +535,8 @@ def DL.ofFields : Nat → List Val → Option DL
   | 56, [.ref wd] => some (.waitWd wd)
   | 57, [.ref wd] => some (.selWd wd)
   | 58, [.ref st, src, .ref res] => some (.promBodyF st src res)
+  | 59, [.ref st, src, .ref res, .nat w] => some (.promBodyW st src res w)
+  | 60, [.ref res, .nat w] => some (.redeemW res w)
   | _, _ => none
 
 /-- The closure id (odd: a library closure). -/
@@ -619,6 +635,7 @@ def ocOfSnap : Val → Option Outcome
 def eIO : E → IO
   | .prom st src res => .uncancelable (DL.promBody st src res).fn
   | .promF st src res => .uncancelable (DL.promBodyF st src res).fn
+  | .promW st src res w => .uncancelable (DL.promBodyW st src res w).fn
   | .cst st => .delay (DL.cstThunk st).fn
   | .run w =>
     match W.ofVal? w with
@@ -723,7 +740,10 @@ def innerEff (v : View) (base : Nat) (c : DC) (src : Val) (res : Nat) (finalizer
     -- `val stateR = new AtomicReference[RegState[F]]`; `stateR.set(Unstarted(promisory))`
     let st := v.refs.length + base
     -- fixed twin `33` (CE-0147; not Cats Effect code): the promisory fails the promise on cancel
-    let action := (if c.v == 33 then E.promF st src res else E.prom st src res).toVal
+    let action := (if c.v == 33 then E.promF st src res
+      -- wrong functions `34`, `35` (track N8; not Cats Effect code): a wrong promise completion
+      else if c.v == 34 || c.v == 35 then E.promW st src res c.v
+      else E.prom st src res).toVal
     let (sel, q) := pickQ v c
     let v' : View := { v with refs := v.refs ++ List.replicate (base + 1) .unit }
     if finalizer then
@@ -924,6 +944,17 @@ def call (uf : Nat → Val → View → UserResult) (ioOf : Val → IO) (l : DL)
       prog (voidIO (.flatMap (.attempt (.onCancel (IO.applyPoll (Bracket.guaranteeIO (.ext src) (.ext (E.cst st).toVal)) m p)
           (.delay (DL.complete res (.left (.err cancelExErr))).fn)))
         (DL.redeemK res).fn))
+    | _ => illTyped
+  | .promBodyW st src res w =>
+    match arg with
+    | .poll m p =>
+      prog (voidIO (.flatMap (.attempt (IO.applyPoll (Bracket.guaranteeIO (.ext src) (.ext (E.cst st).toVal)) m p))
+        (DL.redeemW res w).fn))
+    | _ => illTyped
+  | .redeemW res w =>
+    match arg with
+    | .left (.err _) | .right _ =>
+      prog (.delay (DL.complete res (if w == 34 then .left (.err battErr) else .right .unit)).fn)
     | _ => illTyped
   | .cstThunk st =>
     -- `stateR.getAndSet(RegState.Completed) match { ... }` (`DP:302-315`)

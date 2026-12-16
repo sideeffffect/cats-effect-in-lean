@@ -30,8 +30,13 @@
 //       past the end of the sleep                                                -> PENDING
 //   (C) Dispatcher.parallel: the effect cancels itself (IO.canceled), no cancel  -> PENDING
 //       (the self-cancel part is known upstream: issue #2448, open)
+//   (D) Dispatcher.sequential(await = true): a first effect (IO.sleep(300 ms)) holds the only
+//       worker; a second effect is submitted and canceled before it starts (RegState.Unstarted,
+//       `:343-349`); the worker later takes it, completes the cancel latch and skips it
+//       (`:453-454`): the cancel Future completes, the result Future stays PENDING, the effect
+//       never ran (track N8, review batch 32 N2)
 //   (T) twin IO#unsafeToFutureCancelable: IO.never, started, canceled           -> Failure(CancellationException)
-// REPRODUCED if (A) and (B) stay pending after the cancel completed and (T) fails.
+// REPRODUCED if (A), (B) and (D) stay pending after the cancel completed and (T) fails.
 
 import cats.effect.*
 import cats.effect.std.Dispatcher
@@ -75,6 +80,21 @@ object Repro {
       .unsafeRunSync()
     println(s"(C) parallel, the effect cancels itself: result = $c")
 
+    val d = Dispatcher.sequential[IO](await = true)
+      .use { disp =>
+        IO.blocking {
+          val ran = new java.util.concurrent.atomic.AtomicBoolean(false)
+          val firstStarted = new CountDownLatch(1)
+          val (f1, _) = disp.unsafeToFutureCancelable(IO(firstStarted.countDown()) *> IO.sleep(300.millis).as(1))
+          firstStarted.await()
+          val (f2, cancel2) = disp.unsafeToFutureCancelable(IO(ran.set(true)).as(2))
+          val c2 = state(cancel2())
+          (state(f1), c2, state(f2), ran.get())
+        }
+      }
+      .unsafeRunSync()
+    println(s"(D) sequential(await = true), canceled before start: first = ${d._1}, cancel = ${d._2}, result = ${d._3}, ran = ${d._4}")
+
     val t = {
       val started = new CountDownLatch(1)
       val (fut, cancel) = (IO(started.countDown()) *> IO.never[Int]).unsafeToFutureCancelable()
@@ -85,6 +105,7 @@ object Repro {
     println(s"(T) twin IO#unsafeToFutureCancelable, never, canceled: cancel = ${t._1}, result = ${t._2}")
 
     val ok = a == ("()", "PENDING") && b == ("()", "PENDING") &&
+      d == ("1", "()", "PENDING", false) &&
       t == ("()", "Failure(CancellationException)")
     println(if (ok) "REPRODUCED CE-0147" else "NOT REPRODUCED CE-0147")
     System.exit(0)

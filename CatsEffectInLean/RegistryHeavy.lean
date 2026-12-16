@@ -101,6 +101,8 @@ def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
   `CatsEffectInLean.Proofs.Phase8.QueueConcSpec,
   -- batch 8.12, track N7: CE-0147 refutation (Dispatcher runs, kernel in chunks)
   `CatsEffectInLean.Proofs.Phase8.DispatcherFuture,
+  -- batch 8.13, track N8: std.Dispatcher.futureHoldsResult witnesses and wrong functions
+  `CatsEffectInLean.Proofs.Phase8.DispatcherValue,
   -- batch 8.12, track Q7: queue cells as a list (QueueFamL), the Async op and root chains,
   -- std.Queue.Async.seqSpec (import Lean)
   `CatsEffectInLean.Proofs.Phase8.QueueFamL,

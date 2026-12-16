@@ -9,6 +9,9 @@ fact about `run ... N CS V` (the `run` of `Props/Phase7/Dispatcher.lean`).
 
 Usage: python3 tools/DispRuns/gen.py [run ids...]   (default: all; writes
 CatsEffectInLean/Proofs/Phase7/DispatcherRuns/*.lean)
+       python3 tools/DispRuns/gen.py --value [run ids...]   (Phase 8 batch 8.13, track N8: the
+value harness of `Props/Phase8/DispatcherValue.lean`, `tools/DispRuns/DumpV.lean`; writes
+CatsEffectInLean/Proofs/Phase8/DispatcherValueRuns/*.lean)
 """
 import subprocess
 import sys
@@ -64,6 +67,39 @@ RUNS = {
 
 OVERLAP_STEP = {'26': 402}
 
+# Track N8 (Phase 8 batch 8.13): runs of the value harness (`envV`, `runV`; inputs in
+# `Proofs/Phase8/DispatcherValueCommon.lean`). Same tuple shape as RUNS.
+SOME7 = 'some (.right (.nat 7))'
+SOMEE7 = 'some (.left (.err e7))'
+RUNS_V = {
+    '01': (False, True, 'xv', 0, None, None, DONE,
+           [('resV', 0, SOME7), ('promOf', 0, SOME7), ('resV', 1, SOMEE7), ('promOf', 1, SOMEE7)],
+           'sequential, `IO.pure(7)` and `IO.raiseError(e7)`: each result Future holds the result'),
+    '02': (False, True, 'xv', 34, None, None, DONE,
+           [('resV', 0, SOME7), ('promOf', 0, 'some (.left (.err CatsEffectInLean.Std.Dispatcher.battErr))')],
+           'variant 34 (the promise always fails)'),
+    '03': (False, True, 'xv', 35, None, None, DONE,
+           [('resV', 1, SOMEE7), ('promOf', 1, 'some (.right .unit)')],
+           'variant 35 (the promise always holds `()`)'),
+    '04': (True, True, 'xv1', 0, 14, None, DONE, [('resV', 0, SOME7), ('promOf', 0, SOME7)],
+           '`parallel`, a schedule where the worker takes the task first: the result Future holds 7'),
+}
+
+# The harness of a run set: output directory, namespace, environment and run functions, dumper,
+# first import and the `open` lines.
+HARN = {
+    'p7': dict(out=OUT, ns=NS, envf='env', runf='run', dumpf='tools/DispRuns/Dump.lean',
+               common='CatsEffectInLean.Proofs.Phase7.DispatcherCommon', extra_open='', runs=RUNS),
+    'val': dict(out=ROOT / 'CatsEffectInLean' / 'Proofs' / 'Phase8' / 'DispatcherValueRuns',
+                ns='CatsEffectInLean.Proofs.Phase8.DispatcherValueRuns', envf='envV', runf='runV',
+                dumpf='tools/DispRuns/DumpV.lean',
+                common='CatsEffectInLean.Proofs.Phase8.DispatcherValueCommon',
+                extra_open='open CatsEffectInLean.Props.Phase8.DispatcherValue\n'
+                           'open CatsEffectInLean.Proofs.Phase8.DispatcherValueCommon\n',
+                runs=RUNS_V),
+}
+H = HARN['p7']
+
 
 def lean_bool(b):
     return 'true' if b else 'false'
@@ -81,7 +117,7 @@ def drops(base, ds):
 
 
 def dump(par, aw, inp, v, seed, fuel):
-    cmd = ['lake', 'env', 'lean', '--run', 'tools/DispRuns/Dump.lean', lean_bool(par), lean_bool(aw), inp,
+    cmd = ['lake', 'env', 'lean', '--run', H['dumpf'], lean_bool(par), lean_bool(aw), inp,
            str(v), '-' if seed is None else str(seed), str(fuel), str(CHUNK)]
     out = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=True).stdout
     states, cur, end = [], None, None
@@ -119,25 +155,26 @@ namespace {ns}
 open CatsEffectInLean.Model
 open CatsEffectInLean.Props.Phase7.Dispatcher
 open CatsEffectInLean.Proofs.Phase7.DispatcherCommon
-"""
+{extra}"""
 
 
 def gen(rid):
-    par, aw, inp, v, seed, fuel, halt, obs, doc = RUNS[rid]
+    par, aw, inp, v, seed, fuel, halt, obs, doc = H['runs'][rid]
+    OUT, NS = H['out'], H['ns']
     if fuel == 'OVERLAP':
         fuel = OVERLAP_STEP[rid]
     states, end = dump(par, aw, inp, v, seed, fuel or 3000)
     n = end
     cs = cs_expr(seed)
     s0 = f'Sched.init counterMaskModel (prog {lean_bool(par)} {lean_bool(aw)} 1 .unit {inp}.ws.length {v})'
-    envx = f'(env id {inp} u)'
+    envx = f'({H["envf"]} id {inp} u)'
     prev, prev_step, ds = s0, 0, []
-    prev_mod = 'CatsEffectInLean.Proofs.Phase7.DispatcherCommon'
+    prev_mod = H['common']
     for i, (k, rep) in enumerate(states, 1):
         d = k - prev_step
         mod = f'R{rid}S{i}'
         body = HEADER.format(imp=prev_mod, doc=f'Run {rid} ({doc}), chunk {i}: the state after {k} micro-steps.',
-                             what='state literal from `Repr`, then the kernel check that the run reaches it', ns=f'{NS}.R{rid}')
+                             what='state literal from `Repr`, then the kernel check that the run reaches it', ns=f'{NS}.R{rid}', extra=H['extra_open'])
         body += f'\n/-- The state after {k} micro-steps. -/\ndef S{i} : Sched CounterMask :=\n{rep}\n\n'
         body += (f'theorem reach{i} : runSchedStateP {{}} counterMaskModel {envx} {d} {drops(cs, ds)}\n'
                  f'    {"(" + prev + ")" if i == 1 else f"S{i - 1}"} = S{i} := by\n  decide +kernel\n\nend {NS}.R{rid}\n')
@@ -147,10 +184,10 @@ def gen(rid):
         prev_step = k
     r = n - prev_step
     last = f'({s0})' if not states else f'S{len(states)}'
-    body = HEADER.format(imp=prev_mod, doc=f'Run {rid}: {doc}.', what='the last chunk and the composed fact', ns=f'{NS}.R{rid}')
+    body = HEADER.format(imp=prev_mod, doc=f'Run {rid}: {doc}.', what='the last chunk and the composed fact', ns=f'{NS}.R{rid}', extra=H['extra_open'])
     fin_term = f'runSchedStateP {{}} counterMaskModel {envx} {r} {drops(cs, ds)} {last}'
     body += f'\n/-- The last {r} micro-steps. -/\ntheorem fin :\n    ({obs_expr(fin_term, halt, obs)}) = true := by\n  decide +kernel\n\n'
-    run_term = f'run id {lean_bool(par)} {lean_bool(aw)} 1 .unit {inp} u {n} {cs} {v}'
+    run_term = f'{H["runf"]} id {lean_bool(par)} {lean_bool(aw)} 1 .unit {inp} u {n} {cs} {v}'
     split = ' + ('.join(str(d) for d in ds + [r]) + ')' * len(ds)
     rws = ', '.join(['runP_add, ' + f'reach{i}' for i in range(1, len(ds) + 1)])
     body += (f'/-- The run of {n} micro-steps. -/\ntheorem eq_fin : {run_term} =\n    {fin_term} := by\n'
@@ -166,8 +203,13 @@ def gen(rid):
 
 
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    ids = sys.argv[1:] or list(RUNS)
+    global H
+    args = sys.argv[1:]
+    if args[:1] == ['--value']:
+        H = HARN['val']
+        args = args[1:]
+    H['out'].mkdir(parents=True, exist_ok=True)
+    ids = args or list(H['runs'])
     for rid in ids:
         n, ks = gen(rid)
         print(f'R{rid}: {n} micro-steps, chunks at {ks}', flush=True)

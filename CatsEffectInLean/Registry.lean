@@ -49,6 +49,7 @@ import CatsEffectInLean.Proofs.Phase8.ResourceThrow
 import CatsEffectInLean.Props.Phase8.ResourceGuaranteeCase
 import CatsEffectInLean.Proofs.Phase8.ResourceGuaranteeCase
 import CatsEffectInLean.Props.Phase8.DispatcherFuture
+import CatsEffectInLean.Props.Phase8.DispatcherValue
 
 /-!
 # Property registry
@@ -1140,6 +1141,11 @@ def registry : List Entry := [
     prop := ``Props.Phase7.Dispatcher.dispCancelStops
     status := .«open»
     note := "Phase 7, track P7D: parallel, effects that sleep (d >= 1); the use body waits until each effect started, calls its cancel action and waits until the cancel's Future completed: when the root is done every effect was canceled (status 3) (Scaladoc DP:62-66: the cancelation token cancels the effect). Any await, all schedules. Satisfiable (cancelStops_sat, R29). Wrong functions: the cancel action raises or drops (cancelStops_v5, cancelStops_v7). Doubling the cancel is not observable (idempotent: a second cancel of a CancelRequested or Completed registration returns the same Future; a second Finalizer cancels an ended fiber). Open." },
+  { id := "std.Dispatcher.futureHoldsResult"
+    rows := ["std.Dispatcher.unsafeToFutureCancelable", "std.Dispatcher.parallel#2", "std.Dispatcher.sequential#2", "std.Dispatcher.Worker.run", "std.Dispatcher.Executor.parallel", "std.Dispatcher.Executor.inplace"]
+    prop := ``Props.Phase8.DispatcherValue.dispFutureValue
+    status := .«open»
+    note := "Phase 8 batch 8.13, track N8 (review batch 32, N3: success companion of std.Dispatcher.canceledFutureFails, CE-0147). Harness: the Phase 7 harness with a value task (task j = enter(j) *> ws[j].attempt.flatMap(r => record(j, r) *> IO.fromEither(r)); closures namespace 163); every task submitted by the use body with unsafeToFutureCancelable, no cancel, await = true. For all user programs ws (any value, any non-fatal error, self-cancel, sleep), both kinds, any worker count and worker choices, any map order, fuel and PChoice schedule: when the root is done, the result promise of every task whose user program ended with r holds r (DP:62-66: the Future holds the result of its evaluation; twin IO#unsafeToFutureCancelable, IO.scala:1092-1102). Satisfiable for both result kinds (Proofs/Phase8/DispatcherValue.lean, heavy: futureValue_sat_seq, R01: IO.pure(7) and IO.raiseError(e7) on sequential; futureValue_sat_par, R04: parallel). Wrong functions (review 32 N3): variant 34 (the promise always fails) and 35 (the promise always holds ()) break it (futureValue_v34, futureValue_v35). Smoke (scratch, 300 random runs, schedules sched 800): v3.7.1 0 violations in 292 recorded results; v34 292, v35 137. Real library (spikes/n8-probe, V): 2000 effects per kind, every Future equals the effect's outcome. A proof needs a state invariant over SchedP, as the other open Dispatcher entries. Open." },
   { id := "std.AtomicCell.evalModify.exclusive"
     rows := ["std.AtomicCell.evalModify", "std.AtomicCell.evalUpdate", "std.AtomicCell.evalGetAndUpdate", "std.AtomicCell.evalUpdateAndGet", "std.AtomicCell.ApplyPartiallyApplied.of", "std.AtomicCell.ApplyPartiallyApplied.empty", "std.AtomicCell.CommonImpl.evalUpdate", "std.AtomicCell.CommonImpl.evalGetAndUpdate", "std.AtomicCell.CommonImpl.evalUpdateAndGet", "std.AtomicCell.ConcurrentImpl.evalModify", "std.AtomicCell.AsyncImpl.evalModify"]
     prop := ``Props.Phase7.AtomicCell.acExclusive
