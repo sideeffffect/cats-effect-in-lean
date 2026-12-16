@@ -173,7 +173,12 @@ lean_lib HeavyProofs where
     `CatsEffectInLean.Proofs.Phase8.QueueConcChild,
     `CatsEffectInLean.Proofs.Phase8.QueueConcSpec,
     -- batch 8.12, track N7: CE-0147 refutation (Dispatcher runs R29, R30, R31, R35; kernel in chunks)
-    `CatsEffectInLean.Proofs.Phase8.DispatcherFuture]
+    `CatsEffectInLean.Proofs.Phase8.DispatcherFuture,
+    -- batch 8.12, track Q7: queue cells as a list (QueueFamL), the Async op and root chains,
+    -- std.Queue.Async.seqSpec (import Lean)
+    `CatsEffectInLean.Proofs.Phase8.QueueFamL,
+    `CatsEffectInLean.Proofs.Phase8.QueueAsyncFam,
+    `CatsEffectInLean.Proofs.Phase8.QueueAsyncSpec]
 
 lean_exe audit_heavy where
   srcDir := "tools"

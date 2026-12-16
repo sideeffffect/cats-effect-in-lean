@@ -889,3 +889,6 @@
 ## [2026-12-16] ingest | Phase 8 batch 8.12, track N7 (IO finalizers, user callbacks, Dispatcher)
 - Added: raw/project-decisions/2026-12-16-phase8-track-n7-notes.md (probe table on v3.7.1, decisions, duplicate searches)
 - Updated: methodology/phase8-search.md (track N7 section: CE-0147; finalizer throw/raise, async/cont/fromFuture, timeout candidates not filed; two gotchas), cats-effect/dispatcher-model.md (CE-0147 section, fixed twin 33, correction of the P7D "known" note), index.md
+## [2026-12-16] ingest | Phase 8 batch 8.12 track Q7: `std.Queue.Async.seqSpec` proven
+- Added: raw/project-decisions/2026-12-16-phase8-track-q7-notes.md (result, smoke run, modules, Lean findings)
+- Updated: methodology/phase8-proofs.md (track Q7 section, Limits, See Also), lean/kernel-evaluation.md (Async queue chains section), cats-effect/queue-families-model.md (Async.seqSpec status), index.md
