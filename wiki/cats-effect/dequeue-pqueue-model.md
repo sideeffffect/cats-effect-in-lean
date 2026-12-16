@@ -1,7 +1,7 @@
 # Dequeue and PQueue model, CE-0120, CE-0121, CE-0148
 
 > Sources: Cats Effect v3.7.1 (`std/.../Dequeue.scala`, `std/.../PQueue.scala`, `std/.../QueueSink.scala`, `std/.../QueueSource.scala`, `std/.../internal/BankersQueue.scala`, `std/.../internal/BinomialHeap.scala`); own Lean, difftest, kernel and reproducer runs, 2026-12-14
-> Raw: [Review batch 33 notes](../../raw/project-decisions/2026-12-16-review-batch-33-notes.md); [Phase 8 track N8 notes](../../raw/project-decisions/2026-12-16-phase8-track-n8-notes.md); [Track D notes](../../raw/cats-effect/2026-12-14-track-d-dequeue-pqueue-notes.md); [Track D notes 2: CE-0121, smoke, run limits](../../raw/cats-effect/2026-12-14-track-d-ce0121-notes.md); [Track D notes 3: Queue gap, merge with track M](../../raw/cats-effect/2026-12-14-track-d-queue-trytaken-gap.md); [Review batch 20 notes](../../raw/project-decisions/2026-12-14-review-batch-20-notes.md); [C2-C6 notes](../../raw/project-decisions/2026-12-14-review-batch-20-conditions-c2-c6-notes.md)
+> Raw: [Phase 8 track N9 notes](../../raw/project-decisions/2026-12-16-phase8-track-n9-notes.md); [Review batch 33 notes](../../raw/project-decisions/2026-12-16-review-batch-33-notes.md); [Phase 8 track N8 notes](../../raw/project-decisions/2026-12-16-phase8-track-n8-notes.md); [Track D notes](../../raw/cats-effect/2026-12-14-track-d-dequeue-pqueue-notes.md); [Track D notes 2: CE-0121, smoke, run limits](../../raw/cats-effect/2026-12-14-track-d-ce0121-notes.md); [Track D notes 3: Queue gap, merge with track M](../../raw/cats-effect/2026-12-14-track-d-queue-trytaken-gap.md); [Review batch 20 notes](../../raw/project-decisions/2026-12-14-review-batch-20-notes.md); [C2-C6 notes](../../raw/project-decisions/2026-12-14-review-batch-20-conditions-c2-c6-notes.md)
 
 ## Overview
 
@@ -12,6 +12,8 @@ Phase 7, batch 7.4, track D. Mirrors of `std.Dequeue` (`BoundedDequeue` on `Bank
 | File | Content |
 |---|---|
 | `CatsEffectInLean/Std/Dequeue.lean` | Mirror (`DL` closures, `opIO`, `newIO`); variants `vcode i w`, the fixed twins `vFixed = 50` (CE-0120) and `vFixedTakeN = 70` (CE-0121) |
+| `CatsEffectInLean/Std/DequeueFixedZero.lean` | Fixed twin of CE-0148 (variant 71, `fixEnv`): `_take` with the `Queue.scala:441` check; `Std/Dequeue.lean` unchanged |
+| `Proofs/Phase8/DequeueZeroFifoFixed.lean` | `fixed4_run`, `fixed5_run` (lean_lib `HeavyProofs`) |
 | `CatsEffectInLean/Std/PQueue.lean` | Mirror (`PL` closures, binomial heap as `Val` trees); variants; `natLe` |
 | `CatsEffectInLean/Props/Phase7/Dequeue.lean` | Harness (one for Dequeue, PQueue and the track Q twin), the 13 statements |
 | `CatsEffectInLean/Proofs/Phase7/DequeueFrontN.lean` | `dqAtFront_refuted` (CE-0120, default build) |
@@ -76,6 +78,8 @@ Not filed (track N8): with capacity 0, `tryTake` gives `None` while an offerer w
 
 Review batch 33 ([review](../../review/2026-12-16-review-batch-33.md)): `std.Dequeue.zeroCapacityFifo` FAITHFUL (refuted, CE-0148). `DequeueSuite.scala:73-154` has three zero-capacity tests, none on the order of waiting offerers. Notes (N3): add k = 4 to the reproducer or a kernel run for k = 5; `ordinary_inputs` (k = 3 keeps the order) is one run on one schedule; a fixed `Dequeue` variant with the `size - 1 < capacity` check (`Queue.scala:441`) would show the cause in the model. The 5 named rows stay `todo` (allowed, as for CE-0121).
 
+Track N9 (batch 8.14, review 33 N3; [notes](../../raw/project-decisions/2026-12-16-phase8-track-n9-notes.md)): the reproducer now runs k = 4 and k = 5, 20 TestControl and 20 default-runtime runs each, and k = 2, 3 as information. Runs not FIFO on v3.7.1: k = 2 0/20 and 0/20, **k = 3 11/20 and 6/20**, k = 4 16/20 and 19/20, k = 5 19/20 and 20/20 (series/3.x similar; `Queue.bounded(0)` 0/20 everywhere). So the real library loses the order from 3 waiting offerers on; `dqZero3_run` is only the model's default schedule. Fixed twin: variant 71 (`Std/DequeueFixedZero.lean`) releases the next offerer only if `size - 1 < capacity`; `fixed4_run` and `fixed5_run` (kernel, default schedule) give `[0, 1, 2, 3]` and `[0, 1, 2, 3, 4]`. This shows the cause named in the record.
+
 ## Review batch 20 (2026-12-14)
 
 All 15 track D entries FAITHFUL; `queueTwin` low strength. Conditions: CE-0121 `maybe_intended` "possible", priority low, Lean fixed twin (C2); `DqQueueTwinV v` with a kernel refutation of a one-sided variant (C3); `Queue.unbounded` `tryTakeN` in track Q (C6). Review: `review/2026-12-14-review-batch-20.md`.
@@ -133,4 +137,4 @@ Every op is above 50,000 over three seeds (minimum `dqTakeFront`, 62,707). Gener
 - [AtomicCell model](atomiccell-model.md)
 - [Differential testing](../methodology/differential-testing.md)
 - [Lessons for Cats Effect](../methodology/lessons-for-cats-effect.md)
-- [Phase 8 search](../methodology/phase8-search.md) (track N8: CE-0148)
+- [Phase 8 search](../methodology/phase8-search.md) (track N8: CE-0148; track N9: k = 4, fixed twin)

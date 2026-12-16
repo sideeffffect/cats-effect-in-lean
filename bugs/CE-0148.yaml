@@ -27,8 +27,8 @@ summary: >
   code shape (a priority queue promises priority order, not FIFO, so it is not part of this
   record).
 likelihood: >
-  Low. It needs `Dequeue.bounded(0)` (a rendezvous dequeue) and two or more offerers that wait
-  at the same time while a consumer takes. `Dequeue.bounded(0)` is rare; most users of a
+  Low. It needs `Dequeue.bounded(0)` (a rendezvous dequeue) and three or more offerers that wait
+  at the same time while a consumer takes (with two the order held in every run). `Dequeue.bounded(0)` is rare; most users of a
   rendezvous channel call `Queue.synchronous`. No element is lost or duplicated; only the order
   of the waiting offerers changes, and with it the order in which the consumer sees their
   elements. A program that relies on arrival order (for example a hand-off of jobs from
@@ -44,35 +44,50 @@ maybe_intended: >
   logic. `Dequeue` is a `Queue` and gives a different result for the same test.
 reproducer: reproducers/CE-0148/Repro.scala
 output:
-  # scripts/run_reproducers.sh CE-0148 (scala-cli), 2026-12-16. TestControl uses a random seed for
-  # each run, so the list of results changes between runs; the counts did not change.
+  # scripts/run_reproducers.sh CE-0148 (scala-cli), 2026-12-16, track N9 version of the reproducer
+  # (review 33 N3): k = 4 (the Lean refutation) and k = 5 (the CE test), 20 TestControl runs (random
+  # seed per run) and 20 default-runtime runs each; k = 2, 3 as information. The lists change
+  # between runs; the track N8 outputs (k = 5 only, one default-runtime run) are in git history.
   v3.7.1: |
-    (A) Dequeue.bounded(0), TestControl: 20/20 runs not FIFO; results List(List(0, 2, 3, 4, 1), List(0, 1, 3, 4, 2), List(0, 1, 2, 4, 3), List(0, 2, 4, 1, 3), List(0, 1, 4, 3, 2), List(0, 1, 3, 2, 4), List(0, 1, 4, 2, 3), List(0, 2, 3, 1, 4), List(0, 2, 4, 3, 1))
-    (B) Dequeue.bounded(0), default runtime: List(0, 1, 3, 4, 2)
-    (T) Queue.bounded(0), TestControl: 0/20 runs not FIFO; results List(List(0, 1, 2, 3, 4))
-    (T) Queue.bounded(0), default runtime: List(0, 1, 2, 3, 4)
-    (P) info: PQueue.bounded(0), TestControl: results List(List(0, 1, 4, 3, 2), List(0, 2, 3, 4, 1), List(0, 2, 4, 1, 3), List(0, 1, 3, 2, 4), List(0, 2, 3, 1, 4), List(0, 1, 4, 2, 3), List(0, 2, 1, 4, 3), List(0, 1, 3, 4, 2))
+    k = 2 info: Dequeue.bounded(0), TestControl 0/20 not FIFO List(List(0, 1)); default runtime 0/20 not FIFO List(List(0, 1))
+    k = 3 info: Dequeue.bounded(0), TestControl 11/20 not FIFO List(List(0, 2, 1), List(0, 1, 2)); default runtime 6/20 not FIFO List(List(0, 1, 2), List(0, 2, 1))
+    k = 4 (A) Dequeue.bounded(0), TestControl: 16/20 runs not FIFO; results List(List(0, 1, 3, 2), List(0, 2, 1, 3), List(0, 1, 2, 3), List(0, 2, 3, 1))
+    k = 4 (B) Dequeue.bounded(0), default runtime: 19/20 runs not FIFO; results List(List(0, 1, 3, 2), List(0, 1, 2, 3), List(0, 2, 1, 3), List(0, 2, 3, 1))
+    k = 4 (T) Queue.bounded(0), TestControl: 0/20 runs not FIFO; results List(List(0, 1, 2, 3))
+    k = 4 (T) Queue.bounded(0), default runtime: 0/20 runs not FIFO; results List(List(0, 1, 2, 3))
+    k = 4 (P) info: PQueue.bounded(0), TestControl: results List(List(0, 1, 3, 2), List(0, 2, 3, 1), List(0, 2, 1, 3), List(0, 1, 2, 3))
+    k = 5 (A) Dequeue.bounded(0), TestControl: 19/20 runs not FIFO; results List(List(0, 2, 3, 1, 4), List(0, 1, 3, 2, 4), List(0, 1, 4, 3, 2), List(0, 1, 3, 4, 2), List(0, 2, 4, 1, 3), List(0, 2, 1, 3, 4), List(0, 2, 3, 4, 1), List(0, 1, 2, 3, 4))
+    k = 5 (B) Dequeue.bounded(0), default runtime: 20/20 runs not FIFO; results List(List(0, 1, 3, 4, 2), List(0, 1, 3, 2, 4), List(0, 1, 4, 2, 3), List(0, 2, 4, 1, 3), List(0, 2, 3, 1, 4), List(0, 2, 3, 4, 1))
+    k = 5 (T) Queue.bounded(0), TestControl: 0/20 runs not FIFO; results List(List(0, 1, 2, 3, 4))
+    k = 5 (T) Queue.bounded(0), default runtime: 0/20 runs not FIFO; results List(List(0, 1, 2, 3, 4))
+    k = 5 (P) info: PQueue.bounded(0), TestControl: results List(List(0, 1, 4, 3, 2), List(0, 1, 3, 4, 2), List(0, 2, 3, 4, 1), List(0, 2, 4, 1, 3), List(0, 2, 3, 1, 4), List(0, 1, 4, 2, 3), List(0, 2, 1, 4, 3), List(0, 1, 3, 2, 4))
     REPRODUCED CE-0148
   # series/3.x = 3.7.1-89-de84c01 (publishLocal snapshot of origin/series/3.x de84c01f76; head
   # afba151302 has no change in Dequeue.scala, PQueue.scala or Queue.scala since v3.7.1)
   series/3.x: |
-    (A) Dequeue.bounded(0), TestControl: 20/20 runs not FIFO; results List(List(0, 1, 3, 4, 2), List(0, 2, 3, 1, 4), List(0, 1, 4, 2, 3), List(0, 1, 4, 3, 2), List(0, 2, 3, 4, 1), List(0, 1, 2, 4, 3), List(0, 2, 4, 3, 1), List(0, 2, 4, 1, 3), List(0, 1, 3, 2, 4), List(0, 2, 1, 3, 4))
-    (B) Dequeue.bounded(0), default runtime: List(0, 2, 3, 1, 4)
-    (T) Queue.bounded(0), TestControl: 0/20 runs not FIFO; results List(List(0, 1, 2, 3, 4))
-    (T) Queue.bounded(0), default runtime: List(0, 1, 2, 3, 4)
-    (P) info: PQueue.bounded(0), TestControl: results List(List(0, 1, 4, 2, 3), List(0, 1, 3, 4, 2), List(0, 2, 4, 1, 3), List(0, 2, 4, 3, 1), List(0, 1, 4, 3, 2), List(0, 1, 3, 2, 4), List(0, 1, 2, 3, 4), List(0, 2, 3, 1, 4), List(0, 2, 3, 4, 1))
+    k = 2 info: Dequeue.bounded(0), TestControl 0/20 not FIFO List(List(0, 1)); default runtime 0/20 not FIFO List(List(0, 1))
+    k = 3 info: Dequeue.bounded(0), TestControl 6/20 not FIFO List(List(0, 1, 2), List(0, 2, 1)); default runtime 8/20 not FIFO List(List(0, 1, 2), List(0, 2, 1))
+    k = 4 (A) Dequeue.bounded(0), TestControl: 17/20 runs not FIFO; results List(List(0, 2, 3, 1), List(0, 2, 1, 3), List(0, 1, 2, 3), List(0, 1, 3, 2))
+    k = 4 (B) Dequeue.bounded(0), default runtime: 17/20 runs not FIFO; results List(List(0, 1, 3, 2), List(0, 1, 2, 3), List(0, 2, 1, 3), List(0, 2, 3, 1))
+    k = 4 (T) Queue.bounded(0), TestControl: 0/20 runs not FIFO; results List(List(0, 1, 2, 3))
+    k = 4 (T) Queue.bounded(0), default runtime: 0/20 runs not FIFO; results List(List(0, 1, 2, 3))
+    k = 4 (P) info: PQueue.bounded(0), TestControl: results List(List(0, 2, 3, 1), List(0, 2, 1, 3), List(0, 1, 3, 2), List(0, 1, 2, 3))
+    k = 5 (A) Dequeue.bounded(0), TestControl: 19/20 runs not FIFO; results List(List(0, 1, 2, 3, 4), List(0, 2, 3, 1, 4), List(0, 2, 3, 4, 1), List(0, 1, 4, 3, 2), List(0, 1, 3, 4, 2), List(0, 1, 3, 2, 4), List(0, 2, 4, 3, 1), List(0, 2, 1, 4, 3), List(0, 1, 4, 2, 3))
+    k = 5 (B) Dequeue.bounded(0), default runtime: 20/20 runs not FIFO; results List(List(0, 1, 3, 2, 4), List(0, 1, 3, 4, 2), List(0, 1, 4, 2, 3), List(0, 1, 2, 4, 3))
+    k = 5 (T) Queue.bounded(0), TestControl: 0/20 runs not FIFO; results List(List(0, 1, 2, 3, 4))
+    k = 5 (T) Queue.bounded(0), default runtime: 0/20 runs not FIFO; results List(List(0, 1, 2, 3, 4))
+    k = 5 (P) info: PQueue.bounded(0), TestControl: results List(List(0, 2, 1, 4, 3), List(0, 2, 4, 1, 3), List(0, 1, 3, 4, 2), List(0, 2, 3, 4, 1), List(0, 1, 4, 3, 2), List(0, 1, 3, 2, 4), List(0, 1, 4, 2, 3), List(0, 2, 3, 1, 4), List(0, 2, 4, 3, 1))
     REPRODUCED CE-0148
-  # series/3.7.x = 3.7.1-15-2f94201 (publishLocal snapshot)
+  # series/3.7.x = 3.7.1-15-2f94201 (track N8 run of the k = 5 reproducer)
   series/3.7.x: |
     (A) Dequeue.bounded(0), TestControl: 20/20 runs not FIFO; results List(List(0, 2, 3, 4, 1), List(0, 1, 4, 3, 2), List(0, 2, 4, 1, 3), List(0, 2, 1, 4, 3), List(0, 2, 4, 3, 1), List(0, 1, 3, 2, 4), List(0, 2, 1, 3, 4), List(0, 1, 3, 4, 2), List(0, 1, 4, 2, 3), List(0, 2, 3, 1, 4))
     (B) Dequeue.bounded(0), default runtime: List(0, 1, 3, 2, 4)
     (T) Queue.bounded(0), TestControl: 0/20 runs not FIFO; results List(List(0, 1, 2, 3, 4))
     (T) Queue.bounded(0), default runtime: List(0, 1, 2, 3, 4)
-    (P) info: PQueue.bounded(0), TestControl: results List(List(0, 2, 4, 3, 1), List(0, 1, 3, 4, 2), List(0, 1, 4, 2, 3), List(0, 1, 4, 3, 2), List(0, 2, 1, 3, 4), List(0, 2, 3, 1, 4), List(0, 1, 3, 2, 4), List(0, 2, 3, 4, 1))
     REPRODUCED CE-0148
 expected: |
-  (A) and (B) give List(0, 1, 2, 3, 4) in every run, like the twin (T). The last line is then
-  NOT REPRODUCED CE-0148.
+  For k = 4 and k = 5, (A) and (B) give List(0, ..., k-1) in every run, like the twin (T). The last
+  line is then NOT REPRODUCED CE-0148.
 promised_by:
   - "Twin (Dequeue extends Queue, Dequeue.scala:27): the Cats Effect test 'respect fifo order with zero capacity' (QueueSuite.scala:155-167) runs on the bounded Queue constructors with capacity 0 and requires List(0, 1, 2, 3, 4); Dequeue.bounded(0) gives another order on the same program."
   - "Commit 78138221d1 / PR #3194 'Reimplemented `Queue.synchronous` to resolve fifo issues' treats this reordering as a bug for a zero-capacity queue."
@@ -110,5 +125,6 @@ lean:
   registry: CatsEffectInLean/RegistryHeavy.lean (std.Dequeue.zeroCapacityFifo, refuted)
   run: "Proofs/Phase8/DequeueZeroFifo.lean (HeavyProofs): the CE test with k = 4 offerers on the track D mirror of Dequeue.bounded(0) (Std/Dequeue.lean), default schedule, fuel 3000, kernel: Succeeded([0, 1, 3, 2])."
   twin: "qSync_run (Queue.synchronous) and qBounded0_run (Queue.bounded(0)), k = 5: [0, 1, 2, 3, 4] (kernel). The model also gives [0, 1, 3, 2, 4] for Dequeue.bounded(0) with k = 5, the first result of the real library in spikes/n8-probe2."
-  ordinary_inputs: "With 3 or fewer waiting offerers the default schedule keeps the order (dqZero3_run, k = 3); the real library breaks the order with 5 offerers in every TestControl run (20/20)."
+  ordinary_inputs: "Real library (track N9 reproducer, review 33 N3; TestControl seeds and the default runtime, 20 runs each, v3.7.1 and series/3.x): k = 2 keeps the order in every run (0/20, 0/20 on both versions); k = 3 already breaks it (v3.7.1 11/20 TestControl, 6/20 default runtime; series/3.x 6/20, 8/20); k = 4: 16/20, 19/20 (series/3.x 17/20, 17/20); k = 5: 19/20, 20/20 (19/20, 20/20). So the order of waiting offerers is lost from 3 waiting offerers on. Model: the default schedule keeps the order with k = 3 (dqZero3_run) and breaks it with k = 4 (dqZeroFifo_refuted); the real k = 3 breaks come from other interleavings (other TestControl seeds); a model schedule that breaks k = 3 was not searched."
+  fixed_twin: "Proofs/Phase8/DequeueZeroFifoFixed.lean (HeavyProofs, track N9): variant 71 (Std/DequeueFixedZero.lean) adds to _take (D:208-212) the check of Queue.scala:441 (release the next offerer only if size - 1 < capacity); on the refuting input it keeps the order: fixed4_run (k = 4: [0, 1, 2, 3]) and fixed5_run (k = 5: [0, 1, 2, 3, 4]), default schedule, kernel."
   found_by: "Phase 8 batch 8.13 (track N8), eighth search round: Dequeue/PQueue (never searched in rounds N..N7), twins with Queue.bounded(0); probes spikes/n8-probe (Q: tryTake with capacity 0) and spikes/n8-probe2 (Z1-Z3: the three zero-capacity tests of commit 78138221d1). Notes: raw/project-decisions/2026-12-16-phase8-track-n8-notes.md."

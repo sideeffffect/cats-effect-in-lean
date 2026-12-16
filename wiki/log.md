@@ -929,3 +929,7 @@
 ## [2026-12-16] ingest | Phase 8 batch 8.14 track Q9: std.Queue.twinSeq.ordinary proven
 - Added: raw/project-decisions/2026-12-16-phase8-track-q9-notes.md (statement for at most `intMax` adds, exact bound from `Queue.scala:101-106`, `:405`, `:422`; strict trace reading `evs` in the Q6/Q7 core; proof; real-library check 41355 pairs on v3.7.1 and series/3.x; 200 ms timeout gotcha)
 - Updated: methodology/phase8-proofs.md (track Q9 section), cats-effect/queue-families-model.md (new row), lean/kernel-evaluation.md (strict trace reading section), index.md; CatsEffectInLean/Registry.lean (twinSeq note), CatsEffectInLean/RegistryHeavy.lean (new row), inventory/inventory.csv (22 rows name the new entry)
+
+## [2026-12-16] ingest | Phase 8 batch 8.14, track N9 (review 33 N3, ninth search round)
+- Added: raw/project-decisions/2026-12-16-phase8-track-n9-notes.md (CE-0148 k table for k = 2..5 on v3.7.1 and series/3.x; probes H1-H3, M1-M4; model schedule search; duplicate searches); bugs/CE-0149.yaml (`Hotswap#swap` returns another fiber's resource or raises `NoSuchElementException`, regression in 3.7.0, low)
+- Updated: methodology/phase8-search.md (batch 8.14 track N9 section and round table), cats-effect/hotswap-model.md (CE-0149), cats-effect/dequeue-pqueue-model.md (review 33 N3: k = 4, k = 3 breaks, fixed twin variant 71), cats-effect/semaphore-mutex-model.md (Mutex twin probes), index.md; bugs/CE-0148.yaml (outputs, `ordinary_inputs`, `fixed_twin`)

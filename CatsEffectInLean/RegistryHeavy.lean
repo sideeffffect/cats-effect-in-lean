@@ -105,6 +105,9 @@ def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
   `CatsEffectInLean.Proofs.Phase8.DispatcherValue,
   -- batch 8.13, track N8: CE-0148 refutation (Dequeue.bounded(0) zero-capacity FIFO)
   `CatsEffectInLean.Proofs.Phase8.DequeueZeroFifo,
+  -- batch 8.14, track N9: CE-0148 fixed twin (variant 71); CE-0149 refutation, witness, wrong function
+  `CatsEffectInLean.Proofs.Phase8.DequeueZeroFifoFixed,
+  `CatsEffectInLean.Proofs.Phase8.HotswapSwapOwn,
   -- batch 8.12, track Q7: queue cells as a list (QueueFamL), the Async op and root chains,
   -- std.Queue.Async.seqSpec (import Lean)
   `CatsEffectInLean.Proofs.Phase8.QueueFamL,
@@ -337,7 +340,11 @@ def registryHeavy : List Entry := [
       same code shape and the same model result, but a PQueue promises priority order, not FIFO, so \
       it is not in the statement. Real library (spikes/n8-probe2, TestControl): Dequeue.bounded(0) \
       [0, 1, 3, 2, 4] and [0, 2, 4, 3, 1] (random TestControl seeds); Queue.synchronous [0, 1, 2, 3, 4]. \
-      Heavy (kernel runs, 31 s)." },
+      Heavy (kernel runs, 31 s). Track N9 (review 33 N3): the reproducer also runs k = 4 (16/20 \
+      TestControl, 19/20 default-runtime runs not FIFO on v3.7.1) and shows k = 3 breaks too (11/20, \
+      6/20), k = 2 never; fixed twin variant 71 (Std/DequeueFixedZero.lean, the check of \
+      Queue.scala:441 added to D:208-212) keeps the order on k = 4 and k = 5 \
+      (Proofs/Phase8/DequeueZeroFifoFixed.lean: fixed4_run, fixed5_run)." },
   { id := "std.Queue.twinSeq.ordinary"
     rows := ["std.Queue.bounded", "std.Queue.dropping", "std.Queue.unbounded", "std.Queue.AbstractQueue.offer", "std.Queue.AbstractQueue.tryOffer", "std.Queue.AbstractQueue.take", "std.Queue.AbstractQueue.tryTake", "std.Queue.AbstractQueue.size", "std.Queue.BaseBoundedAsyncQueue.take", "std.Queue.BaseBoundedAsyncQueue.tryTake", "std.Queue.BaseBoundedAsyncQueue.size", "std.Queue.BoundedAsyncQueue.offer", "std.Queue.BoundedAsyncQueue.tryOffer", "std.Queue.BoundedAsyncQueue.unsafeTryOffer", "std.Queue.DroppingAsyncQueue.offer", "std.Queue.DroppingAsyncQueue.tryOffer", "std.Queue.UnboundedAsyncQueue.offer", "std.Queue.UnboundedAsyncQueue.unsafeOffer", "std.Queue.UnboundedAsyncQueue.tryOffer", "std.Queue.UnboundedAsyncQueue.take", "std.Queue.UnboundedAsyncQueue.tryTake", "std.Queue.UnboundedAsyncQueue.size"]
     prop := ``Props.Phase7.Queue.twinSeqOrdinary
@@ -364,6 +371,28 @@ def registryHeavy : List Entry := [
       41355 pairs): FIFO, TestControl (3 seeds) and default runtime agree on v3.7.1 and on series/3.x \
       3.7.1-89-de84c01. Notes: \
       raw/project-decisions/2026-12-16-phase8-track-q9-notes.md." },
+  { id := "std.Hotswap.swapReturnsOwn"
+    rows := ["std.Hotswap.create", "std.Hotswap.apply", "std.Hotswap.swap", "std.Hotswap.clear", "std.NonEmptyHotswap.swap", "std.NonEmptyHotswap.empty"]
+    prop := ``Props.Phase8.HotswapSwapOwn.hsSwapOwn
+    status := .refuted
+    thm := `CatsEffectInLean.Proofs.Phase8.HotswapSwapOwn.hsSwapOwn_refuted
+    bug := some "bugs/CE-0149.yaml"
+    note := "Phase 8 batch 8.14, track N9 (ninth search round; twin: the same method in v3.6.x and \
+      its Scaladoc). Statement: Hotswap#swap returns the R that it allocated (HS:57-58 'returns the \
+      newly allocated R'). Harness of track H (Props/Phase7/Hotswap.lean): kinds 2 (Hotswap.create) \
+      and 3 (Hotswap.apply), fiber scripts of swap j, get, getOpt, clear, each op as op.attempt with \
+      a logged result; all user programs pure, no cancels, no late ops (test-program shapes, each \
+      reason in the Props header); for all fuel and PChoice schedules: a stopped run is \
+      Succeeded(()) and the n-th result of fiber t for swap j is Right(i) with instance i of \
+      resource j. Refuted by one kernel run (own_ref: kind 2, fibers [swap 1] and [swap 2], \
+      schedule pick 0 x 109 then preempt): fiber 0 allocated instance 0 (resource 1) and its swap \
+      returns instance 1 (resource 2). Cause: since 3.7.0 swap is nes.swap(next.map(_.some)) *> \
+      get.use(_.get.pure[F]) (HS:109-113): two lock sections; in v3.6.4 swap returned its own r \
+      (HS:136 at v3.6.4). Second shape (hsSwapOwn_refuted_clear, own_clr): a concurrent clear makes \
+      swap raise NoSuchElementException. Witness: FIFO run own_w meets the conclusion (swapOwn_sat). \
+      Wrong function: variant 7 (swap drops) breaks it (swapOwn_v7). Real library: \
+      reproducers/CE-0149 (default runtime, 200 rounds): v3.7.1 181/200 and 93/200; series/3.x and \
+      series/3.7.x reproduce; v3.6.4 0/200 and 0/200. Heavy (kernel runs in chunks, about 6 GB)." },
   { id := "std.Queue.Async.seqSpec"
     rows := ["std.Queue.bounded", "std.Queue.dropping", "std.Queue.unbounded", "std.Queue.BaseBoundedAsyncQueue.take", "std.Queue.BaseBoundedAsyncQueue.tryTake", "std.Queue.BaseBoundedAsyncQueue.size", "std.Queue.BoundedAsyncQueue.offer", "std.Queue.BoundedAsyncQueue.tryOffer", "std.Queue.BoundedAsyncQueue.unsafeTryOffer", "std.Queue.DroppingAsyncQueue.offer", "std.Queue.DroppingAsyncQueue.tryOffer", "std.Queue.UnboundedAsyncQueue.offer", "std.Queue.UnboundedAsyncQueue.unsafeOffer", "std.Queue.UnboundedAsyncQueue.tryOffer", "std.Queue.UnboundedAsyncQueue.take", "std.Queue.UnboundedAsyncQueue.tryTake", "std.Queue.UnboundedAsyncQueue.size"]
     prop := ``Props.Phase7.Queue.asyncSeqSpec

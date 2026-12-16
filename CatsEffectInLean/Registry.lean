@@ -51,6 +51,7 @@ import CatsEffectInLean.Proofs.Phase8.ResourceGuaranteeCase
 import CatsEffectInLean.Props.Phase8.DispatcherFuture
 import CatsEffectInLean.Props.Phase8.DispatcherValue
 import CatsEffectInLean.Props.Phase8.DequeueZeroFifo
+import CatsEffectInLean.Props.Phase8.HotswapSwapOwn
 
 /-!
 # Property registry
