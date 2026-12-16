@@ -933,3 +933,7 @@
 ## [2026-12-16] ingest | Phase 8 batch 8.14, track N9 (review 33 N3, ninth search round)
 - Added: raw/project-decisions/2026-12-16-phase8-track-n9-notes.md (CE-0148 k table for k = 2..5 on v3.7.1 and series/3.x; probes H1-H3, M1-M4; model schedule search; duplicate searches); bugs/CE-0149.yaml (`Hotswap#swap` returns another fiber's resource or raises `NoSuchElementException`, regression in 3.7.0, low)
 - Updated: methodology/phase8-search.md (batch 8.14 track N9 section and round table), cats-effect/hotswap-model.md (CE-0149), cats-effect/dequeue-pqueue-model.md (review 33 N3: k = 4, k = 3 breaks, fixed twin variant 71), cats-effect/semaphore-mutex-model.md (Mutex twin probes), index.md; bugs/CE-0148.yaml (outputs, `ordinary_inputs`, `fixed_twin`)
+
+## [2026-12-16] review | Review batch 34: Phase 8 batch 8.14 gate (tracks Q9, N9)
+- Added: review/2026-12-16-review-batch-34.md, raw/project-decisions/2026-12-16-review-batch-34-notes.md (2 new rows FAITHFUL: `std.Queue.twinSeq.ordinary` proven, `std.Hotswap.swapReturnsOwn` refuted CE-0149; seqSpec rows and `std.Dequeue.zeroCapacityFifo` stay FAITHFUL; audit 131/10/28/93; review 33 C1–C2 not met yet; gate PASS on C1–C2; notes N1–N7)
+- Updated: methodology/agent-workflow.md (batch 34 entry), methodology/phase8-proofs.md (review 34 on track Q9), methodology/phase8-search.md (review 34 on track N9), cats-effect/hotswap-model.md (N2–N4), cats-effect/dequeue-pqueue-model.md (variant 71 check), cats-effect/queue-families-model.md (N1), index.md (review 34 summaries)
