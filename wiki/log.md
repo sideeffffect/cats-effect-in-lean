@@ -878,3 +878,10 @@
 ## [2026-12-16] ingest | run.sh class-path lock (fix of a T1 race in CI)
 - Added: raw/project-decisions/2026-12-16-run-sh-classpath-lock.md (CI run 49663838712: concurrent sbt starts in run.sh; fix with flock)
 - Updated: methodology/differential-testing.md (T1 paragraph), index.md
+## [2026-12-16] ingest | Review batch 31: Phase 8 batch 8.11 gate (tracks Q6, N6)
+- Added: review/2026-12-16-review-batch-31.md, raw/project-decisions/2026-12-16-review-batch-31-notes.md (2 rows FAITHFUL: `std.Queue.Concurrent.seqSpec` proven, `kernel.Resource.guaranteeCase.releaseOnFinError` refuted CE-0146; audit 126/8/25/93; gate PASS on C1–C2)
+- Updated: methodology/phase8-search.md (review 31 paragraph; F4 row: `Resource.scala:509` is correct at v3.7.1, the track N6 correction was wrong; gotcha on citations at the pinned tag), methodology/phase8-proofs.md (review 31 on track Q6), methodology/agent-workflow.md (batch 31 entry), index.md
+
+## [2026-12-16] ingest | Phase 8 batch 8.11 gate (review batch 31) and batch 8.12 start
+- Added: raw/project-decisions/2026-12-16-phase8-batch12-start.md (decisions 95–96: gate PASS on C1–C2; review 31 notes N1–N5 handled; batch 8.12 = tracks Q7, N7)
+- Updated: methodology/project-plan.md (Phase 8 status), index.md; bugs/CE-0145.yaml and bugs/CE-0146.yaml (line citations, review 31 N1–N2); RegistryHeavy.lean (Q6 note status sentence, N3)

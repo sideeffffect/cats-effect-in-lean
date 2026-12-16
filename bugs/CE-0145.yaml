@@ -84,8 +84,8 @@ promised_by:
   - "Twin: the other interpreter fold (use, both; Resource.scala:156-196) calls head(a) inside the use function of F.bracketFull, so the release runs; MonadCancel#bracketFull (MonadCancel.scala:451-452) defers `use` for exactly this reason. Twin: flatMap(_ => Resource.raiseError(e)) releases."
   - "Undisputed invariant: an acquired resource is released exactly once when the program that holds it fails (Resource.make Scaladoc: the release is the finalizer of the acquired value)."
 cause: >
-  Resource.scala:507 evaluates `continue(head(b), tail, rel2)` (strict argument of `poll`) before
-  `.onCancel` (:508) and `.onError` (:509-510) wrap it. A throw of `head(b)` (or of a later
+  Resource.scala:508 evaluates `continue(head(b), tail, rel2)` (strict argument of `poll`) before
+  `.onCancel` (:509) and `.onError` (:510) wrap it. A throw of `head(b)` (or of a later
   `Pure` frame, :522-523, reached in the same call) leaves the lambda of
   `resource(poll) flatMap { ... }` before the handlers exist.
 possible_fix: >
@@ -99,7 +99,7 @@ possible_fix: >
 duplicates:
   upstream: []
   related:
-    - "typelevel/cats-effect PR #4630 (merged into series/3.7.x 2026-10-12, 'Fix #4627 resource early cancelation'): changes Resource.scala:507 for another reason; removes this leak as a side effect; not on series/3.x (afba151302) and not in a release"
+    - "typelevel/cats-effect PR #4630 (merged into series/3.7.x 2026-10-12, 'Fix #4627 resource early cancelation'): changes Resource.scala:508 for another reason; removes this leak as a side effect; not on series/3.x (afba151302) and not in a release"
     - "typelevel/cats-effect issue #4627 (CE-0002 in this repository): Resource.eval cancelation point in allocatedCase; same function, different defect (no throw involved)"
     - "typelevel/cats-effect PR #4128 (merged 2024-11-22): 'safer Resource.attempt which releases acquired resource(s) in case of error' (moves attempt to allocatedCase; the error case of this record is not covered)"
   queries:
@@ -114,4 +114,4 @@ lean:
   wrong_functions: "wrong_err, wrong_cancel, wrong_skip: an allocated that always raises, always cancels, or never calls f does not meet the statement (each refuted, kernel)."
   ordinary_inputs: "The trigger (a throwing flatMap or map function) is ordinary user code, not an exotic input."
   difftest: "New resource node rThrow (only as the k of an rFlatMap; Scala throws UserError(c) when the term is built); generator tpl_resThrow (own RNG). Agreement: see wiki/cats-effect/resource-use-both-model.md (seeds 161-163)."
-  found_by: "Phase 8 batch 8.10 (track N5), CE-0144 follow-up audit of user-code calls without a guard (raw/project-decisions/2026-12-15-phase8-track-n5-audit.md): reading Resource.scala:507 against fold (:175-179) and MonadCancel.bracketFull (:451-453)."
+  found_by: "Phase 8 batch 8.10 (track N5), CE-0144 follow-up audit of user-code calls without a guard (raw/project-decisions/2026-12-15-phase8-track-n5-audit.md): reading Resource.scala:507-510 against fold (:175-179) and MonadCancel.bracketFull (:451-453)."

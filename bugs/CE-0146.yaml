@@ -86,7 +86,7 @@ cause: >
   `.handleErrorWith`. The receiver is evaluated before the handler is attached, so a throw of
   `fin` (or of a `Bind` function that `use_` runs at once) leaves the `flatTap` function of
   `IO#guaranteeCase` (IO.scala:529) without the release. This is a separate site from CE-0145
-  (Resource.scala:507, `allocatedCase`): PR #4630 removes CE-0145 and leaves this one.
+  (Resource.scala:508, `allocatedCase`): PR #4630 removes CE-0145 and leaves this one.
 possible_fix: >
   Defer the user call so that it runs inside the handler: `(F.unit >> fin(Outcome.Succeeded(...))
   .use_).handleErrorWith { ... }` or `F.defer(fin(...).use_).handleErrorWith { ... }` at :599.
@@ -97,7 +97,7 @@ possible_fix: >
 duplicates:
   upstream: []
   related:
-    - "CE-0145 (this repository): the same pattern (a user call as a strict argument before the handler) at Resource.scala:507; different site and fix; PR #4630 fixes CE-0145 only"
+    - "CE-0145 (this repository): the same pattern (a user call as a strict argument before the handler) at Resource.scala:508; different site and fix; PR #4630 fixes CE-0145 only"
     - "typelevel/cats-effect PR #2107 (merged 2021): 'Fix MonadCancel#guaranteeCase for transformers and harden with new laws' (kernel default; not the Resource override)"
     - "typelevel/cats-effect PR #4671 (merged): 'Update documentation for MonadCancel's guarantee and guaranteeCase' (documentation only)"
   queries:
