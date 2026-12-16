@@ -945,3 +945,7 @@
 ## [2026-12-16] ingest | Phase 8 batch 8.15, track N10 (review 34 N3, N5; tenth search round)
 - Added: raw/project-decisions/2026-12-16-phase8-track-n10-notes.md (CE-0149 fixed twin runs and schedule search, N5 decision, CE-0160, round-10 probe table, duplicate searches)
 - Updated: methodology/phase8-search.md (batch 8.15 track N10 section, two gotchas), cats-effect/bracket-model.md (CE-0160 section), cats-effect/hotswap-model.md (fixed twin variant 51), index.md; bugs/CE-0149.yaml (fixed_twin), bugs/CE-0160.yaml (new)
+
+## [2026-12-16] ingest | Phase 8 batch 8.15 track Q10: std.Queue.twinSeq.finite proven; ranking
+- Added: raw/project-decisions/2026-12-16-phase8-track-q10-notes.md (review 34 N1: new heavy row `std.Queue.twinSeq.finite`, proven; real library 55212 pairs on v3.7.1 and series/3.x; ranking of the open rows for the Q6–Q9 tools, none in reach of one track); spikes/queue-twin-seq/QueueTwinSeqFiniteCheck.scala
+- Updated: methodology/phase8-proofs.md (track Q10 section), cats-effect/queue-families-model.md (row table), lean/kernel-evaluation.md (rebuild time), index.md; spikes/queue-twin-seq/README.md

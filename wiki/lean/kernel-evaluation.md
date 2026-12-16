@@ -169,6 +169,7 @@ Found while proving `acSeqSpec` (2026-12-14, [Phase 8 proofs](../methodology/pha
 - One tactic line settles every case of a spec-op fact: `cases op <;> cases r <;> cases q <;> simp only [specOp] at h <;> (repeat' split at h) <;> simp only [Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at h <;> obtain ⟨h1, -⟩ := h <;> subst h1 <;> simp`.
 - Changing the light spec file (`Props/Phase7/Queue.lean`) rebuilds every Queue heavy module (about 2 min for the Q tower, from a copied `.lake` of the same commit).
 - Source: [track Q9 notes](../../raw/project-decisions/2026-12-16-phase8-track-q9-notes.md).
+- Track Q10: the same rebuild took 7.5 min under load from parallel tracks (`QueueAsyncFam` alone 313 s). A new heavy module that only reuses proven cases (`QueueTwinSeqFinite`) builds in under 1 s. Source: [track Q10 notes](../../raw/project-decisions/2026-12-16-phase8-track-q10-notes.md).
 
 ## Open points
 

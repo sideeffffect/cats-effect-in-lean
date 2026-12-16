@@ -53,3 +53,24 @@ TestControl (3 seeds, result sets): 41355/41355 pairs agree
 default runtime: 41355/41355 pairs agree (57 pairs run again with a 5 s timeout)
 CHECK OK twinSeqOrdinary
 ```
+
+## Finite-capacity pairs, no bound on adds (Phase 8 track Q10)
+
+Run: `scala-cli run QueueTwinSeqFiniteCheck.scala`. Statement `std.Queue.twinSeq.finite`
+(`twinSeqFinite`: the bounded and the dropping pair, every script). Pairs: caps 2, 3, 4, 7, 100,
+65533 (no unbounded pair). Scripts: the 1555 scripts of length 0..4, 3000 random scripts of length
+5..12 (seed 101), 40 offer-heavy scripts of 10..2000 ops, 4 random scripts of 200000 ops (about
+100000 adds each), 2 alternating scripts with 100000 adds (each add followed by a take or tryTake):
+55212 pairs. Default-runtime timeout: 200 ms, 20 s for the long scripts. Scripts of 1000000 ops ran
+out of heap in `TestControl`.
+
+Result (2026-12-16):
+
+```
+v3.7.1:
+FIFO: 55212/55212 pairs agree
+TestControl (3 seeds, result sets): 55212/55212 pairs agree
+default runtime: 55212/55212 pairs agree (0 pairs run again with a longer timeout)
+CHECK OK twinSeqFinite
+series/3.x 3.7.1-89-de84c01 (in a copy with the two `using dep` lines changed): the same four lines.
+```
