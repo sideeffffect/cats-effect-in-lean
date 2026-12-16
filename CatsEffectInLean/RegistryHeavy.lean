@@ -121,7 +121,9 @@ def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
   `CatsEffectInLean.Proofs.Phase8.QueueProg,
   `CatsEffectInLean.Proofs.Phase8.QueueTwinSeq,
   -- batch 8.14, track Q9: std.Queue.twinSeq.ordinary (strict trace reading evs in the Q6/Q7 core)
-  `CatsEffectInLean.Proofs.Phase8.QueueTwinSeqOrdinary]
+  `CatsEffectInLean.Proofs.Phase8.QueueTwinSeqOrdinary,
+  -- batch 8.15, track Q10: std.Queue.twinSeq.finite (bounded and dropping pairs, no bound on adds)
+  `CatsEffectInLean.Proofs.Phase8.QueueTwinSeqFinite]
 
 /-- The heavy registry. -/
 def registryHeavy : List Entry := [
@@ -371,6 +373,27 @@ def registryHeavy : List Entry := [
       41355 pairs): FIFO, TestControl (3 seeds) and default runtime agree on v3.7.1 and on series/3.x \
       3.7.1-89-de84c01. Notes: \
       raw/project-decisions/2026-12-16-phase8-track-q9-notes.md." },
+  { id := "std.Queue.twinSeq.finite"
+    rows := ["std.Queue.bounded", "std.Queue.dropping", "std.Queue.AbstractQueue.offer", "std.Queue.AbstractQueue.tryOffer", "std.Queue.AbstractQueue.take", "std.Queue.AbstractQueue.tryTake", "std.Queue.AbstractQueue.size", "std.Queue.BaseBoundedAsyncQueue.take", "std.Queue.BaseBoundedAsyncQueue.tryTake", "std.Queue.BaseBoundedAsyncQueue.size", "std.Queue.BoundedAsyncQueue.offer", "std.Queue.BoundedAsyncQueue.tryOffer", "std.Queue.BoundedAsyncQueue.unsafeTryOffer", "std.Queue.DroppingAsyncQueue.offer", "std.Queue.DroppingAsyncQueue.tryOffer"]
+    prop := ``Props.Phase7.Queue.twinSeqFinite
+    status := .proven
+    thm := `CatsEffectInLean.Proofs.Phase8.QueueTwinSeqFinite.twinSeqFinite_proven
+    note := "Statement 6 (std.Queue.twinSeq) for the two finite-capacity pairs, with no bound on the number \
+      of adds (review batch 34 N1, decision 101): for 2 <= cap < 65534, the pairs \
+      (boundedForConcurrent(cap), bounded(cap)) and (droppingForConcurrent(cap), dropping(cap)) \
+      (Queue.scala:74-91, :93-99, :108-115, :196-210) and every script, each run of one side (all \
+      schedules) has a run of the other side with the same summary and the same trace, in both \
+      directions. Both sides of a pair refuse (bounded) or drop (dropping) an add at the same capacity, \
+      so the intMax bound of std.Queue.twinSeq.ordinary is needed only for the unbounded pair. PROVEN \
+      (batch 8.15, track Q10; Proofs/Phase8/QueueTwinSeqFinite.lean, heavy; axioms propext, \
+      Classical.choice, Quot.sound): the first two cases of twinSeqOrdinary_proven, which never used \
+      the bound (sameResults_of with concQQ/asyncQQ, concProgress/asyncProgress, equal specs by equal \
+      rules). Real library (spikes/queue-twin-seq/QueueTwinSeqFiniteCheck.scala: 1555 exhaustive \
+      scripts of length <= 4, 3000 random of length 5..12, 40 with 10..2000 ops, 4 random scripts of \
+      200000 ops (about 100000 adds each), 2 alternating scripts with 100000 adds each; caps 2, 3, 4, 7, \
+      100, 65533; 55212 pairs): FIFO, TestControl (3 seeds) and default runtime agree on v3.7.1 and on \
+      series/3.x 3.7.1-89-de84c01 (Queue.scala unchanged up to series/3.x afba151). Notes: \
+      raw/project-decisions/2026-12-16-phase8-track-q10-notes.md." },
   { id := "std.Hotswap.swapReturnsOwn"
     rows := ["std.Hotswap.create", "std.Hotswap.apply", "std.Hotswap.swap", "std.Hotswap.clear", "std.NonEmptyHotswap.swap", "std.NonEmptyHotswap.empty"]
     prop := ``Props.Phase8.HotswapSwapOwn.hsSwapOwn

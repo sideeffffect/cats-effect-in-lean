@@ -602,6 +602,24 @@ def twinSeqOrdinary : Prop :=
   ∀ cap, 2 ≤ cap → cap < asyncLimit → ∀ p ∈ twinPairs cap, ∀ s, s.countP Op.adds ≤ intMax →
     SameResults p.1 p.2 s ∧ SameResults p.2 p.1 s
 
+/-! ## Statement 6, the finite-capacity pairs (review batch 34, N1; decision 101)
+
+The two pairs of statement 6 whose `Concurrent` side has the factory's own capacity:
+(`boundedForConcurrent(cap)`, `bounded(cap)`) and (`droppingForConcurrent(cap)`, `dropping(cap)`)
+(`Q:74-91`, `:93-99`, `:108-115`, `:196-210`). Both sides of a pair refuse or drop an add at the same
+capacity `cap`, so no bound on the number of adds is needed; only the unbounded pair has the
+`Int.MaxValue` capacity effect (`twinSeqOrdinary`). Every quantifier of `twinSeq` stays for these
+two pairs: all caps `2 ≤ cap < asyncLimit`, all scripts, all schedules, both directions. -/
+
+/-- The finite-capacity twin pairs of statement 6. -/
+def twinPairsFinite (cap : Nat) : List (QKind × QKind) :=
+  [(.boundedConc cap, .bounded cap), (.droppingConc cap, .dropping cap)]
+
+/-- Statement 6 for the bounded and the dropping pair, every script. -/
+def twinSeqFinite : Prop :=
+  ∀ cap, 2 ≤ cap → cap < asyncLimit → ∀ p ∈ twinPairsFinite cap, ∀ s,
+    SameResults p.1 p.2 s ∧ SameResults p.2 p.1 s
+
 /-! ## Statement 8: `Synchronous#tryTake` and `#tryOffer` meet a waiting partner (decision 63 gap)
 
 Scaladoc: `tryTake` "Attempts to dequeue an element from the front of the queue, if one is

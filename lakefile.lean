@@ -197,7 +197,9 @@ lean_lib HeavyProofs where
     `CatsEffectInLean.Proofs.Phase8.QueueProg,
     `CatsEffectInLean.Proofs.Phase8.QueueTwinSeq,
     -- batch 8.14, track Q9: std.Queue.twinSeq.ordinary (strict trace reading evs in the Q6/Q7 core)
-    `CatsEffectInLean.Proofs.Phase8.QueueTwinSeqOrdinary]
+    `CatsEffectInLean.Proofs.Phase8.QueueTwinSeqOrdinary,
+    -- batch 8.15, track Q10: std.Queue.twinSeq.finite (bounded and dropping pairs, no bound on adds)
+    `CatsEffectInLean.Proofs.Phase8.QueueTwinSeqFinite]
 
 lean_exe audit_heavy where
   srcDir := "tools"
