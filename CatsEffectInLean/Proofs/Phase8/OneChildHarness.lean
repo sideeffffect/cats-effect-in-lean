@@ -17,7 +17,8 @@ only in five closure terms. This module makes the states generic in these terms:
 * `Harness`: the terms, the environment, and the step facts of the root join protocol, of the
   root after the join, of the child's end, and of the woken root. These facts are `MStep` and
   `FChain` facts over the harness environment; an instance proves them by symbolic runs of the
-  real environment (`QueueHI.qHI` for the Queue harness, `DequeueHI.dHI` for the Dequeue harness).
+  real environment (`QueueHI.qHI` for the Queue harness, `DequeueHI.dHI` for the Dequeue
+  harness).
 
 No fact of the core is a hypothesis about Cats Effect: each field is a step of the real model
 run loop (`Model/Step.lean`) with the harness environment, proved per instance.

@@ -957,3 +957,7 @@
 ## [2026-12-16] ingest | Phase 8 batch 8.15 gate (review batch 35) and batch 8.16 start
 - Added: raw/project-decisions/2026-12-16-phase8-batch16-start.md (decisions 103–104: gate PASS on C1–C2; review 35 N1 handled; batch 8.16 = tracks Q11, N11)
 - Updated: methodology/project-plan.md (Phase 8 status), index.md; bugs/CE-0160.yaml (IO#bracket Scaladoc quoted, review 35 N1)
+
+## [2026-12-16] ingest | Phase 8 batch 8.16 track Q11: coupling core generic in the harness
+- Added: raw/project-decisions/2026-12-16-phase8-track-q11-notes.md (OneChildHarness `HN`/`Harness`, Queue instance `qHI`, Dequeue instance `dHI` with `dequeueProfile`, root starts; theorem types unchanged; plan of tracks Q12–Q15)
+- Updated: methodology/phase8-proofs.md (track Q11 section), cats-effect/dequeue-pqueue-model.md (Phase 8 proof work), index.md

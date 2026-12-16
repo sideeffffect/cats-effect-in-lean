@@ -56,6 +56,10 @@ Phase 7, batch 7.4, track D. Mirrors of `std.Dequeue` (`BoundedDequeue` on `Bank
 
 Statements 3–7, 3b and 10–13, 10b quantify over all scripts, cancel plans, capacities and `PChoice` schedules; the PQueue ones also over every order `le` (no order law needed).
 
+## Phase 8 proof work (track Q11)
+
+`std.Dequeue.seqSpec` and `std.Dequeue.queueTwin` use the one-child harness shape of the Queue `seqSpec` rows. Track Q11 (batch 8.16) made the coupling core generic in the harness and gave the Dequeue instance `DequeueHI.dHI` (environment `henv natLe`, profile `dequeueProfile`) and the root starts of `dq`, `dqU` and the twin queues. The harness closures differ from the Queue harness only in tags (`DH.joinRec` 5, `cancelNext` 6, `drainK` 7); the program shapes of join, cancel and drain are the same. Still open: child op chains (Queue ops via `opProg` in this harness, Dequeue ops with the `BankersQueue` codec), a generic child builder, the `dqSpecRun` bridge and progress. Plan and estimates: [phase 8 proofs, track Q11](../methodology/phase8-proofs.md#track-q11-the-one-child-coupling-core-generic-in-the-harness-batch-816).
+
 ## CE-0120
 
 `Dequeue#tryOfferFrontN(list)` puts only the first element at the front; the rest go to the back. The recursion of `_tryOfferN` (D:497) calls `tryOfferN(t)` = `QueueSink.tryOfferN(t, tryOffer)`, and `tryOffer` = `tryOfferBack`. Real output: after `offerBack(0)`, `tryOfferFrontN(List(1, 2, 3))` drains `1, 0, 2, 3` (v3.7.1 and series/3.x `de84c01`). Priority low (a convenience method, no race). Record: `bugs/CE-0120.yaml`; reproducer `reproducers/CE-0120/Repro.scala`.

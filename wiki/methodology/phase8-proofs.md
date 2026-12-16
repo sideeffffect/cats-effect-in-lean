@@ -257,6 +257,17 @@ Review batch 33 ([review](../../review/2026-12-16-review-batch-33.md)): **FAITHF
 - Notes: [track Q10 notes](../../raw/project-decisions/2026-12-16-phase8-track-q10-notes.md).
 - Review batch 35 ([review](../../review/2026-12-16-review-batch-35.md)): **FAITHFUL** (proven). `twinSeqFinite` is `twinSeq` with `twinPairs` cut to its first two pairs, no new hypothesis; the proof cases are copies of `twinSeqOrdinary_proven` that never used `hs`. The ranking reasons are accurate (`DH` has `recON`, `QH` has `drainAgain`; `QueueFam3`, `QueueSegs` use `QH`). Note N5: no open row is in reach of one track with these tools; plan the harness-generic core as a multi-track job or pick a row outside the Queue tools.
 
+## Track Q11: the one-child coupling core generic in the harness (batch 8.16)
+
+**Result**: first track of the Dequeue job (review 35 N5). No row changed status; no bug record.
+
+- The core `QueueConcCore.outcomes_of_child` is generic in a harness record `Harness` (`Proofs/Phase8/OneChildHarness.lean`): five closure terms `HN` (`joinNext`, `joinRec`, `cancelNext` continuations, drain, script), the environment, and 17 step facts of the fixed harness code (root join, root after the join, child end, woken root). The final spec is a value `Sp`; the end bookkeeping is `BKe Sp out q` (`BK r s out q []` by definition).
+- Queue instance `QueueHI.qHI` (fields = the old `QueueFam3`/`QueueFamL`/`QueueFam2` lemmas). All Queue proofs build through it. The registered theorem statements and `Props/`, `Proofs/Phase7/` are not in the diff.
+- Dequeue instance `DequeueHI.dHI`, all fields proved by symbolic runs in `henv natLe` (`dequeueProfile`, tactics `dfsym_step`, `dfsym_run`, `dmsym_eq`; decoder equation `dhenv_callV_lib` from the real `ofId?` functions). Root starts for `dq cap`, `dqU` and the twin queues `boundedConc cap`, `unboundedConc` in the Dequeue harness.
+- Gotcha: `fsym_run` compares the target with `==`. Generic families mention `CM`, `cmm` and `HN` projections, so run `dsimp only [FD, CM, cmm]` (after unfolding the families and `dN`) first; `fsym_step` uses `isDefEq` and needs nothing.
+- Plan (4–5 tracks): Q12 generic child builder and progress (`mkChildI`, `QueueProg` over `HI`); Q13 the Queue ops in the Dequeue harness (decoder facts in `henv natLe`, op chains with the `DH` closures); Q14 the Dequeue ops (free dequeue object id, `BankersQueue` codec, `QueueOp` subset first, then all DOps); Q15 the `dqSpecRun` bridge, progress, `dqQueueTwin`, then `dqSeqSpec`.
+- Notes: [track Q11 notes](../../raw/project-decisions/2026-12-16-phase8-track-q11-notes.md).
+
 ## Limits
 
 - The fixed-run method needs one closed run. The track P2/P3 method covers scripts of any length over all schedules, but only for one fiber (user code as a behaviour table is fine, track P3).
@@ -284,5 +295,6 @@ Review batch 29 ([review](../../review/2026-12-15-review-batch-29.md)): the fami
 - [Raw notes of track Q6](../../raw/project-decisions/2026-12-15-phase8-track-q6-notes.md)
 - [Raw notes of track Q7](../../raw/project-decisions/2026-12-16-phase8-track-q7-notes.md)
 - [Raw notes of track Q9](../../raw/project-decisions/2026-12-16-phase8-track-q9-notes.md)
+- [Raw notes of track Q11](../../raw/project-decisions/2026-12-16-phase8-track-q11-notes.md)
 - [Raw notes of track Q4](../../raw/project-decisions/2026-12-15-phase8-track-q4-notes.md)
 - [Review batch 24](../../review/2026-12-15-review-batch-24.md): `std.AtomicCell.seqSpec` FAITHFUL (proven; one fiber, user code = behaviour table); segment hypotheses come from the split of `stepSpec`; the `twinSeq` plan needs a halting run per side (N3)
