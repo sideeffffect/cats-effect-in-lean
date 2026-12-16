@@ -941,3 +941,7 @@
 ## [2026-12-16] ingest | Phase 8 batch 8.14 gate (review batch 34) and batch 8.15 start
 - Added: raw/project-decisions/2026-12-16-phase8-batch15-start.md (decisions 101–102: gate PASS on C1–C2; review 34 N2 handled; batch 8.15 = tracks Q10, N10)
 - Updated: methodology/project-plan.md (Phase 8 status), index.md; bugs/CE-0149.yaml (possible_fix, review 34 N2)
+
+## [2026-12-16] ingest | Phase 8 batch 8.15 track Q10: std.Queue.twinSeq.finite proven; ranking
+- Added: raw/project-decisions/2026-12-16-phase8-track-q10-notes.md (review 34 N1: new heavy row `std.Queue.twinSeq.finite`, proven; real library 55212 pairs on v3.7.1 and series/3.x; ranking of the open rows for the Q6–Q9 tools, none in reach of one track); spikes/queue-twin-seq/QueueTwinSeqFiniteCheck.scala
+- Updated: methodology/phase8-proofs.md (track Q10 section), cats-effect/queue-families-model.md (row table), lean/kernel-evaluation.md (rebuild time), index.md; spikes/queue-twin-seq/README.md
