@@ -874,3 +874,7 @@
 ## [2026-12-15] ingest | Phase 8 batch 8.11 track N6: CE-0145 follow-ups, CE-0146, new candidates
 - Added: raw/project-decisions/2026-12-15-phase8-track-n6-notes.md (follow-up probe table, CE-0146, difftest, task 2 probe)
 - Updated: cats-effect/resource-use-both-model.md (CE-0146 section, files, property row, difftest), methodology/phase8-search.md (track N6 section, two gotchas), methodology/difftest-program-format.md (`rGuaranteeCase`), cats-effect/resource-model.md (link title), index.md
+
+## [2026-12-16] ingest | run.sh class-path lock (fix of a T1 race in CI)
+- Added: raw/project-decisions/2026-12-16-run-sh-classpath-lock.md (CI run 49663838712: concurrent sbt starts in run.sh; fix with flock)
+- Updated: methodology/differential-testing.md (T1 paragraph), index.md
