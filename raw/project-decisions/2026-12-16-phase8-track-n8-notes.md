@@ -149,7 +149,11 @@ error, self-cancel, sleep, cede; kinds sequential and parallel; random `sched` s
 - First run (300 runs, base 1000): v0 0 violations (292 recorded results), v34 292, v35 137. 32
   "other" halts were `illTyped`: the smoke program `.flatMap .cede (.rt .voidK)` was ill-typed (a
   `flatMap` continuation must return a program); fixed to `.map .cede (.rt .voidK)`.
-- Second run (1000 runs, fuel 20000): SMOKE2.
+- A run of 1000 runs with all three variants in one process printed nothing before the 30 min
+  background limit stopped it (the tool prints only at the end of each variant).
+- Second run (500 runs per variant, seed base 3000, one process per variant, fixed program):
+  v0 500 done, 456 recorded, 0 violations, 0 other halts, 0 out of fuel; v34 456 violations;
+  v35 251 violations.
 
 ## Gotchas found
 
