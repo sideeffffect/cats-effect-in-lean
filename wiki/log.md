@@ -969,3 +969,7 @@
 ## [2026-12-16] review | Review batch 36: Phase 8 batch 8.16 gate (tracks Q11, N11)
 - Added: review/2026-12-16-review-batch-36.md, raw/project-decisions/2026-12-16-review-batch-36-notes.md (`core.IO.guaranteeCase.finalizerErrorKeepsPrimary` FAITHFUL as a conjunction, refuted, review 35 N2 closed; 5 Queue rows stay FAITHFUL after the Q11 refactor, theorem types unchanged, no assumed `Harness` field; audit 133/11/29/93; CI heavy audit ran out of time on `dfeefc7`; gate PASS on C1–C2, C1 blocks the batch 8.17 gate; notes N1–N8)
 - Updated: methodology/agent-workflow.md (batch 36 entry), methodology/phase8-proofs.md (review 36 on track Q11), methodology/phase8-search.md (review 36 on track N11, T1 correction, gotcha), cats-effect/bracket-model.md (`Resource.make` eager release correction), cats-effect/iolocal-model.md (`asLocal` since 3.6.0), index.md
+
+## [2026-12-16] ingest | Phase 8 batch 8.16 gate (review batch 36) and batch 8.17 start
+- Added: raw/project-decisions/2026-12-16-phase8-batch17-start.md (decisions 105–106: gate PASS on C1–C2; heavy audit timeout on dfeefc7 and track T2; batch 8.17 = tracks Q12, N12; merge order Q12 after T2)
+- Updated: methodology/project-plan.md (Phase 8 status), index.md
