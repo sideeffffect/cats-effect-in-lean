@@ -1,7 +1,7 @@
 # Kernel evaluation of the model
 
 > Sources: own spike `spikes/kernel_eval/` (toy fiber interpreter), Lean v4.35.0, 2026-11-10; Lean reference manual (decide, cbv, decide_cbv); Lean source `Lean/Meta/Tactic/Cbv/Main.lean`, `Lean/Meta/Sym/Simp/SimpM.lean` at v4.35.0
-> Raw: [Track Q notes](../../raw/project-decisions/2026-12-15-phase8-track-q-notes.md), [Kernel-eval spike notes](../../raw/lean-tooling/2026-11-10-kernel-eval-spike-notes.md); [decide / cbv / vcgen](../../raw/lean-tooling/lean-reference-tactics-decide-cbv-vcgen.md); [Local experiments](../../raw/lean-tooling/2026-11-10-local-experiments-lean-v4-35-0.md); [Track P7D mirror notes](../../raw/cats-effect/2026-11-25-track-p7d-mirror-notes.md); [Track P proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md)
+> Raw: [Track Q7 notes](../../raw/project-decisions/2026-12-16-phase8-track-q7-notes.md), [Track Q notes](../../raw/project-decisions/2026-12-15-phase8-track-q-notes.md), [Kernel-eval spike notes](../../raw/lean-tooling/2026-11-10-kernel-eval-spike-notes.md); [decide / cbv / vcgen](../../raw/lean-tooling/lean-reference-tactics-decide-cbv-vcgen.md); [Local experiments](../../raw/lean-tooling/2026-11-10-local-experiments-lean-v4-35-0.md); [Track P7D mirror notes](../../raw/cats-effect/2026-11-25-track-p7d-mirror-notes.md); [Track P proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md)
 
 ## Overview
 
@@ -144,6 +144,14 @@ Found while proving `acSeqSpec` (2026-12-14, [Phase 8 proofs](../methodology/pha
 - Implicit-first structures: `RB o g` misparses when `o` is implicit; write `RB (o := o) g`.
 - `simp` with `hn : ¬ q.length < cap` after `q = a :: q'` leaves `cap ≤ q'.length + 1`: derive it first (`simp at hn; omega`).
 - Source: [track Q6 notes](../../raw/project-decisions/2026-12-15-phase8-track-q6-notes.md).
+
+## Async queue chains (track Q7, Phase 8)
+
+- A run that compares a function of a free list (`decide ((bufOf v 0).length < cap)`) does not reduce. Keep the cell value free (`bv`, with `hb : unlistV bv = some q`) and give the comparison as a hypothesis in the exact form of the run: `((unlistV bv).getD []).length < cap`. The tactic matches hypotheses by `isDefEq`.
+- `fsym_run_q n` with a metavariable target needs the exact step count. "step k does not continue" means `n = k`. "family k not transparent" can also mean `n` is too high (the Async root start needs 3 steps, not 4).
+- End states with `listV (q ++ [x])` come out in kernel form (`List.rec …`). `rfl` and `with_unfolding_all rfl` fail. Use `simp` with the definitions, then induction on `q` and `congrArg (Val.pair a') ih`.
+- A tactic macro that names local hypotheses (`rest`, `hb`) needs `set_option hygiene false in`. A doc comment before `set_option … in macro` is a parse error; use `--` comments.
+- Source: [track Q7 notes](../../raw/project-decisions/2026-12-16-phase8-track-q7-notes.md).
 
 ## Open points
 

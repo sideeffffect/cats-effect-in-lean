@@ -885,3 +885,7 @@
 ## [2026-12-16] ingest | Phase 8 batch 8.11 gate (review batch 31) and batch 8.12 start
 - Added: raw/project-decisions/2026-12-16-phase8-batch12-start.md (decisions 95–96: gate PASS on C1–C2; review 31 notes N1–N5 handled; batch 8.12 = tracks Q7, N7)
 - Updated: methodology/project-plan.md (Phase 8 status), index.md; bugs/CE-0145.yaml and bugs/CE-0146.yaml (line citations, review 31 N1–N2); RegistryHeavy.lean (Q6 note status sentence, N3)
+
+## [2026-12-16] ingest | Phase 8 batch 8.12 track Q7: `std.Queue.Async.seqSpec` proven
+- Added: raw/project-decisions/2026-12-16-phase8-track-q7-notes.md (result, smoke run, modules, Lean findings)
+- Updated: methodology/phase8-proofs.md (track Q7 section, Limits, See Also), lean/kernel-evaluation.md (Async queue chains section), cats-effect/queue-families-model.md (Async.seqSpec status), index.md

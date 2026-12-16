@@ -6,6 +6,7 @@ import CatsEffectInLean.Model.ParTraverseFixed
 import CatsEffectInLean.Proofs.Phase8.ParTraverseFinalizersFixed
 import CatsEffectInLean.Proofs.Phase8.GuaranteeCaseBracketWitness
 import CatsEffectInLean.Proofs.Phase8.QueueDec
+import CatsEffectInLean.Proofs.Phase8.QueueDecA
 import CatsEffectInLean.Proofs.Phase8.QueueSpecSteps
 import CatsEffectInLean.Model.Val
 import CatsEffectInLean.Model.Syntax
