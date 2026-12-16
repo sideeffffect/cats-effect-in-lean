@@ -1,7 +1,7 @@
 # Dequeue and PQueue model, CE-0120, CE-0121, CE-0148
 
 > Sources: Cats Effect v3.7.1 (`std/.../Dequeue.scala`, `std/.../PQueue.scala`, `std/.../QueueSink.scala`, `std/.../QueueSource.scala`, `std/.../internal/BankersQueue.scala`, `std/.../internal/BinomialHeap.scala`); own Lean, difftest, kernel and reproducer runs, 2026-12-14
-> Raw: [Phase 8 track N8 notes](../../raw/project-decisions/2026-12-16-phase8-track-n8-notes.md); [Track D notes](../../raw/cats-effect/2026-12-14-track-d-dequeue-pqueue-notes.md); [Track D notes 2: CE-0121, smoke, run limits](../../raw/cats-effect/2026-12-14-track-d-ce0121-notes.md); [Track D notes 3: Queue gap, merge with track M](../../raw/cats-effect/2026-12-14-track-d-queue-trytaken-gap.md); [Review batch 20 notes](../../raw/project-decisions/2026-12-14-review-batch-20-notes.md); [C2-C6 notes](../../raw/project-decisions/2026-12-14-review-batch-20-conditions-c2-c6-notes.md)
+> Raw: [Review batch 33 notes](../../raw/project-decisions/2026-12-16-review-batch-33-notes.md); [Phase 8 track N8 notes](../../raw/project-decisions/2026-12-16-phase8-track-n8-notes.md); [Track D notes](../../raw/cats-effect/2026-12-14-track-d-dequeue-pqueue-notes.md); [Track D notes 2: CE-0121, smoke, run limits](../../raw/cats-effect/2026-12-14-track-d-ce0121-notes.md); [Track D notes 3: Queue gap, merge with track M](../../raw/cats-effect/2026-12-14-track-d-queue-trytaken-gap.md); [Review batch 20 notes](../../raw/project-decisions/2026-12-14-review-batch-20-notes.md); [C2-C6 notes](../../raw/project-decisions/2026-12-14-review-batch-20-conditions-c2-c6-notes.md)
 
 ## Overview
 
@@ -73,6 +73,8 @@ The difftest cannot show CE-0121: it compares by refinement (the real outcome mu
 Lean: `Props/Phase8/DequeueZeroFifo.lean` (namespace 164; the CE test as a harness over the track D targets, `ZeroFifoT t`, registered `dqZeroFifo`), `Proofs/Phase8/DequeueZeroFifo.lean` (heavy, 31 s): `dqZeroFifo_refuted` (k = 4: `[0, 1, 3, 2]`), twin runs `qSync_run`, `qBounded0_run` (k = 5: `[0, 1, 2, 3, 4]`), `dqZero3_run` (k = 3 keeps the order). Registry: `std.Dequeue.zeroCapacityFifo` (RegistryHeavy). Priority low; `maybe_intended`: possible, because `Queue.bounded(1)` and `Dequeue.bounded(1)` also reorder waiting offerers and no CE test covers capacity 1. `PQueue.bounded(0)` has the same code shape but promises priority order, so it is not in the statement. Record: `bugs/CE-0148.yaml`; reproducer `reproducers/CE-0148/Repro.scala`.
 
 Not filed (track N8): with capacity 0, `tryTake` gives `None` while an offerer waits (`Queue.bounded(0)` gives `Some`); `size` can be above the capacity right after offers to woken takers (also `Queue.bounded(1)`); a taker canceled during the exchange leaves the element in the queue (not lost).
+
+Review batch 33 ([review](../../review/2026-12-16-review-batch-33.md)): `std.Dequeue.zeroCapacityFifo` FAITHFUL (refuted, CE-0148). `DequeueSuite.scala:73-154` has three zero-capacity tests, none on the order of waiting offerers. Notes (N3): add k = 4 to the reproducer or a kernel run for k = 5; `ordinary_inputs` (k = 3 keeps the order) is one run on one schedule; a fixed `Dequeue` variant with the `size - 1 < capacity` check (`Queue.scala:441`) would show the cause in the model. The 5 named rows stay `todo` (allowed, as for CE-0121).
 
 ## Review batch 20 (2026-12-14)
 

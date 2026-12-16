@@ -1,7 +1,7 @@
 # Dispatcher model, CE-0090, CE-0091 and CE-0147, futureHoldsResult
 
 > Sources: Cats Effect v3.7.1 (`std/shared/src/main/scala/cats/effect/std/Dispatcher.scala`, `Supervisor.scala`, `UnsafeUnbounded.scala`, `kernel/.../Resource.scala:156-208`, `:826-920`, `core/.../IO.scala`, `tests/shared/src/test/scala/cats/effect/std/DispatcherSuite.scala`); cats-core 2.13.0; read-only `gh` searches; own Lean, difftest, smoke and scala-cli runs, 2026-11-25
-> Raw: [Phase 8 track N8 notes](../../raw/project-decisions/2026-12-16-phase8-track-n8-notes.md), [Review batch 32 notes](../../raw/project-decisions/2026-12-16-review-batch-32-notes.md), [Track P7D notes (part 1)](../../raw/cats-effect/2026-11-25-track-p7d-dispatcher-notes.md); [Track P7D mirror notes (part 2)](../../raw/cats-effect/2026-11-25-track-p7d-mirror-notes.md); [Cpus shim](../../raw/cats-effect/2026-11-25-track-p7d-cpus-shim.md); [Identity-hash order](../../raw/cats-effect/2026-11-25-track-p7d-identity-hash.md); [Review 16 B1 fix](../../raw/cats-effect/2026-11-25-track-p7d-review16-b1.md); [Review 17 B2 fix](../../raw/cats-effect/2026-11-25-track-p7d-review17-b2.md); [Track N7 notes](../../raw/project-decisions/2026-12-16-phase8-track-n7-notes.md)
+> Raw: [Review batch 33 notes](../../raw/project-decisions/2026-12-16-review-batch-33-notes.md), [Phase 8 track N8 notes](../../raw/project-decisions/2026-12-16-phase8-track-n8-notes.md), [Review batch 32 notes](../../raw/project-decisions/2026-12-16-review-batch-32-notes.md), [Track P7D notes (part 1)](../../raw/cats-effect/2026-11-25-track-p7d-dispatcher-notes.md); [Track P7D mirror notes (part 2)](../../raw/cats-effect/2026-11-25-track-p7d-mirror-notes.md); [Cpus shim](../../raw/cats-effect/2026-11-25-track-p7d-cpus-shim.md); [Identity-hash order](../../raw/cats-effect/2026-11-25-track-p7d-identity-hash.md); [Review 16 B1 fix](../../raw/cats-effect/2026-11-25-track-p7d-review16-b1.md); [Review 17 B2 fix](../../raw/cats-effect/2026-11-25-track-p7d-review17-b2.md); [Track N7 notes](../../raw/project-decisions/2026-12-16-phase8-track-n7-notes.md)
 
 ## Overview
 
@@ -76,6 +76,8 @@ Other wrong functions: v16 (ignores `await`) → `awaitDrains`; v18 (`sequential
 - Kernel runs `Proofs/Phase8/DispatcherValueRuns/R01-R04` (`tools/DispRuns/gen.py --value`, `DumpV.lean`): witnesses for sequential (R01: `Right(7)`, `Left(e7)`) and parallel (R04, `sched 14`); `futureValue_v34`, `futureValue_v35` refute the variants (R02, R03).
 - With the FIFO schedule a parallel dispatcher closes before the task starts (CE-0091), so a parallel witness needs a mixed schedule.
 - Review 32 N2: reproducer scenario (D) runs the `Unstarted` cancel path on the real library (sequential, the second effect canceled while the first runs): `CancelRequested` (`DP:343-349`), the worker skips the task (`:453-454`), the result `Future` stays pending; v3.7.1, series/3.x, series/3.7.x. The Lean runs still cover only the `Running` path.
+
+Review batch 33 ([review](../../review/2026-12-16-review-batch-33.md)): `futureHoldsResult` FAITHFUL (statement, open). Variant 0 unchanged (new tags 17, 59, 60; `innerEff` picks `E.promW` only for `v = 34, 35`). `futureValue_v34`, `futureValue_v35` are exact negations of the variant statements. The statement claims nothing for tasks that never record a result, so a Dispatcher that never runs a task meets it; `std.Dispatcher.runsOnce` covers execution (N4). Scenario (D) of CE-0147 fits the code.
 
 ## Review batch 16 (2026-11-25)
 
