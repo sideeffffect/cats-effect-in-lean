@@ -250,6 +250,11 @@ enum Res:
   /** `throw UserError(c)` when the term is built (format v2, Phase 8 track N5). Only as the `k` of
     * an `RFlatMap`: the `flatMap` function throws (CE-0145). */
   case RThrow(c: Long)
+  /** `I_R(res).guaranteeCase { case Outcome.Succeeded(_) => I_R(succ).map(_ => ()); case _ =>
+    * I_R(other).map(_ => ()) }`
+    * (format v2, Phase 8 track N6, CE-0146). `succ` and `other` are built when `fin` is called;
+    * `RThrow` is allowed at their top. */
+  case RGuaranteeCase(r: Res, succ: Res, other: Res)
 
 /** One entry of a replay choice list. */
 enum Choice:

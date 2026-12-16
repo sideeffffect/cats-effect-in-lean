@@ -46,6 +46,8 @@ import CatsEffectInLean.Props.Phase8.IOLocalThrow
 import CatsEffectInLean.Proofs.Phase8.IOLocalThrow
 import CatsEffectInLean.Props.Phase8.ResourceThrow
 import CatsEffectInLean.Proofs.Phase8.ResourceThrow
+import CatsEffectInLean.Props.Phase8.ResourceGuaranteeCase
+import CatsEffectInLean.Proofs.Phase8.ResourceGuaranteeCase
 
 /-!
 # Property registry
@@ -1465,7 +1467,30 @@ def registry : List Entry := [
       (mirror_ret_run); wrong functions (always error, always cancel, never call f) refuted. \
       Difftest: rThrow node (rFlatMap.k), tpl_resThrow; see wiki/cats-effect/resource-use-both-model.md. \
       Reproduced on v3.7.1 and series/3.x (allocated, map, Resource#attempt, Hotswap#swap); not \
-      on series/3.7.x (PR #4630)." }
+      on series/3.7.x (PR #4630)." },
+  { id := "kernel.Resource.guaranteeCase.releaseOnFinError"
+    rows := ["kernel.Resource.guaranteeCase", "kernel.ResourceMonadCancel.guaranteeCase",
+      "kernel.Resource.applyFull", "kernel.Resource.use_"]
+    prop := ``Props.Phase8.ResourceGuaranteeCase.guaranteeCaseReleasesOnFinError
+    status := .refuted
+    thm := some ``Proofs.Phase8.ResourceGuaranteeCase.guaranteeCaseReleasesOnFinError_refuted
+    bug := some "bugs/CE-0146.yaml"
+    note := "Phase 8, batch 8.11, track N6 (CE-0145 follow-up; twin: the handler of \
+      Resource.scala:599-601 releases when fin returns Resource.raiseError(e), not when fin throws; \
+      invariant: use releases on error, Resource.scala:198-199). Mirrors \
+      Model/ResourceGuarantee.lean (GLam.alloc, pfCall: Resource.scala:593-608) over \
+      Bracket.guaranteeCaseIO (IO.scala:523-530) and ResourceUse (allocatedCase, use_). Resource \
+      make(acquire)(release).guaranteeCase(fin), root use_; all REnv with acquire = IO.pure(v), \
+      release(v) = IO.delay(g), g emits t (EmitRelease), fin(Canceled) = Resource.unit; all fuel \
+      and pick lists: fin(Succeeded) = Resource.unit: Succeeded(()) and output [t]; fin(Succeeded) \
+      throws non-fatal e: Errored(e) and output [t]. Refuted 2026-12-15 (CE-0146): fin throws \
+      UserError(5) for Succeeded, FIFO, fuel 200 (decide +kernel): Errored(UserError(5)), no output \
+      (fin(...).use_ is the receiver of handleErrorWith, Resource.scala:599). Mirror returning \
+      case and raiseError twin hold (mirror_ret_run, mirror_raise_run); fixed twin \
+      (F.unit >> fin(...).use_, GLam.allocFixed) meets both cases (fixed_throw_run, \
+      fixed_ret_run); wrong functions (always error, always cancel, never call fin) refuted. \
+      Difftest: rGuaranteeCase node; see wiki/cats-effect/resource-use-both-model.md. Reproduced \
+      on v3.7.1, series/3.x and series/3.7.x (use_, allocated, MonadCancel[Resource])." }
 ]
 
 end CatsEffectInLean

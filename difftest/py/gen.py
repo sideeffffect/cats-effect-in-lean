@@ -143,6 +143,9 @@ WEIGHTS = {
     # format v2 (Phase 8, track N5): a resource whose `flatMap` function throws (`rThrow`),
     # appended by `gen_case` with its own RNG (`p_res_throw`). The weight scales the probability.
     'tpl_resThrow': 1.0,
+    # format v2 (Phase 8, track N6): `rGuaranteeCase` (CE-0146), appended by `gen_case` with its own
+    # RNG (`p_res_gc`). Off by default (selftest.py 60 s bound): `opcount.py --set tpl_resGc=1`.
+    'tpl_resGc': 0.0,
 }
 
 # Other knobs (probabilities and ranges).
@@ -176,6 +179,7 @@ CONFIG = {
     'p_dq': 0.03,              # Phase 7, track D: append a Dequeue part (own RNG, see gen_case)
     'p_pq': 0.03,              # Phase 7, track D: append a PQueue part (own RNG, see gen_case)
     'p_res_throw': 0.03,       # Phase 8, track N5: append an rThrow part (own RNG, see gen_case)
+    'p_res_gc': 0.3,           # Phase 8, track N6: append an rGuaranteeCase part (own RNG; weight tpl_resGc is 0 by default)
     'p_local': 0.03,           # Phase 8, track N4: append an IOLocal part (own RNG, see gen_case; small: selftest.py 60 s bound)
     'p_mr': 0.08,              # Phase 7, track M: append a MapRef part (own RNG, see gen_case)
     'p_par_traverse': 0.08,    # batch 6.3: append a `parTraverseN` part (own RNG, see gen_case)         # replay case gets a `runtime` field (auto-yield every few iterations)
@@ -1803,6 +1807,67 @@ class Gen:
             p = {'op': kind, 'res': res, 'x': x, 'k': self.prog(UNIT, {}, max(1, size // 3), {})}
         return {'op': 'attempt', 'e': p} if self.r.random() < 0.5 else p
 
+    def res_gc_branch(self, env, size, ctx):
+        """A `fin` branch of `rGuaranteeCase` (track N6): it throws (`rThrow`, CE-0146), is a
+        `Resource.pure`, an `eval` (often a raise), or any resource."""
+        renv = self.res_env(env)
+        s = self.small_type()
+        kind = self.pick([(3, 'throw'), (2, 'pure'), (3, 'eval'), (2, 'any')])
+        if kind == 'throw':
+            return {'op': 'rThrow', 'code': self.code()}
+        if kind == 'pure':
+            return {'op': 'rPure', 'v': {'t': 'unit'}}
+        if kind == 'eval':
+            e = self.prog(UNIT, renv, max(1, size - 1), self.fin_ctx(ctx))
+            if self.r.random() < 0.4:
+                e = {'op': 'seq', 'ps': [e, {'op': 'raise', 'code': self.code()}]}
+            return {'op': 'rEval', 'e': e}
+        return self.g_res(s, renv, max(1, size), self.fin_ctx(ctx))
+
+    def res_gc(self, env, size, ctx):
+        """`rGuaranteeCase(res, succ, other)` (Phase 8, track N6, CE-0146). `res` is often a
+        `make` whose acquire completes; sometimes the node sits after or before another `make`."""
+        renv = self.res_env(env)
+        s = self.small_type()
+        sr, sb = self.split_size(max(size, 4), 2)
+        inner = self.res_make_done(s, renv, sr, ctx) if self.r.random() < 0.6 else self.g_res(s, renv, sr, ctx)
+        node = {'op': 'rGuaranteeCase', 'res': inner, 'succ': self.res_gc_branch(env, sb, ctx),
+                'other': self.res_gc_branch(env, sb, ctx)}
+        shape = self.pick([(4, 'plain'), (1, 'after'), (1, 'before')])
+        if shape == 'after':
+            y = self.fresh('x', renv)
+            return {'op': 'rFlatMap', 'res': self.res_make_done(self.small_type(), renv, 3, ctx), 'x': y, 'k': node}
+        if shape == 'before':
+            k = self.res_make(self.small_type(), renv, 3, ctx)
+            if self.r.random() < 0.5:
+                k = {'op': 'rEval', 'e': {'op': 'raise', 'code': self.code()}}
+            return {'op': 'rFlatMap', 'res': node, 'x': self.fresh('x', renv), 'k': k}
+        return node
+
+    def tpl_res_gc(self, size):
+        """Phase 8, track N6: `Resource#guaranteeCase` whose `fin` may throw, used by `use`,
+        `allocated`, `allocatedCase` or one side of `both` (CE-0146: a throwing `fin` skips the
+        release of `res`)."""
+        env = {}
+        s = self.small_type()
+        res = self.res_gc(env, size, {})
+        kind = self.pick([(3, 'rUse'), (3, 'rAllocated'), (2, 'allocatedCase'), (2, 'rBoth')])
+        x = self.fresh('x', env)
+        if kind == 'allocatedCase':
+            p = {'op': 'allocatedCase', 'res': res}
+        elif kind == 'rBoth':
+            other = self.res_make(s, env, 3, {})
+            a, b = (res, other) if self.r.random() < 0.5 else (other, res)
+            p = {'op': 'rUse', 'res': {'op': 'rBoth', 'a': a, 'b': b}, 'x': x,
+                 'k': {'op': 'pure', 'v': {'t': 'unit'}}}
+        else:
+            k = self.prog(UNIT, {}, max(1, size // 3), {})
+            if self.r.random() < 0.3:
+                k = {'op': 'seq', 'ps': [k, self.pick([(2, {'op': 'raise', 'code': self.code()}),
+                                                       (1, {'op': 'canceled'})])]}
+            p = {'op': kind, 'res': res, 'x': x, 'k': k}
+        return {'op': 'attempt', 'e': p} if self.r.random() < 0.5 else p
+
     def tpl_res_both(self, t, env, size, ctx):
         """rUse(rBoth(rMake(..), rMake(..)), x, k) (format v2, track Res). The release of one side
         often raises an error (the shape of CE-0020: the other side's release can be canceled)."""
@@ -2609,6 +2674,17 @@ def gen_case(seed, i, max_size=40, weights=None, config=None):
         extra = g3.tpl_res_throw(tr2.randint(3, 10))
         prog = {'op': 'seq', 'ps': [prog, extra]}
         check_prog(prog)
+    # Phase 8, track N6: append a `Resource#guaranteeCase` part. Own RNG; only when the weight is
+    # not 0 (off by default), so default cases do not change and cost nothing. Name base 161000.
+    if w['tpl_resGc'] > 0:
+        gr2 = random.Random(f"difftest-resgc:{seed}:{i}")
+        if prog.get('op') != 'syncStep' and gr2.random() < g.c['p_res_gc'] * w['tpl_resGc'] and \
+                case.get('maxSteps', 10000) > 5:
+            g3 = Gen(gr2, weights, config)
+            g3.names = 161000
+            extra = g3.tpl_res_gc(gr2.randint(3, 10))
+            prog = {'op': 'seq', 'ps': [prog, extra]}
+            check_prog(prog)
     case['prog'] = prog
     return case
 

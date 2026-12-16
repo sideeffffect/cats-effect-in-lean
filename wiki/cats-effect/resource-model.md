@@ -87,4 +87,4 @@ Why `EqvP`, not `Eqv` (review batch 2): the right side has one more run-loop ite
 - [Kernel evaluation of the model](../lean/kernel-evaluation.md)
 - [Registry and audit](../methodology/registry-and-audit.md)
 - [guarantee and bracket model, CE-0005](bracket-model.md)
-- [Resource use, allocated, both, CE-0020 and CE-0145](resource-use-both-model.md)
+- [Resource use, allocated, both, CE-0020, CE-0145 and CE-0146](resource-use-both-model.md)

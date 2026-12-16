@@ -1,4 +1,4 @@
-# Phase 8 search: batch 8.1 track E (open entries, three candidates), batch 8.2 track G (follow-ups, gap search), batch 8.3 track R (search repair), batch 8.6 track N and batch 8.7 track N2 (new candidates) (2026-12-15)
+# Phase 8 search: batch 8.1 track E (open entries, three candidates), batch 8.2 track G (follow-ups, gap search), batch 8.3 track R (search repair), batch 8.6 track N to batch 8.11 track N6 (new candidates) (2026-12-15)
 
 > Sources: Cats Effect v3.7.1 source (`IOFiber.scala`, `IOSuite.scala`, `MonadCancel.scala`), the Lean model, the search tools in `tools/`, reproducers `reproducers/CE-0140`, `reproducers/CE-0141`, read-only `gh search` on typelevel/cats-effect
 > Raw: [Review batch 30 notes](../../raw/project-decisions/2026-12-15-review-batch-30-notes.md), [Review batch 29 notes](../../raw/project-decisions/2026-12-15-review-batch-29-notes.md), [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md), [Review batch 27 notes](../../raw/project-decisions/2026-12-15-review-batch-27-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [Phase 8 track R logs](../../raw/project-decisions/2026-12-14-phase8-track-r-logs.md)
@@ -221,6 +221,21 @@ A3 details: [Resource use model, CE-0145](../cats-effect/resource-use-both-model
 
 Review batch 30 ([review](../../review/2026-12-15-review-batch-30.md)): `kernel.Resource.allocated.releaseOnError` **FAITHFUL** (refuted, CE-0145; fixed twin, three kernel wrong functions). The unfiled candidates X1–X3 have valid reasons; X3 should also list `Resource.scala:509` (`rel(ExitCase.Canceled)` of a `makeCase` release) and the eager `FunctionK` of `Resource#mapK` (N2). `res_make_done` does not hide mismatches. Batch 8.10 gate PASS on C1 (CI on `67b463b`, difftest self-test within 60 s: the run on `7fce046` failed at 60.2 s) and C2 (paranoid runs on a commit with `67b463b`).
 
+## Batch 8.11, track N6: CE-0145 follow-ups, new candidates, sixth round (2026-12-15)
+
+Raw: [track N6 notes](../../raw/project-decisions/2026-12-15-phase8-track-n6-notes.md) (probe table over v3.7.1, series/3.x, series/3.7.x).
+
+| # | Candidate or task (source) | Outcome |
+|---|---|---|
+| F1 | CE-0145 follow-ups: other `allocatedCase` users (`allocated`, `attempt`, `evalOn`, `start`, `race`, `memoize`, `onCancel`, `uncancelable`, `Hotswap#swap`, `mapK` `Bind` case, kernel-default `guaranteeCase`) | same root cause (`Resource.scala:507`): leak on v3.7.1 and series/3.x, release on series/3.7.x (PR #4630); no new record |
+| F2 | `both`, `par`, `combineK`, `mapK` under `use`, `guarantee` with a constant finalizer | release (fold-based or no early call); `combineK` falls back and returns the finalizer (not a leak) |
+| F3 | `Resource#guaranteeCase` `:599`: `fin(Succeeded(...)).use_` is the receiver of `.handleErrorWith` | **CE-0146** refuted (`kernel.Resource.guaranteeCase.releaseOnFinError`): a `fin` that throws for `Succeeded` leaks the release, also under `use`; reproduced on v3.7.1, series/3.x and series/3.7.x |
+| F4 | `allocatedCase` `:508` `rel(Canceled)`, `mapK` `FunctionK` on `Eval`/`Allocate` | X3/X2 of track N5 (eager, deterministic or exotic); not filed. Review 30 cited `:509`; the eager call is at `:508` |
+| R3 | `GenSpawn#race` rule 3 ("returns the result of the loser"); `IO.race` uses the default | the loser is canceled first (`GenSpawn.scala:409`, `:420`); deliberate since `f368f52b92` (laws changed with it); Scaladoc stale; not stated |
+| B3, F1', M1 | `both` rule 3, `Ref#flatModify` mask, `MapRef.defaultedMapRef` access law | match the docs (real-library probe `spikes/n6-probe/Probe2.scala`) |
+
+F3 details: [Resource use model, CE-0146](../cats-effect/resource-use-both-model.md#ce-0146). Format: [rGuaranteeCase](difftest-program-format.md).
+
 ## Gotchas
 
 - A kernel `decide` over an exact outcome set grows fast with `cede`s: the first CE-0141 witness (`cede >> raise`, a 3-`cede` continuation) went over 25 GB. A failing effect with no `cede` gave 430 states.
@@ -248,6 +263,9 @@ Review batch 29 ([review](../../review/2026-12-15-review-batch-29.md)): `.pos` *
 
 - For a refuted row, a narrower antecedent (a simpler witness class, for example a pure acquire) is acceptable and makes the refutation stronger; for a proven row it would weaken the claim (review batch 30).
 - A strict argument in Scala (`continue(head(b), ...).onError(...)`) runs user code before the handler exists, even when the run loop catches the throw. Look for user calls in the arguments of a call that adds a handler (track N5, CE-0145).
+- A mirror whose `Allocate` function returns the release of an inner `allocatedCase` passes on `rel2` (`RelFn.guarantee`); the Phase 5 `applyRel` of an outer `allocatedCase` does not mirror it (fatal 900002). Apply it with `ResourceUse.applyRelX` in the Phase 5 closures `allocK`/`onErrorH` (`ResourceGuarantee.cloCallX`; track N6, found by the 50k difftest, 213 mismatches). Do not wrap the value in an extra `.map`: one more run-loop step changes `steps` under `autoYieldThreshold` (911 mismatches).
+- The receiver is strict too: in `fin(x).use_.handleErrorWith(h)` the user call `fin(x)` runs before `h` exists (track N6, CE-0146). Check receivers as well as arguments.
+- A generator template that is off by default (weight 0, guarded before its RNG is made) adds difftest coverage without changing the default cases or the self-test time; turn it on with `opcount.py --set` (track N6).
 - An uncaught exception that stops the whole model run is a convention, not the real behaviour (the real runtime drops one fiber). A one-fiber refutation transfers; a claim about other fibers after the escape does not (review batch 29).
 
 ## See Also

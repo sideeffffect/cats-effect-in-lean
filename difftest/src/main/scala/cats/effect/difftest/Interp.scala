@@ -732,3 +732,10 @@ final class Interp(h: Harness):
     case Res.RBoth(a, b) => res(a, env).both(res(b, env)).map { case (x, y) => VPair(x, y) }
     // Phase 8, track N5: the `flatMap` function of the enclosing `RFlatMap` throws (CE-0145)
     case Res.RThrow(c) => throw UserError(c)
+    // Phase 8, track N6: `Resource#guaranteeCase` with a `fin` that may throw (CE-0146)
+    case Res.RGuaranteeCase(r0, succ, other) =>
+      res(r0, env).guaranteeCase {
+        // `Resource#map` (`Resource.scala:396-397`): `flatMap(a => Resource.pure(()))`
+        case Outcome.Succeeded(_) => res(succ, env).map(_ => ())
+        case _ => res(other, env).map(_ => ())
+      }

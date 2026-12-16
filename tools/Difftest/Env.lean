@@ -593,7 +593,9 @@ def srcIO (p : Prog) (srcV : Val) : IO :=
     | none => .error harnessErr
   -- track Res: a source code of the `Resource` mirror (`ResourceUse.USrc`)
   | _ =>
-    if (ResourceUse.USrc.ofVal srcV).isSome then ResourceUse.srcU (uenvOf p) srcV
+    -- Phase 8, track N6: `poll(this.allocatedCase)` of `rGuaranteeCase` (namespace 161)
+    if let some g := ResourceGuarantee.GSrc.ofVal srcV then ResourceGuarantee.srcG (uenvOf p) g
+    else if (ResourceUse.USrc.ofVal srcV).isSome then ResourceUse.srcU (uenvOf p) srcV
     -- batch 6.3: a source code of the `parTraverseN` mirror (namespace 41)
     else if (CatsEffectInLean.Model.Codec.ofCloVal srcV).any (·.1 == ParTraverse.ns) then ParTraverse.ioOf srcV
     -- Phase 7, track P7D: a descriptor of the `Dispatcher` mirror (namespace 91)
@@ -629,7 +631,9 @@ def bracketSrcIO (p : Prog) (srcV : Val) : IO :=
     | .error e => .error e.toErr
   -- track Res: a source code of the `Resource` mirror (`ResourceUse.USrc`)
   | _ =>
-    if (ResourceUse.USrc.ofVal srcV).isSome then ResourceUse.srcU (uenvOf p) srcV
+    -- Phase 8, track N6: `poll(this.allocatedCase)` of `rGuaranteeCase` (namespace 161)
+    if let some g := ResourceGuarantee.GSrc.ofVal srcV then ResourceGuarantee.srcG (uenvOf p) g
+    else if (ResourceUse.USrc.ofVal srcV).isSome then ResourceUse.srcU (uenvOf p) srcV
     -- batch 6.3: a source code of the `parTraverseN` mirror (namespace 41)
     else if (CatsEffectInLean.Model.Codec.ofCloVal srcV).any (·.1 == ParTraverse.ns) then ParTraverse.ioOf srcV
     -- Phase 7, track P7D: a descriptor of the `Dispatcher` mirror (namespace 91)
@@ -662,6 +666,7 @@ inductive LibClo where
   | acell (l : CatsEffectInLean.Std.AtomicCell.AL)
   | hs (l : CatsEffectInLean.Std.Hotswap.HL)
   | mref (l : CatsEffectInLean.Std.MapRef.ML)
+  | gcase (l : ResourceGuarantee.GLam)
 
 /-- The library closure of an id that is not a difftest closure id, if exactly one mirror
 decodes it. -/
@@ -697,6 +702,7 @@ def libClo? (id : Nat) : Option LibClo :=
             (CatsEffectInLean.Std.Hotswap.HL.ofFields tag fs).map .hs
           else if k == CatsEffectInLean.Std.MapRef.ns then
             (CatsEffectInLean.Std.MapRef.ML.ofFields tag fs).map .mref
+          else if k == ResourceGuarantee.ns then (ResourceGuarantee.GLam.ofFields tag fs).map .gcase
           else none
         | none => none
       match res, lib with
@@ -801,6 +807,10 @@ def dispatchRes (ho : List Val → List Val → List Val) (p : Prog) (id : Nat) 
   match ResourceUse.ULam.ofId? id with
   | some l => ResourceUse.callU (uenvOf p) (dispatchDt p) l arg vw
   | none =>
+    -- Phase 8, track N6: `pf` of `rGuaranteeCase` is the `IO#guaranteeCase` finalizer
+    match ResourceGuarantee.GLam.ofId? id with
+    | some l => ResourceGuarantee.call (uenvOf p) l arg vw
+    | none =>
     -- batch 6.3: the `guaranteeCase` finalizers of `parTraverseN` are `ParTraverse` closures
     match ParTraverse.PT.ofId? id with
     | some l => ParTraverse.call ho (dispatchDt p) l arg vw
@@ -824,7 +834,9 @@ def dispatch (ho : List Val → List Val → List Val) (p : Prog) (id : Nat) (ar
     match libClo? id with
     | some (.queue l) => CatsEffectInLean.Std.Queue.call l arg vw
     | some (.timeout l) => Timeout.call (srcIO p) l arg vw
-    | some (.resource c) => Resource.cloCall (renvOf p) c arg vw
+    -- Phase 8, track N6: `allocK`/`onErrorH` with `applyRelX` (an `Allocate` of
+    -- `rGuaranteeCase` returns `rel2`; `ResourceGuarantee.cloCallX`)
+    | some (.resource c) => ResourceGuarantee.cloCallX (renvOf p) c arg vw
     | some (.race l) => Race.call (srcIO p) l arg vw
     -- `Bracket` calls its user functions: difftest closures, or `ResourceUse` lambdas (track Res)
     | some (.bracket l) => Bracket.call (dispatchRes ho p) (bracketSrcIO p) l arg vw
@@ -839,6 +851,7 @@ def dispatch (ho : List Val → List Val → List Val) (p : Prog) (id : Nat) (ar
     | some (.acell _) => dispatchAC p 4 id arg vw
     | some (.hs _) => dispatchHs p 4 id arg vw
     | some (.mref _) => dispatchMR p 8 id arg vw
+    | some (.gcase l) => ResourceGuarantee.call (uenvOf p) l arg vw
     | none =>
       -- format v2 (track D): the `Dequeue` and `PQueue` mirrors (namespaces 120, 122; `Order` of
       -- numbers), then (track Q) the queue mirrors (namespaces 50, 52)

@@ -317,6 +317,16 @@ New ops, each one `IO#` entry point. `"v":2`; a v2 op in a v0/v1 case is a decod
 - Lean side: `Prog.rThrow`; `Translate.trRes` raises `TrErr.userThrow e` (not a type error); `allocatedCase`/`rUse` build sites turn a user `.error e` into `TrErr.ofErr e`; `Env.ofTr` re-raises it as the user's exception, so the model's `Bind` function throws (CE-0145). A throw while the root itself is built is a translate error.
 - Generator: `tpl_resThrow` (weight 1.0) appended by `gen_case` with its own RNG (`difftest-resthrow:{seed}:{i}`, `p_res_throw` 0.03, name base 160000): shapes: after `make`, after `map` (a `Pure` frame after the `Allocate`), nested, after any resource tree (a pure tree gets a `make` first); consumers `rUse`, `rAllocated`, `allocatedCase`, `rBoth`, half under `attempt`. `typecheck.py` accepts it only as `k`.
 
+### Format v2 op of track N6, batch 8.11 (Phase 8; same version, same `checkNoV2` gate)
+
+| op | fields | term |
+|----|--------|------|
+| `rGuaranteeCase` | `res`, `succ`, `other` (resources) | `I_R(res).guaranteeCase { case Outcome.Succeeded(_) => I_R(succ).map(_ => ()); case _ => I_R(other).map(_ => ()) }` (value type of `res`) |
+
+- `succ` and `other` are built when `fin` is called, so an `rThrow` at their top makes `fin` throw (CE-0146). `rThrow` is allowed there and as `rFlatMap.k` only. `IO#guaranteeCase` calls `fin(Canceled)` when it builds its program (`IO.scala:525`), so a throwing `other` fails before the acquire.
+- Lean side: `Prog.rGuaranteeCase`; `trRes` gives `ResourceGuarantee.gcRes` with the codes `rgRes` (`I_R(res)`, through `resOfR`) and `rgFin` (`REnv.bind`: picks the branch by `.ocSucceeded`, then `.flatMap(_, rgVoid)`; a `TrErr.userThrow` of the branch is a throw of `fin`). `rawEnv` = `rawEnvBase` with `ResourceGuarantee.gU` (the `Allocate` closures of the mirror); `Env.dispatch`/`dispatchRes` decode `GLam` ids (namespace 161), `srcIO`/`bracketSrcIO` the `GSrc` sources.
+- Generator: `tpl_res_gc`, weight `tpl_resGc` **0 by default** (the default cases are byte-identical to before; `selftest.py` 60 s bound). `opcount.py --set tpl_resGc=3.4` turns it on (`p_res_gc` 0.3, own RNG `difftest-resgc:{seed}:{i}`, name base 161000). Shapes: `res` a completing `make` or any tree; each branch `rThrow`, `Resource.pure(())`, an `eval` (raise 40 %), or any tree; the node alone, after a `make`, or before a `make`/raise; consumers as `tpl_resThrow`, plus a `use` body that raises or cancels. Fixed cases `cases/resgc.jsonl` (`gen_resgc.py`).
+
 ## User function table
 
 `call(fn, v)` first emits `{"ev":"call","fn":fn,"arg":v}`, then applies the function. Lean must implement the same table.

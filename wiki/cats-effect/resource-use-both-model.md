@@ -1,4 +1,4 @@
-# Resource use, allocated, both, CE-0020 and CE-0145
+# Resource use, allocated, both, CE-0020, CE-0145 and CE-0146
 
 > Sources: Cats Effect v3.7.1 (`Resource.scala:156-314`, `:388-397`, `:464-552`, `:826-993`, `:1229-1234`; `IO.scala:961-962`, `:1822`, `:2062-2064`, `:2152`, `:2161`; `SyncRef.scala:30`, `:65-73`; `GenSpawn.scala:476-498`); upstream commit `3af09e6d56` (PR #4630); own Phase 6 track Res work and scala-cli runs, 2026-11-10
 > Raw: [Review batch 30 notes](../../raw/project-decisions/2026-12-15-review-batch-30-notes.md); [Track N5 audit](../../raw/project-decisions/2026-12-15-phase8-track-n5-audit.md); [Track N5 notes](../../raw/project-decisions/2026-12-15-phase8-track-n5-notes.md); [Review 9 R1 notes](../../raw/cats-effect/2026-11-15-review9-r1-notes.md); [Review batch 9 notes](../../raw/project-decisions/2026-11-15-review-batch-9-notes.md); [Decision 58 core notes](../../raw/cats-effect/2026-11-15-decision-58-core-notes.md); [Lib fields probe notes](../../raw/cats-effect/2026-11-14-lib-fields-probe-notes.md); [Review batch 6 notes](../../raw/project-decisions/2026-11-14-review-batch-6-notes.md); [Track Res notes](../../raw/cats-effect/2026-11-10-track-res-resource-notes.md); [Merge with track M](../../raw/cats-effect/2026-11-10-track-res-merge-m-notes.md); [Review batch 5 fixes](../../raw/cats-effect/2026-11-10-track-res-review5-fix-notes.md); [Harness privacy (decision 56)](../../raw/cats-effect/2026-11-14-harness-privacy-notes.md)
@@ -20,6 +20,8 @@ Phase 6, batch 6.2, track Res. The model mirrors `Resource#fold`/`use`/`use_`/`u
 | `Proofs/Phase6/ResourceWitness.lean` | Satisfiability witnesses `use_sat`, `flat_sat` (with and without the parent) |
 | `Proofs/Phase6/ResourceBoth.lean` | `bothReleasesBoth_refuted` (all hypotheses proven) |
 | `Proofs/Phase6/ResourceBothFixed.lean` | `TwinChecks`: the fixed twin satisfies the conclusion on 120 schedules (kernel), v3.7.1 does not |
+| `Model/ResourceGuarantee.lean` | Phase 8 track N6: `Resource#guaranteeCase` mirror (`GLam`/`GSrc`, namespace 161), fixed twin, `useAllocRoot` (`use_`) |
+| `Props/Phase8/ResourceGuaranteeCase.lean`, `Proofs/Phase8/ResourceGuaranteeCase.lean` | CE-0146 statement, refutation, fixed twin, wrong functions |
 | `test/Phase6/ResourceSmoke.lean` | `#guard` smoke tests (about 15 min): hypotheses, forgeries, CE-0020 family, open statements, decision 41 |
 
 ## Mirror rules
@@ -28,6 +30,7 @@ Phase 6, batch 6.2, track Res. The model mirrors `Resource#fold`/`use`/`use_`/`u
 - A captured `Res` is a code; the caller gives `UEnv.resOf` (as `ioOf` of `Bracket`, `srcIO` of `Race`).
 - A captured `IO` (`rel(ec)`, the `F[Unit]` of `allocated`, the sides of `F.both`) is a `USrc` code. `rel(ec)` keeps a view snapshot; the rebuild runs the same pure function on it.
 - New release functions are `RelFn.user idx` with a `ULam` id. `UEnv.rx` runs them, and runs the `evalMap` lambda of `both` as a `Bind` function. The Phase 5 interpreter (`allocatedCase`, `Clo`) runs unchanged with `UEnv.rx`.
+- An `Allocate` function that returns the release of an inner `allocatedCase` (often `rel2`, `RelFn.guarantee`) passes `rel2` to an outer Phase 5 `allocatedCase`, whose `applyRel` does not mirror it. `ResourceGuarantee.cloCallX` runs the Phase 5 `allocK`/`onErrorH` with `applyRelX` (same lines, no extra `IO` node: an extra `.map` changes the step count; track N6).
 - `Ref` = `SyncRef`: `get` and `update` are one `Delay` thunk (one atomic model step).
 - Limits: `fold` fuel as `allocatedCase`; nested `both` depth 8; both `rel(ec)` and `release(ec)` in one lambda see the same view.
 
@@ -54,12 +57,25 @@ Phase 8, track N5. `allocatedCase` (`Resource.scala:464-531`) handles `Bind(Allo
 
 Other strict user calls (not filed): a leading `Pure` chain in `fold` (`:186-191`) and `allocatedCase` (`:518-523`) runs the function when `use`/`allocated` is called (no resource is pending). See the [track N5 audit](../../raw/project-decisions/2026-12-15-phase8-track-n5-audit.md).
 
+
+## CE-0146
+
+Phase 8, track N6 (CE-0145 follow-up). `Resource#guaranteeCase` (`Resource.scala:593-608`) is `applyFull(poll => poll(this.allocatedCase).guaranteeCase { case Succeeded(ft) => fin(Succeeded(...)).use_.handleErrorWith { e => release(Errored(e)) >> raise e }; ... })`. At `:599` Scala evaluates `fin(...).use_` as the receiver of `.handleErrorWith`, before the handler exists. If `fin` throws for `Succeeded`, the throw leaves the `flatTap` function of `IO#guaranteeCase` (`IO.scala:529`) and the release never runs. The `Allocate` of `applyFull` fails, so no interpreter has a release to run: the leak happens under `use` too. `ResourceMonadCancel#guaranteeCase` (`:1447-1449`) delegates to it.
+
+- Separate from CE-0145: different site (`:599`, not `:507`) and fix; PR #4630 (series/3.7.x) removes CE-0145 and leaves this one. A `fin` that returns `Resource.raiseError(e)` releases (the handler works).
+- Mirror `Model/ResourceGuarantee.lean` (namespace 161): `GLam.alloc` (the `applyFull` function over the Phase 5 `allocatedCase` and the Bracket `guaranteeCaseIO`), `pf`, `errH`, `relErrK`; fixed twin `allocFixed`/`pfFixed`/`deferUse` (`(F.unit >> fin(...).use_).handleErrorWith`). `useAllocRoot` mirrors `use_` (`bracketFull`).
+- Lean: `kernel.Resource.guaranteeCase.releaseOnFinError` (`Props/Phase8/ResourceGuaranteeCase.lean`), refuted by `guaranteeCaseReleasesOnFinError_refuted` (witness `make(pure 1, release emits 101).guaranteeCase(fin)`, `fin` throws 5 for `Succeeded`: `errored 5`, output `[]`). Fixed twin and the returning/raising `fin` give `[101]`; wrong functions `wrong_err`, `wrong_cancel`, `wrong_skip`.
+- Reproducer `reproducers/CE-0146/Repro.scala`: `use_`, `allocated`, `MonadCancel[Resource]` leak; twins release. Reproduced on v3.7.1, series/3.x (3.7.1-89-de84c01) and series/3.7.x (3.7.1-15-2f94201).
+- Priority low: it needs a `fin` that throws for `Succeeded` only (a partial match, a side effect outside `F`). `fin(Canceled)` is called on every run when `IO#guaranteeCase` builds its program (`IO.scala:525`), so a `fin` that always throws fails at once, before the acquire (no leak).
+- The follow-up audit of all other early-call sites (same root cause as CE-0145, or safe): [track N6 notes](../../raw/project-decisions/2026-12-15-phase8-track-n6-notes.md).
+
 ## Properties
 
 | Entry | Status | Note |
 |---|---|---|
 | `kernel.Resource.both.releaseOnce` | refuted | CE-0020 |
 | `kernel.Resource.allocated.releaseOnError` | refuted | CE-0145 (Phase 8, track N5) |
+| `kernel.Resource.guaranteeCase.releaseOnFinError` | refuted | CE-0146 (Phase 8, track N6) |
 | `kernel.Resource.use.releaseOnce` | open | decision 50 parent; witness `use_sat`; smoke 3 x 4 x 2 x 900 runs |
 | `kernel.Resource.flatMap.releaseOrder` | open | counts and LIFO; witness `flat_sat`; smoke 24 x 900 runs |
 | `kernel.Resource.eval.preservesCancelable` | open | decision 41; exact `EqvP` for 4 programs; over-masking `Eval` breaks it |
@@ -89,6 +105,8 @@ Inventory: `both`, `use`, `fold`, `makeCase`, `evalMap` are `todo` until CE-0020
 Ops `rUse`, `rAllocated`, `rBoth` ([format](../methodology/difftest-program-format.md)). Fixed cases `cases/resuse.jsonl` (228, all agree; case `res-both-relfail-sched5-1` shows CE-0020 on both sides). `opcount.py` seeds 21-23, 240,000 cases, all agree: rUse 87,130, rAllocated 51,777, rBoth 54,462 agreeing cases. Decision 58 (2026-11-15, `Val.fn`): seeds 51-53 (all ops) 60,000 cases and seeds 61-64 (Resource ops boosted) 195,000 cases, all agree; rUse 117,382, rAllocated 87,564, rBoth 52,386 agreeing cases. After the merge with track M the default weights are `rUse` 0.5, `rAllocated` 0.4, `tpl_resBoth` 0.5, `res_both` 2.0 (so `race` keeps its 5 % selftest minimum).
 
 Track N5 (CE-0145): op `rThrow` (a throwing `flatMap` function). `opcount.py` seeds 161-163, 51,000 cases with `tpl_resThrow` boosted 33×, all agree: rThrow 44,511, rUse 23,997, allocatedCase 18,573, rAllocated 14,852, rBoth 9,620 agreeing cases. Fixed cases `cases/resthrow.jsonl` (`gen_resthrow.py`, 56; the 28 replay cases agree; the real library leaks on every `allocatedCase`/`allocated` case and releases on `use`/`both`, as the model). A mutation (Scala `rThrow` as `Resource.raiseError`) gives many mismatches, so the op sees the leak. After these runs `res_make_done` makes the acquire before the throw always complete (a blocking acquire never reached the throw and pushed the self-test's blocked share over 25 %); confirmation run with the final generator (seeds 171-173): 18,000 cases, all agree (rThrow 15,776).
+
+Track N6 (CE-0146): op `rGuaranteeCase` (generator `tpl_resGc`, off by default). `opcount.py --set tpl_resGc=3.4`, seeds 181-184, 57,500 cases, all agree: rGuaranteeCase 50,734 agreeing cases (per seed 15,534 / 15,357 / 15,441 / 4,402), rThrow 26,717, rUse 27,249, allocatedCase 20,230, rAllocated 17,240. Two earlier runs on the same cases found model bugs (an outer Phase 5 `allocatedCase` could not apply `rel2`: 213 mismatches; a first fix with an extra `.map` changed the step count: 911); fixed by `ResourceGuarantee.cloCallX` (see Mirror rules). Fixed cases `cases/resgc.jsonl` (`gen_resgc.py`, 146; the 73 replay cases agree). A mutation (the fixed twin `gcResFixed` in `Translate`) gives 22 mismatches in `resgc.jsonl`, so the op sees the leak.
 
 ## See Also
 

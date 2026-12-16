@@ -41,6 +41,7 @@ import CatsEffectInLean.Model.ResourceExamples
 import CatsEffectInLean.Props.Calibration.ResourceEval
 import CatsEffectInLean.Proofs.Calibration.ResourceEval
 import CatsEffectInLean.Model.ResourceFixed
+import CatsEffectInLean.Model.ResourceGuarantee
 import CatsEffectInLean.Proofs.Calibration.ResourceEvalFixedFamily
 import CatsEffectInLean.Model.Codec
 import CatsEffectInLean.Model.WellFormed

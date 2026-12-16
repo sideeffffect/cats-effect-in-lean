@@ -35,12 +35,19 @@ def main(argv=None):
     ap.add_argument('--max-size', type=int, default=40)
     ap.add_argument('--ops', nargs='+', required=True)
     ap.add_argument('--boost', nargs='*', default=[], help='weight=factor')
+    # Phase 8, track N6: set a weight (for a template that is off by default, e.g. tpl_resGc)
+    ap.add_argument('--set', nargs='*', default=[], help='weight=value')
     ap.add_argument('--lean', required=True)
     a = ap.parse_args(argv)
     weights = dict(gen.WEIGHTS)
     for b in a.boost:
         k, f = b.split('=')
         weights[k] = weights[k] * float(f)
+    for b in a.set:
+        k, f = b.split('=')
+        if k not in weights:
+            ap.error(f'--set: unknown weight {k}')
+        weights[k] = float(f)
     per_op = {op: collections.Counter() for op in a.ops}
     bins = collections.Counter()
     bad = []

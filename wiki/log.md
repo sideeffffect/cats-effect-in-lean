@@ -858,3 +858,7 @@
 ## [2026-12-15] ingest | Phase 8 batch 8.10 gate and batch 8.11 start
 - Added: raw/project-decisions/2026-12-15-phase8-batch11-start.md (decisions 93–94)
 - Updated: methodology/project-plan.md (review 30: batch 8.10 gate PASS on C1–C2; batch 8.11 = tracks Q6, N6, T1), methodology/phase8-search.md (audit X3 also at `Resource.scala:509` and `mapK`)
+
+## [2026-12-15] ingest | Phase 8 batch 8.11 track N6: CE-0145 follow-ups, CE-0146, new candidates
+- Added: raw/project-decisions/2026-12-15-phase8-track-n6-notes.md (follow-up probe table, CE-0146, difftest, task 2 probe)
+- Updated: cats-effect/resource-use-both-model.md (CE-0146 section, files, property row, difftest), methodology/phase8-search.md (track N6 section, two gotchas), methodology/difftest-program-format.md (`rGuaranteeCase`), cats-effect/resource-model.md (link title), index.md

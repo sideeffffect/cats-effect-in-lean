@@ -2258,7 +2258,7 @@ kernel.Resource.fold,kernel,method,kernel/shared/src/main/scala/cats/effect/kern
 kernel.Resource.use,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,207,modelled,,kernel.Resource.both.releaseOnce;kernel.Resource.use.releaseOnce;kernel.Resource.flatMap.releaseOrder
 kernel.Resource.useEval,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,215,todo,,
 kernel.Resource.useForever,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,224,todo,,
-kernel.Resource.use_,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,230,todo,,
+kernel.Resource.use_,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,230,modelled,,kernel.Resource.guaranteeCase.releaseOnFinError
 kernel.Resource.useKleisli,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,235,todo,,
 kernel.Resource.useKleisliK,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,243,todo,,
 kernel.Resource.both,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,286,modelled,,kernel.Resource.both.releaseOnce
@@ -2278,7 +2278,7 @@ kernel.Resource.surroundK,kernel,method,kernel/shared/src/main/scala/cats/effect
 kernel.Resource.forceR,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,584,todo,,
 kernel.Resource.!>,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,587,todo,,
 kernel.Resource.onCancel,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,590,todo,,
-kernel.Resource.guaranteeCase,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,593,todo,,
+kernel.Resource.guaranteeCase,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,593,modelled,,kernel.Resource.guaranteeCase.releaseOnFinError
 kernel.Resource.start,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,622,todo,,
 kernel.Resource.evalOn,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,704,todo,,
 kernel.Resource.attempt,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,712,excluded,trivial: @deprecated binary-compatibility shim; the current API has its own row,
@@ -2290,7 +2290,7 @@ kernel.Resource.combineK,kernel,method,kernel/shared/src/main/scala/cats/effect/
 kernel.Resource.memoizedAcquire,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,792,todo,,
 kernel.Resource.apply,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,826,todo,,
 kernel.Resource.applyCase,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,849,todo,,
-kernel.Resource.applyFull,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,879,todo,,
+kernel.Resource.applyFull,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,879,modelled,,kernel.Resource.guaranteeCase.releaseOnFinError
 kernel.Resource.suspend,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,885,todo,,
 kernel.Resource.make,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,900,modelled,,kernel.Resource.allocated.releaseOnError
 kernel.Resource.makeCase,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,917,todo,,
@@ -2357,7 +2357,7 @@ kernel.ResourceMonadCancel.canceled,kernel,method,kernel/shared/src/main/scala/c
 kernel.ResourceMonadCancel.forceR,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,1438,todo,,
 kernel.ResourceMonadCancel.onCancel,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,1441,todo,,
 kernel.ResourceMonadCancel.uncancelable,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,1444,todo,,
-kernel.ResourceMonadCancel.guaranteeCase,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,1447,todo,,
+kernel.ResourceMonadCancel.guaranteeCase,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,1447,modelled,,kernel.Resource.guaranteeCase.releaseOnFinError
 kernel.ResourceConcurrent.F,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,1456,excluded,internal: private helper; modelled as part of its public caller,
 kernel.ResourceConcurrent.unique,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,1458,todo,,
 kernel.ResourceConcurrent.never,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,1460,todo,,

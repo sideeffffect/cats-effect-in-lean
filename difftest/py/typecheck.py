@@ -640,10 +640,21 @@ class Checker:
             return self.res(k, {**env, r['x']: ('val', a)})
         if op == 'rBoth':
             return ('pair', self.res(r['a'], env), self.res(r['b'], env))
+        if op == 'rGuaranteeCase':  # Phase 8, track N6: `fin` branches may be an `rThrow`
+            a = self.res(r['res'], env)
+            for b in ('succ', 'other'):
+                k = r[b]
+                if k.get('op') == 'rThrow':
+                    c = k.get('code')
+                    if not isinstance(c, int) or isinstance(c, bool) or not 0 <= c <= MAX_NAT:
+                        raise TypeErr(f"rThrow: code {c!r}")
+                else:
+                    self.res(k, env)
+            return a
         raise TypeErr(f"op {op!r} at a resource position")
 
 
-RES_OPS = ('rPure', 'rEval', 'rMake', 'rFlatMap', 'rBoth', 'rThrow')
+RES_OPS = ('rPure', 'rEval', 'rMake', 'rFlatMap', 'rBoth', 'rThrow', 'rGuaranteeCase')
 MAX_LIMIT = 2**31 - 1
 
 
