@@ -941,3 +941,7 @@
 ## [2026-12-16] ingest | Phase 8 batch 8.14 gate (review batch 34) and batch 8.15 start
 - Added: raw/project-decisions/2026-12-16-phase8-batch15-start.md (decisions 101–102: gate PASS on C1–C2; review 34 N2 handled; batch 8.15 = tracks Q10, N10)
 - Updated: methodology/project-plan.md (Phase 8 status), index.md; bugs/CE-0149.yaml (possible_fix, review 34 N2)
+
+## [2026-12-16] ingest | Phase 8 batch 8.15, track N10 (review 34 N3, N5; tenth search round)
+- Added: raw/project-decisions/2026-12-16-phase8-track-n10-notes.md (CE-0149 fixed twin runs and schedule search, N5 decision, CE-0160, round-10 probe table, duplicate searches)
+- Updated: methodology/phase8-search.md (batch 8.15 track N10 section, two gotchas), cats-effect/bracket-model.md (CE-0160 section), cats-effect/hotswap-model.md (fixed twin variant 51), index.md; bugs/CE-0149.yaml (fixed_twin), bugs/CE-0160.yaml (new)

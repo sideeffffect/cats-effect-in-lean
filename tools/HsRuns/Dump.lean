@@ -1,4 +1,5 @@
 import CatsEffectInLean.Proofs.Phase7.HotswapCommon
+import CatsEffectInLean.Proofs.Phase8.HotswapSwapOwnFixedCommon
 
 /-!
 Dumper of the kernel runs of track H (decision 55, chunks). Not part of a library: run with
@@ -28,6 +29,9 @@ def inputOf : String → Nat × List IO × List (List Op) × List Op × Nat
   | "own_w" => (2, P3, [[.swap 1], [.swap 2]], [], 0)
   | "own_v7" => (2, P3, [[.swap 1], [.swap 2]], [], 7)
   | "own_clr" => (2, P3, [[.swap 1], [.clear]], [], 0)
+  -- track N10 (review 34 N3): the fixed twin (variant 51) on the CE-0149 inputs
+  | "fix_ref" => (2, P3, [[.swap 1], [.swap 2]], [], 51)
+  | "fix_clr" => (2, P3, [[.swap 1], [.clear]], [], 51)
   | n =>
     let v := (n.drop 1).toNat!
     if v ≤ 12 then (0, P3, [[.swap 1, .get 0]], [], v)
@@ -39,13 +43,17 @@ def inputOf : String → Nat × List IO × List (List Op) × List Op × Nat
 def preOf : String → Option Nat
   | "own_ref" => some 109
   | "own_clr" => some 109
+  | "fix_ref" => some 109
+  | "fix_clr" => some 109
   | _ => none
 
 def main (args : List String) : IO Unit := do
   match args with
   | [name, chunk] =>
     let (kind, bs, fs, late, v) := inputOf name
-    let e := env P3 P3 bs u
+    -- track N10: the runs `fix_*` use the environment of the fixed twin
+    let e := if name.startsWith "fix_" then
+      CatsEffectInLean.Proofs.Phase8.HotswapSwapOwnFixedCommon.fenv else env P3 P3 bs u
     let mut s : Sched CounterMask := Sched.init counterMaskModel (prog kind fs [] late v)
     let mut n := 0
     let mut last := 0

@@ -1,7 +1,7 @@
-# Phase 8 search: batch 8.1 track E (open entries, three candidates), batch 8.2 track G (follow-ups, gap search), batch 8.3 track R (search repair), batch 8.6 track N to batch 8.14 track N9 (new candidates) (2026-12-16)
+# Phase 8 search: batch 8.1 track E (open entries, three candidates), batch 8.2 track G (follow-ups, gap search), batch 8.3 track R (search repair), batch 8.6 track N to batch 8.15 track N10 (new candidates) (2026-12-16)
 
 > Sources: Cats Effect v3.7.1 source (`IOFiber.scala`, `IOSuite.scala`, `MonadCancel.scala`), the Lean model, the search tools in `tools/`, reproducers `reproducers/CE-0140`, `reproducers/CE-0141`, read-only `gh search` on typelevel/cats-effect
-> Raw: [Review batch 34 notes](../../raw/project-decisions/2026-12-16-review-batch-34-notes.md), [Phase 8 track N9 notes](../../raw/project-decisions/2026-12-16-phase8-track-n9-notes.md), [Review batch 33 notes](../../raw/project-decisions/2026-12-16-review-batch-33-notes.md), [Phase 8 track N8 notes](../../raw/project-decisions/2026-12-16-phase8-track-n8-notes.md), [Review batch 32 notes](../../raw/project-decisions/2026-12-16-review-batch-32-notes.md), [Phase 8 track N7 notes](../../raw/project-decisions/2026-12-16-phase8-track-n7-notes.md), [Review batch 31 notes](../../raw/project-decisions/2026-12-16-review-batch-31-notes.md), [Review batch 30 notes](../../raw/project-decisions/2026-12-15-review-batch-30-notes.md), [Review batch 29 notes](../../raw/project-decisions/2026-12-15-review-batch-29-notes.md), [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md), [Review batch 27 notes](../../raw/project-decisions/2026-12-15-review-batch-27-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [Phase 8 track R logs](../../raw/project-decisions/2026-12-14-phase8-track-r-logs.md)
+> Raw: [Track N10 notes](../../raw/project-decisions/2026-12-16-phase8-track-n10-notes.md), [Review batch 34 notes](../../raw/project-decisions/2026-12-16-review-batch-34-notes.md), [Phase 8 track N9 notes](../../raw/project-decisions/2026-12-16-phase8-track-n9-notes.md), [Review batch 33 notes](../../raw/project-decisions/2026-12-16-review-batch-33-notes.md), [Phase 8 track N8 notes](../../raw/project-decisions/2026-12-16-phase8-track-n8-notes.md), [Review batch 32 notes](../../raw/project-decisions/2026-12-16-review-batch-32-notes.md), [Phase 8 track N7 notes](../../raw/project-decisions/2026-12-16-phase8-track-n7-notes.md), [Review batch 31 notes](../../raw/project-decisions/2026-12-16-review-batch-31-notes.md), [Review batch 30 notes](../../raw/project-decisions/2026-12-15-review-batch-30-notes.md), [Review batch 29 notes](../../raw/project-decisions/2026-12-15-review-batch-29-notes.md), [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md), [Review batch 27 notes](../../raw/project-decisions/2026-12-15-review-batch-27-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [Phase 8 track R logs](../../raw/project-decisions/2026-12-14-phase8-track-r-logs.md)
 
 ## Overview
 
@@ -287,6 +287,22 @@ Details: [Hotswap model](../cats-effect/hotswap-model.md#ce-0149), [Dequeue and 
 
 Review batch 34 ([review](../../review/2026-12-16-review-batch-34.md)): `std.Hotswap.swapReturnsOwn` **FAITHFUL** (refuted, CE-0149): the model `hswapIO` has the two lock sections of `Hotswap.scala:109-113`; the hypotheses are test shapes; the `preempt` schedule is an allowed `PChoice` list. CE-0148 variant 71 adds only the check of `Queue.scala:441`. Rows M1–M4, B, F: outcomes justified (F carried a second time, N5). Note N2: the CE-0149 `possible_fix` sketch nests `nes.swap` (its own `uncancelable`) in an outer `uncancelable`, so the lock wait can no longer be canceled.
 
+## Batch 8.15, track N10: review 34 N3 and N5, tenth round (2026-12-16)
+
+Raw: [track N10 notes](../../raw/project-decisions/2026-12-16-phase8-track-n10-notes.md) (fixed-twin runs, schedule search, N5 decision, probe table, duplicate searches). Areas with the fewest earlier rounds: Queue families, `SyncIO`, the IO finalizer region, `MapRef`.
+
+| # | Candidate or task (source) | Outcome |
+|---|---|---|
+| N3 | fixed twin of `Hotswap#swap` (one lock section, v3.6.4 `Hotswap.scala:131-139`) | variant 51 (`Std/HotswapFixedSwap.lean`, wrapper environment; variant 0 unchanged); kernel runs `fix_ref`, `fix_clr` (same inputs and schedule as the refutation) meet the `hsSwapOwn` conclusion (`Proofs/Phase8/HotswapSwapOwnFixed.lean`, heavy); schedule search k = 0..129: variant 0 breaks for k = 109..129 on both inputs, variant 51 never |
+| N5 | finalizer throw vs raise (track N8 N4, carried twice) | settled, option (a): **CE-0160** refuted (`core.IO.guaranteeCase.finalizerErrorKeepsPrimary`); `Model/Bracket.lean` unchanged (variant 0 mirrors the eager call), so no heavy rebuild |
+| R1 | `tryTakeN(Some(0))` on all queue kinds (twins) | all 7 kinds throw eagerly; agree, not stated |
+| R2 | `finalizer(Outcome.canceled)` called on every run (`IO.scala:525`, kernel, `Resource.makeCase`) | probe confirms (also the function is called for `Canceled` then `Succeeded`); same class as track N5 A4, not filed |
+| R3 | `SyncIO` throw vs raise (kernel default `guaranteeCase`) | same asymmetry (E2 vs E1, no report); added to CE-0160 |
+| R4 | `MonadCancel.Uncancelable#uncancelable` = `body(IdPoll)` (`SyncIO`), twin `IO.uncancelable` | `SyncIO` runs the body once at build time, a throw escapes `attempt`; not filed (design since `8925a34577`; laws assume a pure body) |
+| R5 | `MapRef` `access` twins | covered by track M (CE-0130); not repeated |
+
+Details: [bracket model](../cats-effect/bracket-model.md#ce-0160), [Hotswap model](../cats-effect/hotswap-model.md#ce-0149).
+
 ## Gotchas
 
 - A kernel `decide` over an exact outcome set grows fast with `cede`s: the first CE-0141 witness (`cede >> raise`, a 3-`cede` continuation) went over 25 GB. A failing effect with no `cede` gave 430 states.
@@ -325,6 +341,9 @@ Review batch 29 ([review](../../review/2026-12-15-review-batch-29.md)): `.pos` *
 
 - A test that the maintainers added for one twin only (`QueueSuite` "respect fifo order with zero capacity") is a ready-made statement for the other twins: run it on each `extends` sibling (track N8, CE-0148).
 - `TestControl.executeEmbed` uses a random seed per run: count results over many runs in a reproducer (track N8).
+
+- A compiled Lean tool that writes to a file buffers `IO.println` until it exits: a long run shows no lines. Flush (`(← IO.getStdout).flush`) after each line, or run short chunks. One compiled `runSchedStateP` run of the Hotswap model (fuel 900) takes about 1 s (track N10).
+- A user function in a strict position is called when the program is built or when the handler runs, not when its outcome happens: `finalizer(Outcome.canceled)` runs on every `guaranteeCase` run, and `SyncIO.uncancelable` runs its body at build time (track N10 probes R2, R4).
 
 ## See Also
 

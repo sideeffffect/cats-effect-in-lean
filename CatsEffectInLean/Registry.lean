@@ -48,6 +48,7 @@ import CatsEffectInLean.Props.Phase8.ResourceThrow
 import CatsEffectInLean.Proofs.Phase8.ResourceThrow
 import CatsEffectInLean.Props.Phase8.ResourceGuaranteeCase
 import CatsEffectInLean.Proofs.Phase8.ResourceGuaranteeCase
+import CatsEffectInLean.Proofs.Phase8.FinalizerThrowRaise
 import CatsEffectInLean.Props.Phase8.DispatcherFuture
 import CatsEffectInLean.Props.Phase8.DispatcherValue
 import CatsEffectInLean.Props.Phase8.DequeueZeroFifo
@@ -1493,7 +1494,26 @@ def registry : List Entry := [
       (F.unit >> fin(...).use_, GLam.allocFixed) meets both cases (fixed_throw_run, \
       fixed_ret_run); wrong functions (always error, always cancel, never call fin) refuted. \
       Difftest: rGuaranteeCase node; see wiki/cats-effect/resource-use-both-model.md. Reproduced \
-      on v3.7.1, series/3.x and series/3.7.x (use_, allocated, MonadCancel[Resource])." }
+      on v3.7.1, series/3.x and series/3.7.x (use_, allocated, MonadCancel[Resource])." },
+  { id := "core.IO.guaranteeCase.finalizerErrorKeepsPrimary"
+    rows := ["core.IO.guaranteeCase", "core.IO.bracketCase"]
+    prop := ``Props.Phase8.FinalizerThrowRaise.finalizerErrorKeepsPrimary
+    status := .refuted
+    thm := some ``Proofs.Phase8.FinalizerThrowRaise.finalizerErrorKeepsPrimary_refuted
+    bug := some "bugs/CE-0160.yaml"
+    note := "Phase 8, batch 8.15, track N10 (review batch 34 N5; track N8 N4; twin: a finalizer \
+      function that throws vs one that returns IO.raiseError; IO.scala:527 \
+      finalizer(Outcome.errored(e)).reportError, commits 40a7dde791 and 4764d05e48: report the \
+      callback's error and re-raise the original; issue #1494: e1 raised, e2 reported). Statement: \
+      all LibEnv, source ioOf s = IO.raiseError(e1) non-fatal, finalizer k whose call on \
+      Errored(e1) throws a non-fatal t or returns IO.raiseError(t) (no effects), k on Canceled \
+      returns a program (the eager call of IO.scala:525 is track N5 A4), WellFormed: every outcomesP \
+      of guaranteeCaseIO (IO.scala:523-530, Model/Bracket.lean variant 0, unchanged) is Errored(e1) \
+      and t is reported. Refuted (CE-0160): the throw form gives the exact set {Errored(t), no \
+      report} (throw_outcomes, kernel). Witness raise_sat (raise form: {Errored(e1), [t]}). Wrong \
+      function: kernel default guaranteeCase swallows t (kernel_raise_outcomes). Fixed twin \
+      IO.defer(finalizer(...)).reportError (fixEnv, namespace 166): both forms {Errored(e1), [t]}. \
+      Reproduced on v3.7.1, series/3.x, series/3.7.x, 3.6.3, 3.5.7 (also IO#bracketCase release)." }
 ]
 
 end CatsEffectInLean

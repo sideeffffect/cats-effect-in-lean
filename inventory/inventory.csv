@@ -1019,7 +1019,7 @@ core.IO.option,core,method,core/shared/src/main/scala/cats/effect/IO.scala,215,t
 core.IO.bothOutcome,core,method,core/shared/src/main/scala/cats/effect/IO.scala,228,todo,,core.IO.race.combNoLeak;core.IO.race.combCanceledNoLeak
 core.IO.both,core,method,core/shared/src/main/scala/cats/effect/IO.scala,243,todo,,core.IO.race.combNoLeak;core.IO.race.combCanceledNoLeak
 core.IO.bracket,core,method,core/shared/src/main/scala/cats/effect/IO.scala,338,modelled,,core.IO.bracket.releaseOnce;core.IO.guarantee.unitBracket
-core.IO.bracketCase,core,method,core/shared/src/main/scala/cats/effect/IO.scala,370,modelled,,core.IO.bracket.releaseOnce;core.IO.guaranteeCase.unitBracketCase
+core.IO.bracketCase,core,method,core/shared/src/main/scala/cats/effect/IO.scala,370,modelled,,core.IO.bracket.releaseOnce;core.IO.guaranteeCase.unitBracketCase;core.IO.guaranteeCase.finalizerErrorKeepsPrimary
 core.IO.evalOn,core,method,core/shared/src/main/scala/cats/effect/IO.scala,384,todo,,
 core.IO.evalOnExecutor,core,method,core/shared/src/main/scala/cats/effect/IO.scala,392,todo,,
 core.IO.startOn,core,method,core/shared/src/main/scala/cats/effect/IO.scala,395,todo,,
@@ -1032,7 +1032,7 @@ core.IO.flatMap,core,method,core/shared/src/main/scala/cats/effect/IO.scala,469,
 core.IO.flatten,core,method,core/shared/src/main/scala/cats/effect/IO.scala,472,todo,,
 core.IO.flatTap,core,method,core/shared/src/main/scala/cats/effect/IO.scala,474,todo,,
 core.IO.guarantee,core,method,core/shared/src/main/scala/cats/effect/IO.scala,496,modelled,,laws.MonadCancelLaws.guaranteeIsGuaranteeCase.IO;core.IO.guarantee.finalizerOnce;core.IO.guarantee.unitBracket
-core.IO.guaranteeCase,core,method,core/shared/src/main/scala/cats/effect/IO.scala,523,todo,,laws.MonadCancelLaws.guaranteeIsGuaranteeCase.IO;core.IO.guaranteeCase.unitBracketCase
+core.IO.guaranteeCase,core,method,core/shared/src/main/scala/cats/effect/IO.scala,523,todo,,laws.MonadCancelLaws.guaranteeIsGuaranteeCase.IO;core.IO.guaranteeCase.unitBracketCase;core.IO.guaranteeCase.finalizerErrorKeepsPrimary
 core.IO.handleError,core,method,core/shared/src/main/scala/cats/effect/IO.scala,532,todo,,
 core.IO.orElse,core,method,core/shared/src/main/scala/cats/effect/IO.scala,541,todo,,
 core.IO.handleErrorWith,core,method,core/shared/src/main/scala/cats/effect/IO.scala,549,todo,,

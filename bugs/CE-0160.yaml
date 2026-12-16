@@ -1,0 +1,117 @@
+id: CE-0160
+title: "IO#guaranteeCase (and IO#bracketCase): a finalizer function that throws for Errored replaces the source error and is not reported; one that raises keeps the source error and is reported"
+status: draft  # found in Phase 8 batch 8.15, track N10 (2026-12-16), review batch 34 N5 (carried from track N8 N4, review batch 32 N4); refuted in Lean; reproduced on v3.7.1, series/3.x, series/3.7.x, 3.6.3 and 3.5.7
+priority: low
+kind: error-handling
+area: core
+files:
+  - core/shared/src/main/scala/cats/effect/IO.scala:523-530  # IO#guaranteeCase
+  - core/shared/src/main/scala/cats/effect/IO.scala:527  # case e => finalizer(Outcome.errored(e)).reportError
+  - core/shared/src/main/scala/cats/effect/IO.scala:605-606  # onError(pf) = handleErrorWith(t => pf.applyOrElse(t, ...) *> IO.raiseError(t))
+  - core/shared/src/main/scala/cats/effect/IO.scala:967-972  # reportError
+  - core/shared/src/main/scala/cats/effect/IO.scala:370-371  # bracketCase = IO.bracketFull(_ => this)(use)(release)
+  - core/shared/src/main/scala/cats/effect/IO.scala:1826-1830  # bracketFull: IO.defer(poll(use(a))).guaranteeCase(release(a, _))
+functions:
+  - IO#guaranteeCase (and MonadCancel[IO].guaranteeCase, IO.asyncForIO forwards to it, IO.scala:2026-2027)
+  - IO#bracketCase, IO.bracketFull, IO#bracket (release functions go through guaranteeCase)
+summary: >
+  When the source of `io.guaranteeCase(finalizer)` fails with E1 and the finalizer fails with E2,
+  `IO` keeps E1 and reports E2 to the `ExecutionContext` (`.reportError`, IO.scala:527, :967-972).
+  This holds when the finalizer returns `IO.raiseError(E2)`. It does not hold when the finalizer
+  function throws E2 for `Outcome.Errored`: `finalizer(Outcome.errored(e))` is called inside the
+  `onError` handler before `.reportError` is applied, the throw leaves the handler, and the run
+  loop makes E2 the new error. Result: `Left(E2)` and nothing reported, while the raising twin
+  gives `Left(E1)` and reports E2. `IO#bracketCase`/`IO.bracketFull` release functions behave the
+  same (they run through `guaranteeCase`). `IO` otherwise treats a throwing function like one that
+  returns `IO.raiseError` (IOSuite "catch exceptions thrown in flatMap functions").
+likelihood: >
+  Low. It needs a finalizer or release function that throws (instead of returning a failed `IO`)
+  for `Outcome.Errored`, and a source that fails. In pure-FP code that is rare; it happens with
+  side-effecting helper calls inside the function body before the `IO` is built (for example a
+  logging or metrics call that throws, or a `require`). When it happens, the primary error is
+  lost (the caller sees the finalizer's error) and the finalizer's error is not reported. No
+  resource leaks and no hang. The effect is deterministic, not a race.
+maybe_intended: >
+  Possible. A throwing user function in pure-FP code is often seen as a programmer error, and the
+  behaviour is the same as a Java `finally` block that throws. The kernel default
+  `MonadCancel#guaranteeCase` (MonadCancel.scala:365-372) also lets a throw replace the error
+  (track N8 probe G3; track N10 probe K/K2 on `SyncIO`, which uses the kernel default: throw
+  gives E2, raise gives E1), so `IO` and the kernel agree on the throw; they differ only on the raise
+  (the kernel swallows E2 without a report). The behaviour is old (also 3.5.7 and 3.6.3; before
+  `reportError`, the code was `finalizer(Outcome.errored(e)).handleErrorWith(...)`, the same eager
+  call). Against "intended": issue #1494 (2020, maintainers) states the semantics "e1 is raised,
+  e2 is side-channel reported" for `guaranteeCase(raiseError(e1), raiseError(e2))`, and commits
+  40a7dde791 / 4764d05e48 (2024, "report that error and then re-raise the original error"); `IO`
+  catches throws in user functions elsewhere (`IOSuite.scala:264-283`, #3609 / PR #3610 made a
+  throwing `bracket` release raise instead of hang). No discussion of the throw form was found.
+reproducer: reproducers/CE-0160/Repro.scala
+output:
+  # scripts/run_reproducers.sh CE-0160 (scala-cli), 2026-12-16. Deterministic.
+  v3.7.1: |
+    (A) guaranteeCase, finalizer throws E2:  result Left(Repro$E: E2), reported List()
+    (B) guaranteeCase, finalizer raises E2:  result Left(Repro$E: E1), reported List(E2)
+    (C) bracketCase, release throws E2:      result Left(Repro$E: E2), reported List()
+    (D) bracketCase, release raises E2:      result Left(Repro$E: E1), reported List(E2)
+    REPRODUCED CE-0160
+  # series/3.x = 3.7.1-89-de84c01 (publishLocal snapshot of origin/series/3.x de84c01f76; head
+  # afba151302 changes only kernel Async.scala and GenSpawnInstances.scala since then, and
+  # IO.scala:527 is the same at afba151302)
+  series/3.x: |
+    (A) guaranteeCase, finalizer throws E2:  result Left(Repro$E: E2), reported List()
+    (B) guaranteeCase, finalizer raises E2:  result Left(Repro$E: E1), reported List(E2)
+    (C) bracketCase, release throws E2:      result Left(Repro$E: E2), reported List()
+    (D) bracketCase, release raises E2:      result Left(Repro$E: E1), reported List(E2)
+    REPRODUCED CE-0160
+  # series/3.7.x = 3.7.1-15-2f94201 (publishLocal snapshot)
+  series/3.7.x: |
+    (A) guaranteeCase, finalizer throws E2:  result Left(Repro$E: E2), reported List()
+    (B) guaranteeCase, finalizer raises E2:  result Left(Repro$E: E1), reported List(E2)
+    (C) bracketCase, release throws E2:      result Left(Repro$E: E2), reported List()
+    (D) bracketCase, release raises E2:      result Left(Repro$E: E1), reported List(E2)
+    REPRODUCED CE-0160
+  # older releases (CE_VERSION=3.6.3, CE_VERSION=3.5.7): the same four lines and REPRODUCED CE-0160
+expected: |
+  (A) = (B) = Left(E1), reported List(E2); (C) = (D) = Left(E1), reported List(E2). The last line
+  is then NOT REPRODUCED CE-0160.
+promised_by:
+  - "IO#guaranteeCase (IO.scala:527): `case e => finalizer(Outcome.errored(e)).reportError` with commits 40a7dde791 ('if the onError callback raises any error, We'll report that error and then re-raise the original error') and 4764d05e48 ('Use reportError when applicable', applied to guaranteeCase), 2024-08-22."
+  - "typelevel/cats-effect issue #1494 (2020, 'Finalizer error semantics'): for `F.guaranteeCase(F.raiseError(e1), F.raiseError(e2))`, 'e1 is raised, e2 is side-channel reported', 'consistent with Cats Effect 2 and Java's try-with-resources'."
+  - "Twin: IO treats a function that throws like one that returns IO.raiseError (IOSuite.scala:264-283, 'catch exceptions thrown in map / flatMap / handleErrorWith functions'; IOSuite.scala:186-200 for redeem)."
+cause: >
+  `IO#guaranteeCase` (IO.scala:523-530) builds `onError = { case e =>
+  finalizer(Outcome.errored(e)).reportError }` and runs it through `onError(pf)` (IO.scala:605-606:
+  `handleErrorWith(t => pf.applyOrElse(t, ...) *> IO.raiseError(t))`). The call
+  `finalizer(Outcome.errored(e))` happens when the handler runs. If the finalizer function throws,
+  the handler throws before `.reportError` and `*> IO.raiseError(t)` are built; the run loop
+  catches the throw of the `handleErrorWith` function and continues with that error (E2). If the
+  finalizer returns `IO.raiseError(E2)`, `.reportError` catches E2, reports it, and the handler
+  re-raises E1.
+possible_fix: >
+  Call the finalizer under `IO.defer`: `case e => IO.defer(finalizer(Outcome.errored(e))).reportError`.
+  Then a throw is an error of the deferred program, which `.reportError` catches and reports, and
+  E1 is re-raised. Checked in the Lean model only (fixed twin, Proofs/Phase8/FinalizerThrowRaise.lean:
+  fixed_throw_outcomes and fixed_raise_outcomes give Errored(E1) with E2 reported); not compiled
+  against the library. The same change for the `Outcome.succeeded` call (`flatTap`) is not needed
+  for this defect (there is no primary error to keep). The eager `finalizer(Outcome.canceled)`
+  (IO.scala:525) is a separate question (track N5 row A4, not filed).
+duplicates:
+  upstream: []
+  related:
+    - "typelevel/cats-effect issue #1494 (closed 2020-12-31): 'Finalizer error semantics' (the raise form: e1 raised, e2 reported; the throw form not discussed)"
+    - "typelevel/cats-effect issue #3609 (closed 2023-05-11): 'error in bracket finalizer can stop fiber from progressing' (a throwing release hung the fiber in 3.4.10; PR #3610 'Catch stray exceptions in uncancelable body'); not about which error wins"
+    - "typelevel/cats-effect issue #1535 (closed 2020-12-26): 'Uncaught error within bracketFull' (a throwing use function in the kernel default bracketFull)"
+    - "typelevel/cats-effect PR #4121 (merged 2024-08-27): 'Make IO#onError consistent with ApplicativeError' (commits 40a7dde791, 4764d05e48, 868451b090; issue #4058)"
+  queries:
+    - "gh search issues --repo typelevel/cats-effect (2026-12-16): 'guaranteeCase throw', 'guaranteeCase finalizer exception', 'finalizer throws', 'reportError', 'bracketCase release throws', 'finalizer error lost', 'guaranteeCase error swallowed', 'release throws exception', 'onError reportError', 'exception in finalizer', 'guarantee finalizer error', 'suppressed exception finalizer': 0 results"
+    - "gh search issues: 'guaranteeCase' (17 results), 'finalizer' (30), 'onError' (14), 'bracket error' (0), 'reportFailure finalizer' (0): titles read; #1494, #1535, #3609 read with comments"
+    - "gh pr list --search 'reportError' --state all: #4121 (body and comments read), #4010, #113"
+lean:
+  property: CatsEffectInLean.Props.Phase8.FinalizerThrowRaise.finalizerErrorKeepsPrimary
+  theorem: CatsEffectInLean.Proofs.Phase8.FinalizerThrowRaise.finalizerErrorKeepsPrimary_refuted
+  registry: CatsEffectInLean/Registry.lean (core.IO.guaranteeCase.finalizerErrorKeepsPrimary, refuted)
+  run: "Model/Bracket.lean (track G mirror, variant 0 unchanged): guaranteeCaseIO of IO.raiseError(E1) with the throw form (user id 2): exact outcome set {Errored(E2), no report} (throw_outcomes, outcomesPList, kernel)."
+  witness: "raise_sat: the raise form (id 4) meets every hypothesis and the conclusion, exact set {Errored(E1), reported [E2]} (raise_outcomes)."
+  wrong_function: "kernel_raise_outcomes: the kernel default guaranteeCase (Bracket.defaultGuaranteeCaseIO) gives {Errored(E1), no report} for the raise form."
+  fixed_twin: "fixed_throw_outcomes, fixed_raise_outcomes: IO.defer(finalizer(Outcome.errored(e))).reportError (environment fixEnv, closure namespace 166): both forms give {Errored(E1), reported [E2]}."
+  ordinary_inputs: "A finalizer that returns IO.raiseError (the pure-FP form) meets the statement (raise_sat; reproducer case B). Only the throw form breaks it."
+  found_by: "Phase 8 batch 8.15 (track N10), review batch 34 N5: the throw-vs-raise candidate of track N8 (probe G, spikes/n8-probe/Probe.scala). The model's IO#guaranteeCase already mirrors the eager call (a throw of the user function is a throw of the closure), so the refutation needs no change of Model/Bracket.lean. Notes: raw/project-decisions/2026-12-16-phase8-track-n10-notes.md."

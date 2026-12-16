@@ -184,6 +184,9 @@ lean_lib HeavyProofs where
     -- batch 8.14, track N9: CE-0149 (Hotswap#swap returns another fiber's resource), witness,
     -- wrong function (kernel runs HotswapSwapOwnRuns/R_*, in chunks)
     `CatsEffectInLean.Proofs.Phase8.HotswapSwapOwn,
+    -- batch 8.15, track N10: CE-0149 fixed twin (variant 51, the one-lock swap of v3.6.4; review
+    -- 34 N3) on the refuting inputs (kernel runs HotswapSwapOwnRuns/R_fix_*, in chunks)
+    `CatsEffectInLean.Proofs.Phase8.HotswapSwapOwnFixed,
     -- batch 8.12, track Q7: queue cells as a list (QueueFamL), the Async op and root chains,
     -- std.Queue.Async.seqSpec (import Lean)
     `CatsEffectInLean.Proofs.Phase8.QueueFamL,

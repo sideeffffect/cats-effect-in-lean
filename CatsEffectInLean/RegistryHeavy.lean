@@ -108,6 +108,8 @@ def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
   -- batch 8.14, track N9: CE-0148 fixed twin (variant 71); CE-0149 refutation, witness, wrong function
   `CatsEffectInLean.Proofs.Phase8.DequeueZeroFifoFixed,
   `CatsEffectInLean.Proofs.Phase8.HotswapSwapOwn,
+  -- batch 8.15, track N10: CE-0149 fixed twin (variant 51, review 34 N3)
+  `CatsEffectInLean.Proofs.Phase8.HotswapSwapOwnFixed,
   -- batch 8.12, track Q7: queue cells as a list (QueueFamL), the Async op and root chains,
   -- std.Queue.Async.seqSpec (import Lean)
   `CatsEffectInLean.Proofs.Phase8.QueueFamL,
@@ -392,7 +394,11 @@ def registryHeavy : List Entry := [
       swap raise NoSuchElementException. Witness: FIFO run own_w meets the conclusion (swapOwn_sat). \
       Wrong function: variant 7 (swap drops) breaks it (swapOwn_v7). Real library: \
       reproducers/CE-0149 (default runtime, 200 rounds): v3.7.1 181/200 and 93/200; series/3.x and \
-      series/3.7.x reproduce; v3.6.4 0/200 and 0/200. Heavy (kernel runs in chunks, about 6 GB)." },
+      series/3.7.x reproduce; v3.6.4 0/200 and 0/200. Heavy (kernel runs in chunks, about 6 GB). \
+      Fixed twin (track N10, review 34 N3): variant 51 (Std/HotswapFixedSwap.lean, the one-lock swap \
+      of v3.6.4 on the Option state) meets the conclusion on the inputs and schedules of own_ref and \
+      own_clr (Proofs/Phase8/HotswapSwapOwnFixed.lean: fix_ref_own, fix_clr_own; kernel runs \
+      R_fix_ref, R_fix_clr); evidence for the cause, not a proof of the statement for variant 51." },
   { id := "std.Queue.Async.seqSpec"
     rows := ["std.Queue.bounded", "std.Queue.dropping", "std.Queue.unbounded", "std.Queue.BaseBoundedAsyncQueue.take", "std.Queue.BaseBoundedAsyncQueue.tryTake", "std.Queue.BaseBoundedAsyncQueue.size", "std.Queue.BoundedAsyncQueue.offer", "std.Queue.BoundedAsyncQueue.tryOffer", "std.Queue.BoundedAsyncQueue.unsafeTryOffer", "std.Queue.DroppingAsyncQueue.offer", "std.Queue.DroppingAsyncQueue.tryOffer", "std.Queue.UnboundedAsyncQueue.offer", "std.Queue.UnboundedAsyncQueue.unsafeOffer", "std.Queue.UnboundedAsyncQueue.tryOffer", "std.Queue.UnboundedAsyncQueue.take", "std.Queue.UnboundedAsyncQueue.tryTake", "std.Queue.UnboundedAsyncQueue.size"]
     prop := ``Props.Phase7.Queue.asyncSeqSpec

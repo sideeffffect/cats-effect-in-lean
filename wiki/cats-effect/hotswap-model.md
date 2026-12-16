@@ -1,7 +1,7 @@
 # Hotswap model, CE-0100, CE-0149
 
 > Sources: Cats Effect v3.7.1 (`std/.../NonEmptyHotswap.scala:23-182`, `std/.../Hotswap.scala:22-120`, `kernel/.../Resource.scala:156-208`, `:388-416`, `:464-531`, `:550-552`, `:572-591`, `:826-944`, `std/.../Semaphore.scala:76`, `:103`, `kernel/jvm-native/.../SyncRef.scala:30-95`, `kernel/.../Ref.scala:123-124`); own Lean, difftest and scala-cli runs; `gh search` (read only), 2026-11-30
-> Raw: [Review batch 34 notes](../../raw/project-decisions/2026-12-16-review-batch-34-notes.md); [Phase 8 track N9 notes](../../raw/project-decisions/2026-12-16-phase8-track-n9-notes.md); [Track H notes](../../raw/cats-effect/2026-11-30-track-h-hotswap-notes.md); [C2-C5 notes](../../raw/project-decisions/2026-12-14-review-batch-19-conditions-c2-c5-notes.md); [Review batch 19 notes](../../raw/project-decisions/2026-12-14-review-batch-19-notes.md) (2026-12-14: all entries FAITHFUL, gate PASS on C1; conditions C1-C5 in `review/2026-12-14-review-batch-19.md`)
+> Raw: [Phase 8 track N10 notes](../../raw/project-decisions/2026-12-16-phase8-track-n10-notes.md); [Review batch 34 notes](../../raw/project-decisions/2026-12-16-review-batch-34-notes.md); [Phase 8 track N9 notes](../../raw/project-decisions/2026-12-16-phase8-track-n9-notes.md); [Track H notes](../../raw/cats-effect/2026-11-30-track-h-hotswap-notes.md); [C2-C5 notes](../../raw/project-decisions/2026-12-14-review-batch-19-conditions-c2-c5-notes.md); [Review batch 19 notes](../../raw/project-decisions/2026-12-14-review-batch-19-notes.md) (2026-12-14: all entries FAITHFUL, gate PASS on C1; conditions C1-C5 in `review/2026-12-14-review-batch-19.md`)
 
 ## Overview
 
@@ -73,6 +73,7 @@ Track N9 (Phase 8 batch 8.14). `Hotswap#swap` (deprecated, public) promises to r
 - Real library: `reproducers/CE-0149` (default runtime, 200 rounds): v3.7.1 181/200 (wrong resource) and 93/200 (`NoSuchElementException`); series/3.x and series/3.7.x reproduce; v3.6.4 0/200. TestControl does not show it. Priority low; `maybe_intended` possible (the maintainers call the old API broken; the PR #4267 review accepted the leak of the `R` outside the lock, but did not discuss a wrong `R` or a raise). Record: `bugs/CE-0149.yaml`.
 - The track H raw note named this shape in 2026-11 ("Other observation"), but did not check it on the real library; statement 4 allows the `NoSuchElementException` in fiber results.
 - Review batch 34 ([review](../../review/2026-12-16-review-batch-34.md)): FAITHFUL (refuted). Notes: the fix sketch in the record makes the lock wait uncancelable (the inner `poll` of `nes.swap` is a no-op under an outer `uncancelable`); a cell variant `nes.swap(next.evalTap(r => cell.set(r.some)).map(_.some)) *> cell.get.map(_.get)` keeps the cancel point (N2, not verified). No fixed twin (v3.6.4 `swap`) in the model (N3). The conclusion names the resource index, not the allocating fiber (N4).
+- Track N10 (review 34 N3): fixed twin variant 51 (`Std/HotswapFixedSwap.lean`, the one-lock `swap` of v3.6.4 `Hotswap.scala:131-139` adapted to the `Option` state; wrapper environment, variant 0 unchanged). On the refuting runs (`fix_ref`, `fix_clr`, 263 and 245 steps) each swap returns its own instance (`fix_ref_own`, `fix_clr_own` in `Proofs/Phase8/HotswapSwapOwnFixed.lean`, heavy); variant 0 breaks on the same runs (`own_ref_not`, `own_clr_not`). Schedule search over one preemption point (k = 0..129, both inputs): variant 0 breaks for k = 109..129, variant 51 never. Evidence, not a proof for all schedules ([track N10 notes](../../raw/project-decisions/2026-12-16-phase8-track-n10-notes.md)).
 
 ## See Also
 
@@ -82,4 +83,4 @@ Track N9 (Phase 8 batch 8.14). `Hotswap#swap` (deprecated, public) promises to r
 - [Supervisor model](supervisor-model.md)
 - [Differential testing](../methodology/differential-testing.md)
 - [Agent workflow and review protocol](../methodology/agent-workflow.md)
-- [Phase 8 search](../methodology/phase8-search.md) (track N9: CE-0149)
+- [Phase 8 search](../methodology/phase8-search.md) (track N9: CE-0149; track N10: fixed twin)

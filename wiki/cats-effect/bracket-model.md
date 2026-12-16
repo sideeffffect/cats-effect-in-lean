@@ -1,7 +1,7 @@
-# guarantee and bracket model, and CE-0005
+# guarantee and bracket model, CE-0005 and CE-0160
 
 > Sources: Cats Effect source at v3.7.1 (`IO.scala:338-371`, `:496-530`, `:967-972`, `:1826-1830`, `:2023-2064`; `kernel/.../MonadCancel.scala:344-456`; `laws/.../MonadCancelLaws.scala:28-29`); own Lean work and scala-cli runs, 2026-11-10
-> Raw: [Phase 8 track N8 notes](../../raw/project-decisions/2026-12-16-phase8-track-n8-notes.md); [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md); [Review batch 6 notes](../../raw/project-decisions/2026-11-14-review-batch-6-notes.md); [Track G notes](../../raw/cats-effect/2026-11-10-track-g-bracket-notes.md); [Review 4 fix notes](../../raw/cats-effect/2026-11-10-track-g-review4-fix-notes.md); [Phase 8 track N notes](../../raw/project-decisions/2026-12-15-phase8-track-n-notes.md); [Phase 8 track N3 notes](../../raw/project-decisions/2026-12-15-phase8-track-n3-notes.md)
+> Raw: [Phase 8 track N10 notes](../../raw/project-decisions/2026-12-16-phase8-track-n10-notes.md); [Phase 8 track N8 notes](../../raw/project-decisions/2026-12-16-phase8-track-n8-notes.md); [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md); [Review batch 6 notes](../../raw/project-decisions/2026-11-14-review-batch-6-notes.md); [Track G notes](../../raw/cats-effect/2026-11-10-track-g-bracket-notes.md); [Review 4 fix notes](../../raw/cats-effect/2026-11-10-track-g-review4-fix-notes.md); [Phase 8 track N notes](../../raw/project-decisions/2026-12-15-phase8-track-n-notes.md); [Phase 8 track N3 notes](../../raw/project-decisions/2026-12-15-phase8-track-n3-notes.md)
 
 ## Overview
 
@@ -41,6 +41,16 @@ Phase 6, track G. The model mirrors `IO#guarantee`, `IO#guaranteeCase`, `IO#brac
 ## CE-0005
 
 `IO.bracketFull` builds `IO.defer(poll(use(a)))`: `use(a)` is called while the fiber is masked. The kernel builds `poll(unit >> use(a))`: unmask first. With a cancel request during acquire (parent cancel, or `IO.canceled` in acquire) and a `use` that throws, IO ends `Errored(e)` and release gets `Errored(e)`; the kernel ends `Canceled` and release gets `Canceled`. An effectful `use` runs only in IO. The model predicted this before the Scala run. Reproduced on 3.7.1, series/3.x, series/3.7.x. Priority low. Fix: `poll(IO.defer(use(a)))`.
+
+## CE-0160
+
+Track N10 (Phase 8 batch 8.15; review batch 34 N5). `IO#guaranteeCase` calls `finalizer(Outcome.errored(e))` in the `onError` handler before `.reportError` exists (`IO.scala:527`). A finalizer function that throws `E2` replaces the source error `E1`, and `E2` is not reported. A finalizer that returns `IO.raiseError(E2)` keeps `E1` and reports `E2`. `IO` otherwise treats a throw in a user function like a raise (`IOSuite.scala:264-283`).
+
+- Statement `core.IO.guaranteeCase.finalizerErrorKeepsPrimary` (`Props/Phase8/FinalizerThrowRaise.lean`): source `IO.raiseError(e1)`, finalizer fails with `t` in either form (`FailsWith`), every schedule: outcome `Errored(e1)` and `t` reported.
+- Refuted (`Proofs/Phase8/FinalizerThrowRaise.lean`): exact sets, throw form `{Errored(E2), no report}`; witness raise form `{Errored(E1), [E2]}`; wrong function kernel default `{Errored(E1), []}`; fixed twin `IO.defer(finalizer(...)).reportError` (wrapper environment, namespace 166) `{Errored(E1), [E2]}` for both forms.
+- `Model/Bracket.lean` is unchanged: variant 0 already mirrors the eager call. No heavy module was rebuilt.
+- Real library: `reproducers/CE-0160` REPRODUCED on 3.7.1, series/3.x, series/3.7.x, 3.6.3, 3.5.7. `SyncIO` (kernel default) has the same throw-vs-raise asymmetry without a report (probe K/K2). Priority low. Record: `bugs/CE-0160.yaml`.
+- Not filed (track N5 A4 class): `finalizer(Outcome.canceled)` is called on every run, also without a cancel (`IO.scala:525`); a finalizer that throws for `Canceled` fails a successful source (track N10 probe R2).
 
 ## Properties
 
@@ -88,6 +98,7 @@ After the merge with tracks R and D (one format v2 with `race`, `raceOutcome`, `
 
 - [Kernel typeclasses model](kernel-typeclasses-model.md)
 - [Resource model and CE-0002](resource-model.md)
+- [Phase 8 search](../methodology/phase8-search.md) (track N10: CE-0160)
 - [Resource use, allocated, both, and CE-0020](resource-use-both-model.md)
 - [Outcome sets, Eqv and the IO laws](../semantics/outcome-equivalence.md)
 - [Difftest program format](../methodology/difftest-program-format.md)
