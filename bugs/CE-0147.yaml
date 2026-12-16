@@ -20,7 +20,8 @@ summary: >
   `poll(fe.guarantee(completeState))` (Dispatcher.scala:316-319). When the cancel action cancels
   a running effect, the fiber of `promisory` is canceled inside `poll` (:351-356, :425-430,
   :618-619), so `redeemWith` never runs. When the cancel comes before the worker starts the
-  effect, the worker skips it (:343-349, :453-454). In both cases the `Promise` is never
+  effect, the cancel action sets the state to CancelRequested (:343-349) and the worker skips
+  the effect (:453-454; reproducer (D)). In both cases the `Promise` is never
   completed: the cancel `Future` completes with `()`, but the result `Future` stays pending
   forever. A caller that awaits it (`Await.result`, `IO.fromFuture`, a callback that releases a
   resource) hangs or leaks. The twin `IO#unsafeToFutureCancelable` (IO.scala:1092-1102) fails
@@ -52,11 +53,13 @@ maybe_intended: >
   external cancel, which #2448 does not name.
 reproducer: reproducers/CE-0147/Repro.scala
 output:
-  # scripts/run_reproducers.sh CE-0147 (scala-cli), 2026-12-16
+  # scripts/run_reproducers.sh CE-0147 (scala-cli), 2026-12-16. Scenario (D) added in batch 8.13,
+  # track N8 (review batch 32, N2); all three versions rerun with (D) on 2026-12-16.
   v3.7.1: |
     (A) parallel(await = false), never, canceled: cancel = (), result = PENDING
     (B) parallel(await = true), sleep 200 ms, canceled: cancel = (), result = PENDING
     (C) parallel, the effect cancels itself: result = PENDING
+    (D) sequential(await = true), canceled before start: first = 1, cancel = (), result = PENDING, ran = false
     (T) twin IO#unsafeToFutureCancelable, never, canceled: cancel = (), result = Failure(CancellationException)
     REPRODUCED CE-0147
   # series/3.x = 3.7.1-89-de84c01 (publishLocal snapshot of origin/series/3.x de84c01f76;
@@ -65,6 +68,7 @@ output:
     (A) parallel(await = false), never, canceled: cancel = (), result = PENDING
     (B) parallel(await = true), sleep 200 ms, canceled: cancel = (), result = PENDING
     (C) parallel, the effect cancels itself: result = PENDING
+    (D) sequential(await = true), canceled before start: first = 1, cancel = (), result = PENDING, ran = false
     (T) twin IO#unsafeToFutureCancelable, never, canceled: cancel = (), result = Failure(CancellationException)
     REPRODUCED CE-0147
   # series/3.7.x = 3.7.1-15-2f94201 (publishLocal snapshot with PR #4630; Dispatcher.scala unchanged)
@@ -72,10 +76,11 @@ output:
     (A) parallel(await = false), never, canceled: cancel = (), result = PENDING
     (B) parallel(await = true), sleep 200 ms, canceled: cancel = (), result = PENDING
     (C) parallel, the effect cancels itself: result = PENDING
+    (D) sequential(await = true), canceled before start: first = 1, cancel = (), result = PENDING, ran = false
     (T) twin IO#unsafeToFutureCancelable, never, canceled: cancel = (), result = Failure(CancellationException)
     REPRODUCED CE-0147
 expected: |
-  (A) and (B): result = Failure(CancellationException), like the twin (T). (C): the Future fails
+  (A), (B) and (D): result = Failure(CancellationException), like the twin (T). (C): the Future fails
   (CancellationException) instead of staying pending. The last line is then
   NOT REPRODUCED CE-0147.
 promised_by:
@@ -86,8 +91,10 @@ cause: >
   `promisory` (Dispatcher.scala:300-321) completes `result` only in `redeemWith`, which runs only
   when the `poll` region ends with a success or an error. A cancel ends the region with
   `Canceled`, and there is no `onCancel` or `guaranteeCase` that completes `result`. The
-  Unstarted path of the cancel action (:343-349) removes the task, and the worker never runs
-  `promisory` for it (:453-454).
+  Unstarted path of the cancel action (:343-349) sets the state to `CancelRequested`, and the
+  worker skips the task and never runs `promisory` for it (:453-454). (Reproducer (D): a
+  sequential dispatcher, the second effect canceled while the first one runs; the second effect
+  never runs and its result Future stays pending. Review batch 32 N2.)
 possible_fix: >
   In `promisory`, add `.onCancel(Sync[F].delay(result.tryFailure(new CancellationException("The
   fiber was canceled"))).void)` to the `poll(...)` region (or use `guaranteeCase` and fail the
@@ -112,6 +119,8 @@ lean:
   run: "Proofs/Phase8/DispatcherFuture.lean (heavy): parallel(await = true), one task sleep(1), the body waits until it started, cancels it and waits for the cancel Future (cancelInp [1], harness of Props/Phase7/Dispatcher.lean); FIFO, 389 micro-steps (run R29, kernel in chunks): the root is done Succeeded, the task status is 3 (canceled), the result promise is pair(false, none) (pending)."
   fixed_twin: "Variant 33 (Std/Dispatcher.lean, DL.promBodyF: promisory with onCancel that fails the promise with cancelExErr): on the same input the promise holds a failure (twin33_future_failed, run R35, 393 micro-steps)."
   wrong_functions: "Variants 5 (the cancel action raises) and 7 (the cancel action drops the request): the task runs to its end and completes the promise with success, so they break the statement too (canceledFuture_v5 R30, canceledFuture_v7 R31)."
+  companion: "std.Dispatcher.futureHoldsResult (Registry.lean, open; batch 8.13, track N8, review batch 32 N3): with no cancel, the result promise holds the result or the error of the task for all programs and schedules; it fails for wrong function 34 (the promise always fails) and 35 (it always holds ()), kernel runs futureValue_v34, futureValue_v35 (Proofs/Phase8/DispatcherValue.lean)."
+  unstarted_path: "Reproducer (D) (batch 8.13, track N8): the Unstarted cancel path on the real library, v3.7.1, series/3.x and series/3.7.x. The Lean run R29 covers the Running path only."
   ordinary_inputs: "The input is the ordinary use of the API: one task, an external cancel after it started, then a wait for the cancel Future."
   difftest: "No new op. The Dispatcher difftest has the ops dCancel and dPoll (poll of a result Future); wiki/cats-effect/dispatcher-model.md C1: 121,500 cases over seeds 91-93 all agree, dCancel in 52,132, dPoll in 79,625. The share of cases that poll the Future of a canceled task is not measured; this track adds no new difftest case. The Lean run R29 and the real library (reproducer (B)) agree on the pending Future."
   found_by: "Phase 8 batch 8.12 (track N7), user-callback robustness and Dispatcher edge cases (raw/project-decisions/2026-12-16-phase8-track-n7-notes.md); probe spikes/n7-probe/Probe.scala (D0-D4) on v3.7.1."

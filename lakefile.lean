@@ -177,6 +177,8 @@ lean_lib HeavyProofs where
     -- batch 8.13, track N8: std.Dispatcher.futureHoldsResult witnesses and wrong functions 34, 35
     -- (value-harness runs DispatcherValueRuns/R01-R04; kernel in chunks)
     `CatsEffectInLean.Proofs.Phase8.DispatcherValue,
+    -- batch 8.13, track N8: CE-0148 (Dequeue.bounded(0) zero-capacity FIFO), kernel runs
+    `CatsEffectInLean.Proofs.Phase8.DequeueZeroFifo,
     -- batch 8.12, track Q7: queue cells as a list (QueueFamL), the Async op and root chains,
     -- std.Queue.Async.seqSpec (import Lean)
     `CatsEffectInLean.Proofs.Phase8.QueueFamL,

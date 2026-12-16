@@ -110,6 +110,7 @@ Ops `qNew {kind, cap}`, `qOffer`, `qTryOffer`, `qTake`, `qTryTake`, `qSize` ([fo
 
 - [Queue and timeout model (CE-0003)](queue-model.md)
 - [Dequeue and PQueue model, CE-0120](dequeue-pqueue-model.md) (twin `std.Dequeue.queueTwin` against `boundedForConcurrent`/`unboundedForConcurrent`)
+- [Dequeue and PQueue model, CE-0148](dequeue-pqueue-model.md#ce-0148): `Dequeue.bounded(0)` fails the zero-capacity FIFO test that `Queue.bounded(0)` (`Synchronous`) passes (Phase 8 track N8)
 - [parTraverseN model](partraverse-model.md)
 - [Differential testing](../methodology/differential-testing.md)
 - [Agent workflow and review protocol](../methodology/agent-workflow.md)

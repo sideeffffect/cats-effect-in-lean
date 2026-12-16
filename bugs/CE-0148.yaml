@@ -1,0 +1,114 @@
+id: CE-0148
+title: "Dequeue.bounded(0) does not keep the order of waiting offerers: it fails the zero-capacity FIFO test that Queue.bounded(0) passes"
+status: draft  # found in Phase 8 batch 8.13, track N8 (2026-12-16), eighth search round (twin); refuted in Lean; reproduced on v3.7.1, series/3.x and series/3.7.x
+priority: low
+kind: ordering
+area: std
+files:
+  - std/shared/src/main/scala/cats/effect/std/Dequeue.scala:27  # trait Dequeue extends Queue
+  - std/shared/src/main/scala/cats/effect/std/Dequeue.scala:71-73  # Dequeue.bounded: assertNonNegative, capacity 0 allowed, BoundedDequeue
+  - std/shared/src/main/scala/cats/effect/std/Dequeue.scala:155-183  # _offer: a released offerer retries; no taker and size < 0 false -> back to the END of the offerers (:180)
+  - std/shared/src/main/scala/cats/effect/std/Dequeue.scala:200-241  # _take: element and offerers waiting -> take the element and release the next offerer (:208-212)
+  - std/shared/src/main/scala/cats/effect/std/Queue.scala:74-91  # Queue.bounded(0) = Queue.synchronous
+  - tests/shared/src/test/scala/cats/effect/std/QueueSuite.scala:155-167  # "respect fifo order with zero capacity" (bounded Queue tests only)
+functions:
+  - Dequeue.bounded(0) (BoundedDequeue with capacity 0): offer / offerBack / offerFront with take / takeFront / takeBack
+summary: >
+  Cats Effect tests that a zero-capacity `Queue` keeps the order of waiting offerers: offerer i
+  sleeps i and then offers i (i = 0..4), the test sleeps 10 and takes 5 times, and the result
+  must be [0, 1, 2, 3, 4] (QueueSuite.scala:155-167, added with commit 78138221d1
+  "Reimplemented `Queue.synchronous` to resolve fifo issues", PR #3194). `Queue.bounded(0)` is
+  `Queue.synchronous` and passes. `Dequeue extends Queue`, and `Dequeue.bounded(0)` is allowed,
+  but it still uses the generic `BoundedDequeue` logic and fails the same test: TestControl gives
+  for example [0, 1, 3, 2, 4] or [0, 2, 4, 3, 1], the default runtime [0, 1, 3, 4, 2]. The cause:
+  when a taker finds an element and waiting offerers, it takes the element and releases the next
+  offerer, but no taker waits for that offerer and the capacity is 0, so the offerer goes back to
+  the end of the offerer queue. `DequeueSuite` runs no such test. `PQueue.bounded(0)` has the same
+  code shape (a priority queue promises priority order, not FIFO, so it is not part of this
+  record).
+likelihood: >
+  Low. It needs `Dequeue.bounded(0)` (a rendezvous dequeue) and two or more offerers that wait
+  at the same time while a consumer takes. `Dequeue.bounded(0)` is rare; most users of a
+  rendezvous channel call `Queue.synchronous`. No element is lost or duplicated; only the order
+  of the waiting offerers changes, and with it the order in which the consumer sees their
+  elements. A program that relies on arrival order (for example a hand-off of jobs from
+  producers that start in sequence) sees a different order than with `Queue.bounded(0)`.
+maybe_intended: >
+  Possible but unlikely. Cats Effect has no Scaladoc sentence on the order of waiting offerers.
+  For capacity >= 1 the waiting offerers can also change order in `Queue.bounded(1)`
+  (`boundedForConcurrent`) and in `Dequeue.bounded(1)` (spikes/n8-probe2, Z1b), and no test
+  covers that, so FIFO of waiting offerers is not a general promise. But for capacity 0 the
+  maintainers treated the same reordering as a bug in `Queue` ("resolve fifo issues", PR #3194)
+  and added a test for it to the bounded `Queue` tests; the fix routed `Queue.bounded(0)` to a new
+  `Synchronous` implementation and did not change `Dequeue` or `PQueue`, which still have the old
+  logic. `Dequeue` is a `Queue` and gives a different result for the same test.
+reproducer: reproducers/CE-0148/Repro.scala
+output:
+  # scripts/run_reproducers.sh CE-0148 (scala-cli), 2026-12-16. TestControl uses a random seed for
+  # each run, so the list of results changes between runs; the counts did not change.
+  v3.7.1: |
+    (A) Dequeue.bounded(0), TestControl: 20/20 runs not FIFO; results List(List(0, 2, 3, 4, 1), List(0, 1, 3, 4, 2), List(0, 1, 2, 4, 3), List(0, 2, 4, 1, 3), List(0, 1, 4, 3, 2), List(0, 1, 3, 2, 4), List(0, 1, 4, 2, 3), List(0, 2, 3, 1, 4), List(0, 2, 4, 3, 1))
+    (B) Dequeue.bounded(0), default runtime: List(0, 1, 3, 4, 2)
+    (T) Queue.bounded(0), TestControl: 0/20 runs not FIFO; results List(List(0, 1, 2, 3, 4))
+    (T) Queue.bounded(0), default runtime: List(0, 1, 2, 3, 4)
+    (P) info: PQueue.bounded(0), TestControl: results List(List(0, 1, 4, 3, 2), List(0, 2, 3, 4, 1), List(0, 2, 4, 1, 3), List(0, 1, 3, 2, 4), List(0, 2, 3, 1, 4), List(0, 1, 4, 2, 3), List(0, 2, 1, 4, 3), List(0, 1, 3, 4, 2))
+    REPRODUCED CE-0148
+  # series/3.x = 3.7.1-89-de84c01 (publishLocal snapshot of origin/series/3.x de84c01f76; head
+  # afba151302 has no change in Dequeue.scala, PQueue.scala or Queue.scala since v3.7.1)
+  series/3.x: |
+    (A) Dequeue.bounded(0), TestControl: 20/20 runs not FIFO; results List(List(0, 1, 3, 4, 2), List(0, 2, 3, 1, 4), List(0, 1, 4, 2, 3), List(0, 1, 4, 3, 2), List(0, 2, 3, 4, 1), List(0, 1, 2, 4, 3), List(0, 2, 4, 3, 1), List(0, 2, 4, 1, 3), List(0, 1, 3, 2, 4), List(0, 2, 1, 3, 4))
+    (B) Dequeue.bounded(0), default runtime: List(0, 2, 3, 1, 4)
+    (T) Queue.bounded(0), TestControl: 0/20 runs not FIFO; results List(List(0, 1, 2, 3, 4))
+    (T) Queue.bounded(0), default runtime: List(0, 1, 2, 3, 4)
+    (P) info: PQueue.bounded(0), TestControl: results List(List(0, 1, 4, 2, 3), List(0, 1, 3, 4, 2), List(0, 2, 4, 1, 3), List(0, 2, 4, 3, 1), List(0, 1, 4, 3, 2), List(0, 1, 3, 2, 4), List(0, 1, 2, 3, 4), List(0, 2, 3, 1, 4), List(0, 2, 3, 4, 1))
+    REPRODUCED CE-0148
+  # series/3.7.x = 3.7.1-15-2f94201 (publishLocal snapshot)
+  series/3.7.x: |
+    (A) Dequeue.bounded(0), TestControl: 20/20 runs not FIFO; results List(List(0, 2, 3, 4, 1), List(0, 1, 4, 3, 2), List(0, 2, 4, 1, 3), List(0, 2, 1, 4, 3), List(0, 2, 4, 3, 1), List(0, 1, 3, 2, 4), List(0, 2, 1, 3, 4), List(0, 1, 3, 4, 2), List(0, 1, 4, 2, 3), List(0, 2, 3, 1, 4))
+    (B) Dequeue.bounded(0), default runtime: List(0, 1, 3, 2, 4)
+    (T) Queue.bounded(0), TestControl: 0/20 runs not FIFO; results List(List(0, 1, 2, 3, 4))
+    (T) Queue.bounded(0), default runtime: List(0, 1, 2, 3, 4)
+    (P) info: PQueue.bounded(0), TestControl: results List(List(0, 2, 4, 3, 1), List(0, 1, 3, 4, 2), List(0, 1, 4, 2, 3), List(0, 1, 4, 3, 2), List(0, 2, 1, 3, 4), List(0, 2, 3, 1, 4), List(0, 1, 3, 2, 4), List(0, 2, 3, 4, 1))
+    REPRODUCED CE-0148
+expected: |
+  (A) and (B) give List(0, 1, 2, 3, 4) in every run, like the twin (T). The last line is then
+  NOT REPRODUCED CE-0148.
+promised_by:
+  - "Twin (Dequeue extends Queue, Dequeue.scala:27): the Cats Effect test 'respect fifo order with zero capacity' (QueueSuite.scala:155-167) runs on the bounded Queue constructors with capacity 0 and requires List(0, 1, 2, 3, 4); Dequeue.bounded(0) gives another order on the same program."
+  - "Commit 78138221d1 / PR #3194 'Reimplemented `Queue.synchronous` to resolve fifo issues' treats this reordering as a bug for a zero-capacity queue."
+  - "Scaladoc of Queue (Queue.scala:31-33): 'A purely functional, concurrent data structure which allows insertion and retrieval of elements of type `A` in a first-in-first-out (FIFO) manner.'"
+cause: >
+  `BoundedDequeue._take` (Dequeue.scala:208-212): when the queue holds an element and offerers
+  wait, it takes the element and releases the next offerer, without a check that the released
+  offerer can put its element. With capacity 0 the released offerer retries `_offer`: no taker
+  waits (:161 false) and `size < capacity` is `0 < 0` (:163 false), so it enqueues itself again at
+  the END of the offerers (:180). With waiting offerers o1, o2, o3, the next take then releases
+  o2 or o3 before o1. In the CE test an element is in the queue only after a taker released an
+  offerer and that offerer completed the taker (:159-161), so every take after the first one
+  sends one offerer to the back.
+possible_fix: >
+  (a) Make `Dequeue.bounded(0)` (and `PQueue.bounded(0)`) a rendezvous implementation like
+  `Queue.synchronous`, as `Queue.bounded(0)` does (Queue.scala:88-90). (b) Or in `_take`, release
+  the next offerer only when it can put its element (`size - 1 < capacity`, the check of
+  `Queue.AbstractQueue`): with capacity 0 the offerers are then released only by a taker that
+  waits (:227-232), in their order. Option (b) is smaller but must keep the release for the
+  capacity >= 1 case.
+duplicates:
+  upstream: []
+  related:
+    - "typelevel/cats-effect PR #3194 (merged 2022): 'Reimplemented `Queue.synchronous` to resolve fifo issues' (Queue only; empty body, no linked issue)"
+    - "typelevel/cats-effect PR #3606 (merged): 'Adjusted `Queue.synchronous` to include a two-phase commit' (Queue only)"
+    - "typelevel/cats-effect issue #4170 (closed): 'Dequeue#size drops below 0 ...' (Dequeue size, fixed by PR #4171; not the offerer order)"
+    - "typelevel/cats-effect issue #3721 (closed): 'Make PQueue share Queue trait' (types only)"
+  queries:
+    - "gh search issues --repo typelevel/cats-effect (2026-12-16): 'Dequeue bounded 0', 'Dequeue capacity zero', 'Dequeue tryTake', 'PQueue bounded 0', 'PQueue tryTake', 'Dequeue synchronous', 'zero capacity queue', 'Dequeue size capacity', 'PQueue capacity', 'synchronous queue tryTake', 'capacity 0', 'queue size exceeds capacity', 'synchronous fifo', 'queue fairness', 'offer order', 'blocked offerers', 'fifo bounded queue', 'queue fifo', 'Dequeue fifo', 'Dequeue order', 'zero capacity', 'Dequeue offerers', 'PQueue zero', 'respect fifo order': 0 results"
+    - "gh search issues: 'Dequeue' (12 results) and 'PQueue' (6 results), titles read, none about capacity 0 or offerer order; 'fifo order' (3 results), none related"
+    - "gh search prs --repo typelevel/cats-effect: 'Dequeue' (29), 'PQueue' (11), 'synchronous' (30), 'capacity' (6), 'fifo' (9), titles read; only PR #3194 and #3606 (Queue.synchronous) relate; 'Dequeue fifo', 'Dequeue order', 'Dequeue offerers', 'PQueue zero', 'zero capacity', 'respect fifo order': no related result"
+lean:
+  property: CatsEffectInLean.Props.Phase8.DequeueZeroFifo.dqZeroFifo
+  theorem: CatsEffectInLean.Proofs.Phase8.DequeueZeroFifo.dqZeroFifo_refuted
+  registry: CatsEffectInLean/RegistryHeavy.lean (std.Dequeue.zeroCapacityFifo, refuted)
+  run: "Proofs/Phase8/DequeueZeroFifo.lean (HeavyProofs): the CE test with k = 4 offerers on the track D mirror of Dequeue.bounded(0) (Std/Dequeue.lean), default schedule, fuel 3000, kernel: Succeeded([0, 1, 3, 2])."
+  twin: "qSync_run (Queue.synchronous) and qBounded0_run (Queue.bounded(0)), k = 5: [0, 1, 2, 3, 4] (kernel). The model also gives [0, 1, 3, 2, 4] for Dequeue.bounded(0) with k = 5, the first result of the real library in spikes/n8-probe2."
+  ordinary_inputs: "With 3 or fewer waiting offerers the default schedule keeps the order (dqZero3_run, k = 3); the real library breaks the order with 5 offerers in every TestControl run (20/20)."
+  found_by: "Phase 8 batch 8.13 (track N8), eighth search round: Dequeue/PQueue (never searched in rounds N..N7), twins with Queue.bounded(0); probes spikes/n8-probe (Q: tryTake with capacity 0) and spikes/n8-probe2 (Z1-Z3: the three zero-capacity tests of commit 78138221d1). Notes: raw/project-decisions/2026-12-16-phase8-track-n8-notes.md."

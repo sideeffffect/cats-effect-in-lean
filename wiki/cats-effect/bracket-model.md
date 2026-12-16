@@ -1,7 +1,7 @@
 # guarantee and bracket model, and CE-0005
 
 > Sources: Cats Effect source at v3.7.1 (`IO.scala:338-371`, `:496-530`, `:967-972`, `:1826-1830`, `:2023-2064`; `kernel/.../MonadCancel.scala:344-456`; `laws/.../MonadCancelLaws.scala:28-29`); own Lean work and scala-cli runs, 2026-11-10
-> Raw: [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md); [Review batch 6 notes](../../raw/project-decisions/2026-11-14-review-batch-6-notes.md); [Track G notes](../../raw/cats-effect/2026-11-10-track-g-bracket-notes.md); [Review 4 fix notes](../../raw/cats-effect/2026-11-10-track-g-review4-fix-notes.md); [Phase 8 track N notes](../../raw/project-decisions/2026-12-15-phase8-track-n-notes.md); [Phase 8 track N3 notes](../../raw/project-decisions/2026-12-15-phase8-track-n3-notes.md)
+> Raw: [Phase 8 track N8 notes](../../raw/project-decisions/2026-12-16-phase8-track-n8-notes.md); [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md); [Review batch 6 notes](../../raw/project-decisions/2026-11-14-review-batch-6-notes.md); [Track G notes](../../raw/cats-effect/2026-11-10-track-g-bracket-notes.md); [Review 4 fix notes](../../raw/cats-effect/2026-11-10-track-g-review4-fix-notes.md); [Phase 8 track N notes](../../raw/project-decisions/2026-12-15-phase8-track-n-notes.md); [Phase 8 track N3 notes](../../raw/project-decisions/2026-12-15-phase8-track-n3-notes.md)
 
 ## Overview
 
@@ -34,6 +34,7 @@ Phase 6, track G. The model mirrors `IO#guarantee`, `IO#guaranteeCase`, `IO#brac
 |---|---|
 | `IO#guarantee` vs kernel `guarantee` (= `IO#guaranteeCase(_ => fin)`) | the law `guaranteeIsGuaranteeCase`; open, smoke tests agree |
 | `IO#guaranteeCase` vs kernel `guaranteeCase` | differ only in `reports`: the kernel drops a finalizer error in the error case, IO reports it. Deliberate; not registered |
+| finalizer function that throws vs one that raises, for `Errored(E1)` (track N8, review 32 N4) | **candidate, not filed**. `IO#guaranteeCase` (`IO.scala:527`) and `bracketCase`: a throw of `finalizer(...)` leaves the handler before `.reportError` exists, so the result is `Left(E2)` and nothing is reported; a raised E2 gives `Left(E1)` and reports E2. The kernel default: throw `Left(E2)`, raise `Left(E1)` (swallowed). `IO#onError(pf)` has no `reportError` and gives `Left(E2)` for both. The `reportError` commits (`40a7dde791`, `4764d05e48`) keep the primary error, so the throw case goes against their intent. Low; a Lean refutation needs a fixed-twin variant in `Model/Bracket.lean` |
 | `IO.bracketFull` vs kernel `bracketFull` | refuted (CE-0005) |
 | `IO#bracket`/`bracketCase` vs kernel | the kernel calls the virtual `bracketFull` = `IO.bracketFull`: same closures |
 

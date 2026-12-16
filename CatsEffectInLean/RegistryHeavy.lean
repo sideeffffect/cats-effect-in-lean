@@ -103,6 +103,8 @@ def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
   `CatsEffectInLean.Proofs.Phase8.DispatcherFuture,
   -- batch 8.13, track N8: std.Dispatcher.futureHoldsResult witnesses and wrong functions
   `CatsEffectInLean.Proofs.Phase8.DispatcherValue,
+  -- batch 8.13, track N8: CE-0148 refutation (Dequeue.bounded(0) zero-capacity FIFO)
+  `CatsEffectInLean.Proofs.Phase8.DequeueZeroFifo,
   -- batch 8.12, track Q7: queue cells as a list (QueueFamL), the Async op and root chains,
   -- std.Queue.Async.seqSpec (import Lean)
   `CatsEffectInLean.Proofs.Phase8.QueueFamL,
@@ -307,6 +309,26 @@ def registryHeavy : List Entry := [
       cancelExErr): the future fails (twin33_future_failed, R35, 393 steps). Wrong functions: 5 (the cancel \
       action raises) and 7 (it drops the request): the task ends and completes the future with success (canceledFuture_v5 R30, canceledFuture_v7 R31). Heavy \
       (decision 55: Dispatcher runs need about 6.7 GB per chunk)." },
+  { id := "std.Dequeue.zeroCapacityFifo"
+    rows := ["std.Dequeue.bounded", "std.Dequeue.BoundedDequeue.offerBack", "std.Dequeue.BoundedDequeue.takeFront", "std.DequeueSink.offer", "std.DequeueSource.take"]
+    prop := ``Props.Phase8.DequeueZeroFifo.dqZeroFifo
+    status := .refuted
+    thm := `CatsEffectInLean.Proofs.Phase8.DequeueZeroFifo.dqZeroFifo_refuted
+    bug := some "bugs/CE-0148.yaml"
+    note := "Phase 8 batch 8.13, track N8 (eighth search round, twin). Statement: the CE test \
+      'respect fifo order with zero capacity' of the bounded Queue tests (QueueSuite.scala:155-167; \
+      commit 78138221d1, PR 3194) on Dequeue.bounded(0) (Dequeue extends Queue, D:27; bounded(0) \
+      allowed, D:71-73): k offerers start, offerer i sleeps i then offers i, the root sleeps 2k and \
+      takes k times; for every k, fuel and PChoice schedule a successful root returns [0, ..., k-1]. \
+      Harness Props/Phase8/DequeueZeroFifo.lean (namespace 164, targets of the track D harness). \
+      Refuted by one kernel run (k = 4, default schedule: [0, 1, 3, 2]): a take that finds an element \
+      and a waiting offerer releases the next offerer (D:208-212); that offerer finds no taker and no \
+      room (D:163) and goes to the end of the offerer queue (D:180). Twin runs: Queue.synchronous and \
+      Queue.bounded(0) give [0, 1, 2, 3, 4] (qSync_run, qBounded0_run). PQueue.bounded(0) has the \
+      same code shape and the same model result, but a PQueue promises priority order, not FIFO, so \
+      it is not in the statement. Real library (spikes/n8-probe2, TestControl): Dequeue.bounded(0) \
+      [0, 1, 3, 2, 4] and [0, 2, 4, 3, 1] (random TestControl seeds); Queue.synchronous [0, 1, 2, 3, 4]. \
+      Heavy (kernel runs, 31 s)." },
   { id := "std.Queue.Async.seqSpec"
     rows := ["std.Queue.bounded", "std.Queue.dropping", "std.Queue.unbounded", "std.Queue.BaseBoundedAsyncQueue.take", "std.Queue.BaseBoundedAsyncQueue.tryTake", "std.Queue.BaseBoundedAsyncQueue.size", "std.Queue.BoundedAsyncQueue.offer", "std.Queue.BoundedAsyncQueue.tryOffer", "std.Queue.BoundedAsyncQueue.unsafeTryOffer", "std.Queue.DroppingAsyncQueue.offer", "std.Queue.DroppingAsyncQueue.tryOffer", "std.Queue.UnboundedAsyncQueue.offer", "std.Queue.UnboundedAsyncQueue.unsafeOffer", "std.Queue.UnboundedAsyncQueue.tryOffer", "std.Queue.UnboundedAsyncQueue.take", "std.Queue.UnboundedAsyncQueue.tryTake", "std.Queue.UnboundedAsyncQueue.size"]
     prop := ``Props.Phase7.Queue.asyncSeqSpec

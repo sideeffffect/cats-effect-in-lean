@@ -1,7 +1,7 @@
-# Dequeue and PQueue model, CE-0120, CE-0121
+# Dequeue and PQueue model, CE-0120, CE-0121, CE-0148
 
 > Sources: Cats Effect v3.7.1 (`std/.../Dequeue.scala`, `std/.../PQueue.scala`, `std/.../QueueSink.scala`, `std/.../QueueSource.scala`, `std/.../internal/BankersQueue.scala`, `std/.../internal/BinomialHeap.scala`); own Lean, difftest, kernel and reproducer runs, 2026-12-14
-> Raw: [Track D notes](../../raw/cats-effect/2026-12-14-track-d-dequeue-pqueue-notes.md); [Track D notes 2: CE-0121, smoke, run limits](../../raw/cats-effect/2026-12-14-track-d-ce0121-notes.md); [Track D notes 3: Queue gap, merge with track M](../../raw/cats-effect/2026-12-14-track-d-queue-trytaken-gap.md); [Review batch 20 notes](../../raw/project-decisions/2026-12-14-review-batch-20-notes.md); [C2-C6 notes](../../raw/project-decisions/2026-12-14-review-batch-20-conditions-c2-c6-notes.md)
+> Raw: [Phase 8 track N8 notes](../../raw/project-decisions/2026-12-16-phase8-track-n8-notes.md); [Track D notes](../../raw/cats-effect/2026-12-14-track-d-dequeue-pqueue-notes.md); [Track D notes 2: CE-0121, smoke, run limits](../../raw/cats-effect/2026-12-14-track-d-ce0121-notes.md); [Track D notes 3: Queue gap, merge with track M](../../raw/cats-effect/2026-12-14-track-d-queue-trytaken-gap.md); [Review batch 20 notes](../../raw/project-decisions/2026-12-14-review-batch-20-notes.md); [C2-C6 notes](../../raw/project-decisions/2026-12-14-review-batch-20-conditions-c2-c6-notes.md)
 
 ## Overview
 
@@ -66,6 +66,14 @@ Found by `lake exe dqsmoke`: 24 `noLoss` failures in 3 × 6000 random-schedule r
 
 The difftest cannot show CE-0121: it compares by refinement (the real outcome must be in the model set), and its programs never cancel a fiber at a chosen step of `tryTakeN`. The smoke test checks the statements and found the bug.
 
+## CE-0148
+
+`Dequeue.bounded(0)` does not keep the order of waiting offerers. Commit `78138221d1` (PR #3194, "resolve fifo issues") made `Queue.bounded(0)` a `Queue.synchronous` and added the test "respect fifo order with zero capacity" to the bounded `Queue` tests (`QueueSuite.scala:155-167`). `Dequeue` and `PQueue` kept the old logic, and `DequeueSuite` has no such test. In `BoundedDequeue._take` (D:208-212) a taker that finds an element and waiting offerers releases the next offerer; with capacity 0 that offerer finds no taker and no room (D:163) and goes to the END of the offerer queue (D:180). Real output, CE test with 5 offerers: TestControl 20/20 runs not FIFO (for example `[0, 1, 3, 2, 4]`), `Queue.bounded(0)` 0/20; the same on series/3.x and series/3.7.x.
+
+Lean: `Props/Phase8/DequeueZeroFifo.lean` (namespace 164; the CE test as a harness over the track D targets, `ZeroFifoT t`, registered `dqZeroFifo`), `Proofs/Phase8/DequeueZeroFifo.lean` (heavy, 31 s): `dqZeroFifo_refuted` (k = 4: `[0, 1, 3, 2]`), twin runs `qSync_run`, `qBounded0_run` (k = 5: `[0, 1, 2, 3, 4]`), `dqZero3_run` (k = 3 keeps the order). Registry: `std.Dequeue.zeroCapacityFifo` (RegistryHeavy). Priority low; `maybe_intended`: possible, because `Queue.bounded(1)` and `Dequeue.bounded(1)` also reorder waiting offerers and no CE test covers capacity 1. `PQueue.bounded(0)` has the same code shape but promises priority order, so it is not in the statement. Record: `bugs/CE-0148.yaml`; reproducer `reproducers/CE-0148/Repro.scala`.
+
+Not filed (track N8): with capacity 0, `tryTake` gives `None` while an offerer waits (`Queue.bounded(0)` gives `Some`); `size` can be above the capacity right after offers to woken takers (also `Queue.bounded(1)`); a taker canceled during the exchange leaves the element in the queue (not lost).
+
 ## Review batch 20 (2026-12-14)
 
 All 15 track D entries FAITHFUL; `queueTwin` low strength. Conditions: CE-0121 `maybe_intended` "possible", priority low, Lean fixed twin (C2); `DqQueueTwinV v` with a kernel refutation of a one-sided variant (C3); `Queue.unbounded` `tryTakeN` in track Q (C6). Review: `review/2026-12-14-review-batch-20.md`.
@@ -123,3 +131,4 @@ Every op is above 50,000 over three seeds (minimum `dqTakeFront`, 62,707). Gener
 - [AtomicCell model](atomiccell-model.md)
 - [Differential testing](../methodology/differential-testing.md)
 - [Lessons for Cats Effect](../methodology/lessons-for-cats-effect.md)
+- [Phase 8 search](../methodology/phase8-search.md) (track N8: CE-0148)

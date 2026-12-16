@@ -901,3 +901,7 @@
 ## [2026-12-16] ingest | Phase 8 batch 8.12 gate (review batch 32) and batch 8.13 start
 - Added: raw/project-decisions/2026-12-16-phase8-batch13-start.md (decisions 97–98: gate PASS on C1–C2; CI failure on 8d93d3d is the T1 race; review 32 N1 and N5 handled; batch 8.13 = tracks Q8, N8)
 - Updated: methodology/project-plan.md (Phase 8 status), index.md; bugs/CE-0147.yaml (issue #2448 wording, review 32 N1)
+
+## [2026-12-16] ingest | Phase 8 batch 8.13 track N8: review 32 N2-N4, CE-0148, futureHoldsResult
+- Added: raw/project-decisions/2026-12-16-phase8-track-n8-notes.md (N3 companion row and runs; N2 reproducer (D); N4 throw-vs-raise probe and decision; eighth search round on Dequeue/PQueue: probes Q, Q2, Z; CE-0148; duplicate searches; smoke)
+- Updated: methodology/phase8-search.md (batch 8.13 track N8 section, two gotchas), cats-effect/dispatcher-model.md (futureHoldsResult, variants 34/35, reproducer (D)), cats-effect/dequeue-pqueue-model.md (CE-0148 section), cats-effect/bracket-model.md (throw-vs-raise candidate), cats-effect/queue-families-model.md (See Also), index.md; bugs/CE-0147.yaml (scenario (D), Unstarted wording, companion row), bugs/CE-0148.yaml (new)

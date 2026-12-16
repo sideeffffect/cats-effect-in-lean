@@ -1,7 +1,7 @@
-# Phase 8 search: batch 8.1 track E (open entries, three candidates), batch 8.2 track G (follow-ups, gap search), batch 8.3 track R (search repair), batch 8.6 track N to batch 8.12 track N7 (new candidates) (2026-12-16)
+# Phase 8 search: batch 8.1 track E (open entries, three candidates), batch 8.2 track G (follow-ups, gap search), batch 8.3 track R (search repair), batch 8.6 track N to batch 8.13 track N8 (new candidates) (2026-12-16)
 
 > Sources: Cats Effect v3.7.1 source (`IOFiber.scala`, `IOSuite.scala`, `MonadCancel.scala`), the Lean model, the search tools in `tools/`, reproducers `reproducers/CE-0140`, `reproducers/CE-0141`, read-only `gh search` on typelevel/cats-effect
-> Raw: [Review batch 32 notes](../../raw/project-decisions/2026-12-16-review-batch-32-notes.md), [Phase 8 track N7 notes](../../raw/project-decisions/2026-12-16-phase8-track-n7-notes.md), [Review batch 31 notes](../../raw/project-decisions/2026-12-16-review-batch-31-notes.md), [Review batch 30 notes](../../raw/project-decisions/2026-12-15-review-batch-30-notes.md), [Review batch 29 notes](../../raw/project-decisions/2026-12-15-review-batch-29-notes.md), [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md), [Review batch 27 notes](../../raw/project-decisions/2026-12-15-review-batch-27-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [Phase 8 track R logs](../../raw/project-decisions/2026-12-14-phase8-track-r-logs.md)
+> Raw: [Phase 8 track N8 notes](../../raw/project-decisions/2026-12-16-phase8-track-n8-notes.md), [Review batch 32 notes](../../raw/project-decisions/2026-12-16-review-batch-32-notes.md), [Phase 8 track N7 notes](../../raw/project-decisions/2026-12-16-phase8-track-n7-notes.md), [Review batch 31 notes](../../raw/project-decisions/2026-12-16-review-batch-31-notes.md), [Review batch 30 notes](../../raw/project-decisions/2026-12-15-review-batch-30-notes.md), [Review batch 29 notes](../../raw/project-decisions/2026-12-15-review-batch-29-notes.md), [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md), [Review batch 27 notes](../../raw/project-decisions/2026-12-15-review-batch-27-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [Phase 8 track R logs](../../raw/project-decisions/2026-12-14-phase8-track-r-logs.md)
 
 ## Overview
 
@@ -254,6 +254,21 @@ D details: [Dispatcher model, CE-0147](../cats-effect/dispatcher-model.md).
 
 Review batch 32 ([review](../../review/2026-12-16-review-batch-32.md)): `std.Dispatcher.canceledFutureFails` **FAITHFUL** (refuted, CE-0147; fixed twin 33, wrong functions 5 and 7). Variant 0 is unchanged. #2448 (by a user, no labels) names only self-cancel, so the correction of track P7D is right; the record should not call it a maintainers' list (N1). Row F: not filing is defensible, but the precedent is track N row N3 (`40a7dde791`, `4764d05e48`: `reportError` keeps the primary error), not N5 A4; a finalizer function that throws bypasses `reportError` while one that raises does not, a throw-vs-raise asymmetry still to record or explain (N4). Row T: duplicate of #3396, confirmed.
 
+## Batch 8.13, track N8: review 32 N2-N4, Dequeue/PQueue, eighth round (2026-12-16)
+
+Raw: [track N8 notes](../../raw/project-decisions/2026-12-16-phase8-track-n8-notes.md) (probe tables V, G, Q, Q2, Z; duplicate searches; Lean runs).
+
+| # | Candidate or task (source) | Outcome |
+|---|---|---|
+| N3 | Success companion of CE-0147: with no cancel, the result Future holds the result or the error | new open row `std.Dispatcher.futureHoldsResult` (value harness, namespace 163); kernel witnesses for both kinds; wrong functions 34 (always fails) and 35 (always `()`) break it; real library 2000/2000 per kind |
+| N2 | CE-0147: cancel before the task starts (Unstarted path) | reproducer scenario (D) (`sequential`, second effect canceled while the first runs): result Future PENDING, effect never runs; v3.7.1, series/3.x, series/3.7.x |
+| N4 | `IO#guaranteeCase`/`bracketCase`: finalizer function throws vs raises for `Errored` (`IO.scala:527`) | **candidate, not filed**: a throw loses the primary error and is not reported, a raise keeps it (`reportError`, commits `40a7dde791`, `4764d05e48`); low; a Lean refutation needs a fixed-twin variant in `Model/Bracket.lean` |
+| Z1 | `Dequeue.bounded(0)` on the CE test "respect fifo order with zero capacity" (`QueueSuite.scala:155-167`; twin `Queue.bounded(0)`) | **CE-0148** refuted (`std.Dequeue.zeroCapacityFifo`, heavy): waiting offerers change order (`Dequeue.scala:208-212`, `:180`); reproduced on v3.7.1, series/3.x, series/3.7.x |
+| Q, Q2, Z2 | capacity 0: `tryTake` gives `None` while an offerer waits; `size` above capacity | not filed: same root as Z1 or not promised (`Queue.bounded(1)` has the same `size`) |
+| Z1b | FIFO of waiting offerers with capacity 1 | not filed: `Queue.bounded(1)` reorders too, no CE test; raises `maybe_intended` of CE-0148 |
+
+Also: track N7's "F2k (kernel default)" was IO's own instance (`IO.scala:2026-2027`); probe G3/G4 run the real kernel default. Details: [Dispatcher model](../cats-effect/dispatcher-model.md), [Dequeue and PQueue model](../cats-effect/dequeue-pqueue-model.md#ce-0148), [Bracket model](../cats-effect/bracket-model.md).
+
 ## Gotchas
 
 - A kernel `decide` over an exact outcome set grows fast with `cede`s: the first CE-0141 witness (`cede >> raise`, a 3-`cede` continuation) went over 25 GB. A failing effect with no `cede` gave 430 states.
@@ -289,6 +304,9 @@ Review batch 29 ([review](../../review/2026-12-15-review-batch-29.md)): `.pos` *
 - A test suite that discards a result (`val (_, cancel) = ...`) is a hint: the discarded value is not tested. `DispatcherSuite` never looks at the result Future after a cancel (track N7, CE-0147).
 - To compare two `unsafe*` APIs with the same name, probe both on the same input first; the `IO` twin often documents the expected behaviour (track N7).
 - An upstream issue makes a case "known" only for the points it names; read them and check the author before a "known" label covers a class (review batch 32: #2448 names only self-cancel).
+
+- A test that the maintainers added for one twin only (`QueueSuite` "respect fifo order with zero capacity") is a ready-made statement for the other twins: run it on each `extends` sibling (track N8, CE-0148).
+- `TestControl.executeEmbed` uses a random seed per run: count results over many runs in a reproducer (track N8).
 
 ## See Also
 
