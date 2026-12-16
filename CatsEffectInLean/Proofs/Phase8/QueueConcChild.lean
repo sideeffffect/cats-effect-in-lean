@@ -1,4 +1,5 @@
 import CatsEffectInLean.Proofs.Phase8.QueueConcCore
+import CatsEffectInLean.Proofs.Phase8.QueueHI
 
 /-!
 # The child interface from op chains (track Q6, batch 8.11)
@@ -25,6 +26,7 @@ open CatsEffectInLean.Proofs.Phase8.QueueFam CatsEffectInLean.Proofs.Phase8.Queu
 open CatsEffectInLean.Proofs.Phase8.QueueFam3 CatsEffectInLean.Proofs.Phase8.QueueSpecSteps
 open CatsEffectInLean.Proofs.Phase8.QueueConcCore CatsEffectInLean.Proofs.Phase8.QueueFamL
 open CatsEffectInLean.Proofs.Phase8.MultiFiber (MStep MCStep)
+open CatsEffectInLean.Proofs.Phase8.QueueHI (qHI)
 
 set_option autoImplicit false
 set_option maxRecDepth 20000
@@ -135,7 +137,7 @@ theorem rootKeep_set {H H' : Heap} {c : Nat} {x : ContState} (hc : H.conts[c]? =
 /-- A child position: a family on a segment, with precondition and bookkeeping, transparent. -/
 def CP (o : Nat) (r : Rule) (s₀ : List Op) (sv : List Val → List Val) (Ok : List Val → Prop)
     (U : CFr CM → LS) (w : CFr CM) : Prop :=
-  ∃ P S T J n, CSeg o r s₀ sv Ok P S T J n ∧ OnF {} cmm qenv TrC P S U T ∧ P w ∧ J w ∧ TrC U
+  ∃ P S T J n, CSeg o r s₀ sv Ok P S T J n ∧ OnF {} cmm qHI.env TrC P S U T ∧ P w ∧ J w ∧ TrC U
 
 theorem cseg_chain {P : CFr CM → Prop} {S T : CFr CM → LS} {J : CFr CM → Prop} {n : Nat}
     (h : CSeg o r s₀ sv Ok P S T J n) : FC P S T := by
@@ -195,13 +197,13 @@ theorem schg_of {U U' : CFr CM → LS} (hU : TrC U) (hU' : TrC U') {w w' : CFr C
 
 /-- A terminal position: a block, a `cede`, or the end of the script. -/
 def Term (o : Nat) (r : Rule) (s₀ : List Op) (sv : List Val → List Val) (Ok : List Val → Prop) (s : LS) : Prop :=
-  CedeOK (CP o r s₀ sv Ok) s ∨
+  CedeOK qHI (CP o r s₀ sv Ok) s ∨
   (s.2 = .endFiber ∧ evs s.1.heap.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = true) ∨
   (∃ q w, s = cBL o (sv q) [] w ∧ BK r s₀ s.1.heap.out q [] ∧ Ok q)
 
 /-- The `cede` terminal: `run()` after the cede at any later world is the next boundary. -/
 theorem cedeT_ok (q : List Val) (rest : List Op) (w : CFr CM) (hb : BK r s₀ w.H.out q (.cede :: rest)) (hok : Ok q) :
-    CedeOK (CP o r s₀ sv Ok) (cedeL o (sv q) (rest.map Op.toVal) w) := by
+    CedeOK qHI (CP o r s₀ sv Ok) (cedeL o (sv q) (rest.map Op.toVal) w) := by
   refine ⟨QueueSegs.cede_mcstep o w.rt w.cbs w.fs _ _, ?_⟩
   intro cbs fs h hown _
   have hr : h.refs = sv q := ((ownC_self_iff _ _).mp hown).1
@@ -268,7 +270,7 @@ theorem cseg_end (hd : Disp o r sv Ok) {P : CFr CM → Prop} {S T : CFr CM → L
 
 /-- Every child position is classified. -/
 theorem cnorm (hd : Disp o r sv Ok) (U : CFr CM → LS) (w : CFr CM) (hU : CP o r s₀ sv Ok U w) :
-    CNorm o r s₀ sv Ok (CP o r s₀ sv Ok) (U w) := by
+    CNorm qHI o (specRun r [] s₀) sv Ok (CP o r s₀ sv Ok) (U w) := by
   obtain ⟨P, S, T, J, n, hs, hon, hP, hJ, htU⟩ := hU
   induction n using Nat.strongRecOn generalizing P S T J U w with
   | _ n ih =>
@@ -307,7 +309,7 @@ def mkChildI (hd : Disp o r sv Ok) (hok0 : Ok [])
     (drEnd : ∀ (c : Fiber CM), Ok [] →
       FD c (fun _ => True) (drL o (sv []) c)
         (fun φ => rootEnd { φ.H with refs := sv [], trace := .outcomeCb .root (.succeeded .unit) :: φ.H.trace }
-          [φ.g, c])) : ChildI o r s₀ where
+          [φ.g, c])) : ChildI qHI o (specRun r [] s₀) (s₀.map Op.toVal) where
   sv := sv
   Ok := Ok
   CP := CP o r s₀ sv Ok

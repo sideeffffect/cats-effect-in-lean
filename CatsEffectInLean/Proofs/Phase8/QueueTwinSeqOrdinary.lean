@@ -21,6 +21,8 @@ Proof, for each twin pair `(a, b)` and each direction:
 
 namespace CatsEffectInLean.Proofs.Phase8.QueueTwinSeqOrdinary
 
+open CatsEffectInLean.Proofs.Phase8.QueueHI (qHI)
+
 open CatsEffectInLean.Model CatsEffectInLean.Props.Phase7.Queue
 open CatsEffectInLean.Proofs.Phase8.QueueSpecSteps
 open CatsEffectInLean.Proofs.Phase8.QueueConcCore (QQ)
@@ -33,7 +35,7 @@ open CatsEffectInLean.Std.QueueFactory (QKind)
 set_option autoImplicit false
 
 /-- Two observations that meet `QQ` for the same spec have the same summary and the same trace. -/
-theorem same_of_qq {r r' : Rule} {s : List Op} {o o' : Obs} (h : QQ r s o) (h' : QQ r' s o')
+theorem same_of_qq {r r' : Rule} {s : List Op} {o o' : Obs} (h : QQ (specRun r [] s) o) (h' : QQ (specRun r' [] s) o')
     (he : specRun r [] s = specRun r' [] s) : o'.summary = o.summary ∧ o'.out = o.out := by
   refine ⟨by rw [h'.2, h.2, he], ?_⟩
   have e1 : evs o'.out = evs o.out := by rw [h'.1, h.1, he]
@@ -44,8 +46,8 @@ theorem same_of_qq {r r' : Rule} {s : List Op} {o o' : Obs} (h : QQ r s o) (h' :
 
 /-- `SameResults a b s` from `QQ` on every run of `a`, a run of `b` with `QQ`, and equal specs. -/
 theorem sameResults_of {a b : QKind} {s : List Op}
-    (ha : ∀ o, runs a [s] [] (.join [0]) o → QQ (ruleOf a) s o)
-    (hb : ∃ o', runs b [s] [] (.join [0]) o' ∧ QQ (ruleOf b) s o')
+    (ha : ∀ o, runs a [s] [] (.join [0]) o → QQ (specRun (ruleOf a) [] s) o)
+    (hb : ∃ o', runs b [s] [] (.join [0]) o' ∧ QQ (specRun (ruleOf b) [] s) o')
     (he : specRun (ruleOf a) [] s = specRun (ruleOf b) [] s) : SameResults a b s := by
   intro o ho
   obtain ⟨o', ho', hq'⟩ := hb

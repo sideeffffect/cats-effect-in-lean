@@ -18,6 +18,8 @@ contents), the child interfaces, and the registered theorem
 
 namespace CatsEffectInLean.Proofs.Phase8.QueueAsyncSpec
 
+open CatsEffectInLean.Proofs.Phase8.QueueHI (qHI)
+
 open CatsEffectInLean.Model CatsEffectInLean.Model.Codec CatsEffectInLean.Props.Phase7.Queue
 open CatsEffectInLean.Proofs.Phase8.SeqEnv CatsEffectInLean.Proofs.Phase8.QueueChild
 open CatsEffectInLean.Proofs.Phase8.FamChain
@@ -161,7 +163,7 @@ theorem dispB : Disp o (ruleB k cap) svB OkT := by
   | cede => exact absurd rfl hc
 
 /-- The child interface of a bounded `Async` kind. -/
-def childB (s₀ : List Op) : ChildI o (ruleB k cap) s₀ :=
+def childB (s₀ : List Op) : ChildI qHI o (specRun (ruleB k cap) [] s₀) (s₀.map Op.toVal) :=
   mkChildI (dispB o k cap hq) trivial
     (fun a q c _ => ⟨trivial, b_dr_some_aux o k cap hq c (listV (a :: q)) a q (hb_of _)⟩)
     (fun c _ => b_dr_none_aux o k cap hq c (listV []) (hb_of []))
@@ -231,7 +233,7 @@ theorem dispU : Disp o .unbounded svU OkT := by
   | cede => exact absurd rfl hc
 
 /-- The child interface of the unbounded `Async` kind. -/
-def childU (s₀ : List Op) : ChildI o .unbounded s₀ :=
+def childU (s₀ : List Op) : ChildI qHI o (specRun .unbounded [] s₀) (s₀.map Op.toVal) :=
   mkChildI (dispU o hq) trivial
     (fun a q c _ => ⟨trivial, u_dr_some_aux o hq c (listV (a :: q)) a q (hb_of _)⟩)
     (fun c _ => u_dr_none_aux o hq c (listV []) (hb_of []))
@@ -243,8 +245,8 @@ end
 /-- Every run of the harness on an `Async` kind meets `QQ` (the strict trace `evs` and the
 summary of the sequential specification). -/
 theorem asyncQQ (k : QKind) (s : List Op) (hk : AsyncAny k) (ob : Obs)
-    (hrun : runs k [s] [] (.join [0]) ob) : QQ (ruleOf k) s ob := by
-  change outcomesP {} cmm qenv _ ob at hrun
+    (hrun : runs k [s] [] (.join [0]) ob) : QQ (specRun (ruleOf k) [] s) ob := by
+  change outcomesP {} cmm qHI.env _ ob at hrun
   rcases hk with (⟨cap, h1, h2, rfl⟩ | rfl) | ⟨cap, h1, h2, rfl⟩
   · have hr : ruleOf (.bounded cap) = ruleB .bounded cap := by
       simp [ruleOf, ruleB]; omega

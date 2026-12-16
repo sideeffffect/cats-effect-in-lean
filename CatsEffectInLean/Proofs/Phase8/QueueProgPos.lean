@@ -26,6 +26,7 @@ open CatsEffectInLean.Proofs.Phase8.QueueFam CatsEffectInLean.Proofs.Phase8.Queu
 open CatsEffectInLean.Proofs.Phase8.QueueFam3 CatsEffectInLean.Proofs.Phase8.QueueSpecSteps
 open CatsEffectInLean.Proofs.Phase8.QueueConcCore CatsEffectInLean.Proofs.Phase8.QueueFamL
 open CatsEffectInLean.Proofs.Phase8.QueueConcChild
+open CatsEffectInLean.Proofs.Phase8.QueueHI (qHI)
 open CatsEffectInLean.Proofs.Phase8.MultiFiber (MStep MCStep)
 open CatsEffectInLean.Proofs.Phase8.QueueSegs (childDone)
 
@@ -49,21 +50,21 @@ inductive OnFN : (W → LS) → (W → LS) → (W → LS) → Nat → Prop
 
 variable {Tr P}
 
-theorem fcn_of_fchain {S T : W → LS} (h : FChain {} cmm qenv Tr P S T) : ∃ n, FCN Tr P S T n := by
+theorem fcn_of_fchain {S T : W → LS} (h : FChain {} cmm qHI.env Tr P S T) : ∃ n, FCN Tr P S T n := by
   induction h with
   | refl F => exact ⟨0, .refl F⟩
   | step F F' G ht hs _ ih => obtain ⟨n, hn⟩ := ih; exact ⟨n + 1, .step F F' G n ht hs hn⟩
 
-theorem fchain_of_fcn {S T : W → LS} {n : Nat} (h : FCN Tr P S T n) : FChain {} cmm qenv Tr P S T := by
+theorem fchain_of_fcn {S T : W → LS} {n : Nat} (h : FCN Tr P S T n) : FChain {} cmm qHI.env Tr P S T := by
   induction h with
   | refl F => exact .refl F
   | step F F' G n ht hs _ ih => exact .step F F' G ht hs ih
 
-theorem onFN_start {S T : W → LS} (h : FChain {} cmm qenv Tr P S T) : ∃ n, OnFN Tr P S S T n := by
+theorem onFN_start {S T : W → LS} (h : FChain {} cmm qHI.env Tr P S T) : ∃ n, OnFN Tr P S S T n := by
   obtain ⟨n, hn⟩ := fcn_of_fchain h
   exact ⟨n, .here S T n hn⟩
 
-theorem onFN_onF {S U T : W → LS} {n : Nat} (h : OnFN Tr P S U T n) : OnF {} cmm qenv Tr P S U T := by
+theorem onFN_onF {S U T : W → LS} {n : Nat} (h : OnFN Tr P S U T n) : OnF {} cmm qHI.env Tr P S U T := by
   induction h with
   | here S T n hc => exact .here S T (fchain_of_fcn hc)
   | later S S' U T n ht hs _ ih => exact .later S S' U T ht hs ih
@@ -118,10 +119,10 @@ segment. -/
 def CedeOKR (m : Nat) (s : LS) : Prop :=
   MCStep s ∧ ∀ (cbs : List (Nat × OutcomeCb)) (fs : List (Fiber CM)) (h : Heap),
     ownC s.1.heap h = h → RootChg s.1.heap h →
-    ∃ U' w', resume {} cmm qenv (cedeEntry s cbs h fs) = .continue ⟨(U' w').1, (U' w').2, 512, 1024, false⟩ ∧
+    ∃ U' w', resume {} cmm qHI.env (cedeEntry s cbs h fs) = .continue ⟨(U' w').1, (U' w').2, 512, 1024, false⟩ ∧
       CPR o r s₀ sv Ok m 0 U' w' ∧ (U' w').1.heap = h ∧ (U' w').1.fibers = fs ∧ (U' w').1.fib.callbacks = cbs
 
-theorem cedeOK_of_R {m : Nat} {s : LS} (h : CedeOKR o r s₀ sv Ok m s) : CedeOK (CP o r s₀ sv Ok) s := by
+theorem cedeOK_of_R {m : Nat} {s : LS} (h : CedeOKR o r s₀ sv Ok m s) : CedeOK qHI (CP o r s₀ sv Ok) s := by
   refine ⟨h.1, fun cbs fs hp hown hrc => ?_⟩
   obtain ⟨U', w', e, hc, h1, h2, h3⟩ := h.2 cbs fs hp hown hrc
   exact ⟨U', w', e, cp_of_cpr hc, h1, h2, h3⟩
@@ -196,7 +197,7 @@ theorem cnormR (hd : Disp o r sv Ok) (U : CFr CM → LS) (w : CFr CM) (n d : Nat
     (hU : CPR o r s₀ sv Ok n d U w) :
     (∃ U' w' n' d', MS (U w) (U' w') ∧ CPR o r s₀ sv Ok n' d' U' w' ∧ SChg (U w) (U' w') ∧ NdLt n' d' n d) ∨
     (∃ m, m < n ∧ CedeOKR o r s₀ sv Ok m (U w)) ∨
-    (∃ X, MS (U w) X ∧ BlkX r s₀ (U w) X) ∨
+    (∃ X, MS (U w) X ∧ BlkX (specRun r [] s₀) (U w) X) ∨
     ((U w).2 = .endFiber ∧ evs (U w).1.heap.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = true) ∨
     (∃ q w1, U w = cBL o (sv q) [] w1 ∧ BK r s₀ (U w).1.heap.out q [] ∧ Ok q) := by
   obtain ⟨P, S, T, J, hs, hon, hP, hJ, htU⟩ := hU
@@ -251,7 +252,7 @@ end
 /-! ## Ranked root positions after the join -/
 
 section
-variable {o : Nat} {r : Rule} {s₀ : List Op} (I : ChildI o r s₀)
+variable {o : Nat} {r : Rule} {s₀ : List Op} (I : ChildI qHI o (specRun r [] s₀) (s₀.map Op.toVal))
 
 /-- A root position after the join on a chain of rank `n`, `d` steps before its end. -/
 def PPosR (n d : Nat) (V : DFr CM → LS) (φ : DFr CM) : Prop :=

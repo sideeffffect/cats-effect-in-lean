@@ -16,6 +16,8 @@ applies at each contents), the child interfaces, and the registered theorem
 
 namespace CatsEffectInLean.Proofs.Phase8.QueueConcSpec
 
+open CatsEffectInLean.Proofs.Phase8.QueueHI (qHI)
+
 open CatsEffectInLean.Model CatsEffectInLean.Model.Codec CatsEffectInLean.Props.Phase7.Queue
 open CatsEffectInLean.Proofs.Phase8.SeqEnv CatsEffectInLean.Proofs.Phase8.QueueChild
 open CatsEffectInLean.Proofs.Phase8.FamChain
@@ -196,7 +198,7 @@ theorem dispA (hcap : 1 ≤ cap) : Disp o (ruleK qk cap) svA OkA := by
   | cede => exact absurd rfl hc
 
 /-- The child interface of an abstract kind. -/
-def childA (s₀ : List Op) (hcap : 1 ≤ cap) : ChildI o (ruleK qk cap) s₀ :=
+def childA (s₀ : List Op) (hcap : 1 ≤ cap) : ChildI qHI o (specRun (ruleK qk cap) [] s₀) (s₀.map Op.toVal) :=
   mkChildI (dispA o qk cap hq hcap) trivial
     (fun a q c _ => ⟨trivial, dr_some_D o qk cap hq c a q q.length⟩)
     (fun c _ => dr_none_D o qk cap hq c 0)
@@ -273,7 +275,7 @@ theorem dispS : Disp o .sync svS OkS := by
   | cede => exact absurd rfl hc
 
 /-- The child interface of the synchronous kind. -/
-def childS (s₀ : List Op) : ChildI o .sync s₀ :=
+def childS (s₀ : List Op) : ChildI qHI o (specRun .sync [] s₀) (s₀.map Op.toVal) :=
   mkChildI (dispS o hq) rfl
     (fun _ _ _ h => nomatch h)
     (fun c _ => s_dr_none_D o hq c)
@@ -286,8 +288,8 @@ open CatsEffectInLean.Props.Phase7.Queue (ConcAny ConcKeep) in
 /-- Every run of the harness on a `Concurrent` kind meets `QQ` (the strict trace `evs` and the
 summary of the sequential specification). -/
 theorem concQQ (k : QKind) (s : List Op) (hk : ConcAny k) (ob : Obs)
-    (hrun : runs k [s] [] (.join [0]) ob) : QQ (ruleOf k) s ob := by
-  change outcomesP {} cmm qenv _ ob at hrun
+    (hrun : runs k [s] [] (.join [0]) ob) : QQ (specRun (ruleOf k) [] s) ob := by
+  change outcomesP {} cmm qHI.env _ ob at hrun
   rcases hk with (⟨cap, hcap, rfl⟩ | rfl | rfl) | ⟨cap, hcap, rfl | rfl⟩
   · have hc : ¬ (QueueConcurrent.Kind.bounded == QueueConcurrent.Kind.bounded && cap == 0) = true := by
       simp; omega

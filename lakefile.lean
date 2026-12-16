@@ -202,7 +202,11 @@ lean_lib HeavyProofs where
     -- batch 8.14, track Q9: std.Queue.twinSeq.ordinary (strict trace reading evs in the Q6/Q7 core)
     `CatsEffectInLean.Proofs.Phase8.QueueTwinSeqOrdinary,
     -- batch 8.15, track Q10: std.Queue.twinSeq.finite (bounded and dropping pairs, no bound on adds)
-    `CatsEffectInLean.Proofs.Phase8.QueueTwinSeqFinite]
+    `CatsEffectInLean.Proofs.Phase8.QueueTwinSeqFinite,
+    -- batch 8.16, track Q11: the one-child coupling core generic in the harness (OneChildHarness),
+    -- the Queue instance (QueueHI)
+    `CatsEffectInLean.Proofs.Phase8.OneChildHarness,
+    `CatsEffectInLean.Proofs.Phase8.QueueHI]
 
 lean_exe audit_heavy where
   srcDir := "tools"

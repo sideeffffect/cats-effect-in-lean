@@ -34,6 +34,7 @@ open CatsEffectInLean.Proofs.Phase8.QueueFamL CatsEffectInLean.Proofs.Phase8.Que
 open CatsEffectInLean.Proofs.Phase8.QueueConcChild CatsEffectInLean.Proofs.Phase8.QueueProgPos
 open CatsEffectInLean.Proofs.Phase8.MultiFiber (MStep MCStep GoodRes finFibers Spec)
 open CatsEffectInLean.Proofs.Phase8.MultiFiberProg
+open CatsEffectInLean.Proofs.Phase8.QueueHI (qHI)
 open CatsEffectInLean.Proofs.Phase8.SingleFiber (LState yieldX cedeX obsOf)
 open CatsEffectInLean.Proofs.Phase8.QueueSegs (jp1 jp2 jp3 jp4 jp5 jp6 jp7 jp8 cell0 cellRes cellWait
   rootWaitG childNew childDone rootDone hJoined)
@@ -58,7 +59,7 @@ gives a world of rank at most `r`, and only at a low counter. -/
 theorem goodResR_of_mStep {runR : Rk → Exec CM → IO → Prop} {idleR : Rk → List (Fiber CM) → Heap → Prop}
     {s t : LS} {r r' ry : Rk} (h : MS s t) (hrun : runR r' t.1 t.2) (hlt : RkLt r' r) (hbr : t.1.heap.broken = none)
     (hy : (yieldX s).heap.broken = none ∧ idleR ry (finFibers (yieldX s)) (yieldX s).heap) (hry : RkLt ry r ∨ ry = r)
-    (c a : Nat) : GRR runR idleR r a (step {} cmm qenv true ⟨s.1, s.2, c, a, false⟩) := by
+    (c a : Nat) : GRR runR idleR r a (step {} cmm (envOfG qG) true ⟨s.1, s.2, c, a, false⟩) := by
   obtain ⟨hend, hcan, hd⟩ := h
   have hsf : shouldFinalize cmm s.1.fib = false := by simp [shouldFinalize, hcan]
   unfold step
@@ -82,7 +83,7 @@ theorem goodResR_of_mCStep {runR : Rk → Exec CM → IO → Prop} {idleR : Rk �
     {s : LS} {r rc ry : Rk} (h : MCStep s)
     (hc : (cedeX s).heap.broken = none ∧ idleR rc (finFibers (cedeX s)) (cedeX s).heap) (hrc : RkLt rc r)
     (hy : (yieldX s).heap.broken = none ∧ idleR ry (finFibers (yieldX s)) (yieldX s).heap) (hry : RkLt ry r ∨ ry = r)
-    (c a : Nat) : GRR runR idleR r a (step {} cmm qenv true ⟨s.1, s.2, c, a, false⟩) := by
+    (c a : Nat) : GRR runR idleR r a (step {} cmm (envOfG qG) true ⟨s.1, s.2, c, a, false⟩) := by
   obtain ⟨hcur, hcan⟩ := h
   have hsf : shouldFinalize cmm s.1.fib = false := by simp [shouldFinalize, hcan]
   simp only [yieldX, hcur] at hy
@@ -132,10 +133,10 @@ def kIdx : RK → Nat
 /-- One root step while the child is live, with ranks (as `rstep_live`). -/
 theorem rstep_liveR (o : Nat) (k : RK) (w : RFr CM) (hc : w.c.outcome = none)
     (hp : ProtoL k w.c.callbacks w.H) (hh : 1 ≤ w.H.handles) :
-    (∃ k' H' c', MS (rS o k w) (rS o k' ⟨w.rt, w.g, c', H'⟩) ∧ CChg w.c c' ∧ ProtoL k' c'.callbacks H' ∧
+    (∃ k' H' c', MS (rS qHI o k w) (rS qHI o k' ⟨w.rt, w.g, c', H'⟩) ∧ CChg w.c c' ∧ ProtoL k' c'.callbacks H' ∧
       RootStep w.H H' ∧ kIdx k' < kIdx k) ∨
     (∃ ci hd, k = .j7 ci hd ∧ w.H.conts[ci]? = some cell0 ∧ w.c.callbacks = [(hd, .join ci)] ∧ 1 ≤ hd ∧
-      MS (rS o k w) (jp8 o w.rt w.H [w.g, w.c] ci hd)) := by
+      MS (rS qHI o k w) (jp8 o w.rt w.H [w.g, w.c] ci hd)) := by
   obtain ⟨rt, g, c, H⟩ := w
   cases k with
   | j0 => exact .inl ⟨.j1, H, c, j0_jp1_M o rt g c H hc, .inl rfl, hp, RootStep.refl H, by simp [kIdx]⟩
@@ -156,7 +157,7 @@ theorem rstep_liveR (o : Nat) (k : RK) (w : RFr CM) (hc : w.c.outcome = none)
 /-! ## The ranked states of the chosen schedule -/
 
 section
-variable {o : Nat} {r : Rule} {s₀ : List Op} (I : ChildI o r s₀) (io : IO)
+variable {o : Nat} {r : Rule} {s₀ : List Op} (I : ChildI qHI o (specRun r [] s₀) (s₀.map Op.toVal)) (io : IO)
 
 /-- The new child entry and its heap facts. -/
 def NewC (c : Fiber CM) (h : Heap) : Prop :=
@@ -186,8 +187,8 @@ inductive CLR : Nat → Nat → Fiber CM → Heap → Prop
 
 variable {I}
 
-theorem cedeOK_lift (hcp : ∀ U w, CP o r s₀ I.sv I.Ok U w → I.CP U w) {s : LS} (h : CedeOK (CP o r s₀ I.sv I.Ok) s) :
-    CedeOK I.CP s := by
+theorem cedeOK_lift (hcp : ∀ U w, CP o r s₀ I.sv I.Ok U w → I.CP U w) {s : LS} (h : CedeOK qHI (CP o r s₀ I.sv I.Ok) s) :
+    CedeOK qHI I.CP s := by
   refine ⟨h.1, fun cbs fs hp hown hrc => ?_⟩
   obtain ⟨U', w', e, hc, h1, h2, h3⟩ := h.2 cbs fs hp hown hrc
   exact ⟨U', w', e, hcp _ _ hc, h1, h2, h3⟩
@@ -210,16 +211,16 @@ abbrev OnAN (V : AFr CM → LS) (d : Nat) : Prop :=
 inductive RunR : Rk → Exec CM → IO → Prop
   | a (V : AFr CM → LS) (u : AFr CM) (d : Nat) : OnAN I io V d → RunR (4, d, 0) (V u).1 (V u).2
   | rb (k : RK) (w : RFr CM) : HOK w.H → RLb w.H.ready false true → NewC I w.c w.H →
-      ProtoL k w.c.callbacks w.H → RunR (3, kIdx k, 0) (rS o k w).1 (rS o k w).2
+      ProtoL k w.c.callbacks w.H → RunR (3, kIdx k, 0) (rS qHI o k w).1 (rS qHI o k w).2
   | jp8 (rt : ResumeTag) (H : Heap) (g c : Fiber CM) (ci hd : Nat) : HOK H → RLb H.ready false true →
       NewC I c H → c.callbacks = [(hd, .join ci)] → 1 ≤ hd → H.conts[ci]? = some cell0 →
       RunR (3, 0, 0) (jp8 o rt H [g, c] ci hd).1 (jp8 o rt H [g, c] ci hd).2
   | cb (U : CFr CM → LS) (w : CFr CM) (g c0 : Fiber CM) (n d : Nat) : CPR o r s₀ I.sv I.Ok n d U w →
       w.fs = [g, c0] → HOK (U w).1.heap → RLb (U w).1.heap.ready false false →
-      RB (o := o) g w.cbs (U w).1.heap false → RunR (2, n, d) (U w).1 (U w).2
+      RB (HI := qHI) (o := o) g w.cbs (U w).1.heap false → RunR (2, n, d) (U w).1 (U w).2
   | cblk (X : LS) (g c0 : Fiber CM) : X.2 = .endFiber → X.1.fib.outcome = none → X.1.fib.id = 1 →
       X.1.fibers = [g, c0] → HOK X.1.heap → RLb X.1.heap.ready false false →
-      RB (o := o) g X.1.fib.callbacks X.1.heap false →
+      RB (HI := qHI) (o := o) g X.1.fib.callbacks X.1.heap false →
       evs X.1.heap.out = (specRun r [] s₀).1 → (specRun r [] s₀).2 = true → RunR (1, 0, 3) X.1 X.2
   | cdone (s : LS) (c0 : Fiber CM) (rt : ResumeTag) (ci hd : Nat) (q : List Val) : s.2 = .endFiber →
       s.1.fib = childDone → s.1.fibers = [rootWokenG o rt ci hd (Val.ocSucceeded .unit), c0] →
@@ -233,11 +234,11 @@ inductive IdleR : Rk → List (Fiber CM) → Heap → Prop
   | a (V : AFr CM → LS) (u : AFr CM) (d : Nat) : OnAN I io V d → TrA0 V →
       IdleR (4, d, 0) [pauseEntry (V u)] { (V u).1.heap with ready := [.fiber 0] }
   | rb (k : RK) (w0 : RFr CM) (c : Fiber CM) (h : Heap) : HOK h → RLb h.ready true true → NewC I c h →
-      ProtoL k c.callbacks h → IdleR (3, kIdx k, 0) [pauseEntry (rS o k w0), c] h
+      ProtoL k c.callbacks h → IdleR (3, kIdx k, 0) [pauseEntry (rS qHI o k w0), c] h
   | cw (g c : Fiber CM) (h : Heap) (n d : Nat) : HOK h → RLb h.ready false true → CLR I n d c h →
-      RB (o := o) g c.callbacks h false → IdleR (2, n, d) [g, c] h
+      RB (HI := qHI) (o := o) g c.callbacks h false → IdleR (2, n, d) [g, c] h
   | blk (g c : Fiber CM) (h : Heap) : HOK h → RLb h.ready false false → c.outcome = none →
-      evs h.out = (specRun r [] s₀).1 → (specRun r [] s₀).2 = true → RB (o := o) g c.callbacks h false →
+      evs h.out = (specRun r [] s₀).1 → (specRun r [] s₀).2 = true → RB (HI := qHI) (o := o) g c.callbacks h false →
       IdleR (0, 0, 0) [g, c] h
   | woken (rt : ResumeTag) (ci hd : Nat) (h : Heap) (q : List Val) : HOK2 h → RLb h.ready true false →
       FinK I q h → IdleR (1, 0, 1) [rootWokenG o rt ci hd (Val.ocSucceeded .unit), childDone] h
@@ -276,9 +277,9 @@ theorem idle_ofR (hcp : ∀ U w, CP o r s₀ I.sv I.Ok U w → I.CP U w) {rk : R
 
 theorem yieldR_rb (k : RK) (w : RFr CM) (hh : HOK w.H) (hl : RLb w.H.ready false true)
     (hn : NewC I w.c w.H) (hp : ProtoL k w.c.callbacks w.H) :
-    (yieldX (rS o k w)).heap.broken = none ∧
-      IdleR I io (3, kIdx k, 0) (finFibers (yieldX (rS o k w))) (yieldX (rS o k w)).heap := by
-  obtain ⟨e1, e2⟩ := yield_R (rS_trR o k) w
+    (yieldX (rS qHI o k w)).heap.broken = none ∧
+      IdleR I io (3, kIdx k, 0) (finFibers (yieldX (rS qHI o k w))) (yieldX (rS qHI o k w)).heap := by
+  obtain ⟨e1, e2⟩ := yield_R (rS_trR qHI o k) w
   rw [e1, e2]
   refine ⟨hh.1, .rb k w w.c _ hh (rlb_append0 hl) ?_ (protoL_keep hp (rootKeep_refl _ _ rfl))⟩
   obtain ⟨cbs, e, ho, hr⟩ := hn
@@ -286,7 +287,7 @@ theorem yieldR_rb (k : RK) (w : RFr CM) (hh : HOK w.H) (hl : RLb w.H.ready false
 
 theorem yieldR_cb (U : CFr CM → LS) (w : CFr CM) (g c0 : Fiber CM) (n d : Nat) (hp : CPR o r s₀ I.sv I.Ok n d U w)
     (hfs : w.fs = [g, c0]) (hh : HOK (U w).1.heap) (hl : RLb (U w).1.heap.ready false false)
-    (hb : RB (o := o) g w.cbs (U w).1.heap false) :
+    (hb : RB (HI := qHI) (o := o) g w.cbs (U w).1.heap false) :
     (yieldX (U w)).heap.broken = none ∧ IdleR I io (2, n, d) (finFibers (yieldX (U w))) (yieldX (U w)).heap := by
   have htr := cpr_trC hp
   obtain ⟨e1, e2⟩ := yield_C htr w
@@ -306,7 +307,7 @@ theorem yieldR_cb (U : CFr CM → LS) (w : CFr CM) (g c0 : Fiber CM) (n d : Nat)
 
 theorem stepR_rb (k : RK) (w : RFr CM) (hh : HOK w.H) (hl : RLb w.H.ready false true)
     (hn : NewC I w.c w.H) (hp : ProtoL k w.c.callbacks w.H) (c a : Nat) :
-    GRR (RunR I io) (IdleR I io) (3, kIdx k, 0) a (step {} cmm qenv true ⟨(rS o k w).1, (rS o k w).2, c, a, false⟩) := by
+    GRR (RunR I io) (IdleR I io) (3, kIdx k, 0) a (step {} cmm (envOfG qG) true ⟨(rS qHI o k w).1, (rS qHI o k w).2, c, a, false⟩) := by
   have hy := yieldR_rb (io := io) k w hh hl hn hp
   have hcout : w.c.outcome = none := by obtain ⟨cbs, e, -⟩ := hn; rw [e]; rfl
   rcases rstep_liveR o k w hcout hp hh.2.2 with
@@ -314,7 +315,7 @@ theorem stepR_rb (k : RK) (w : RFr CM) (hh : HOK w.H) (hl : RLb w.H.ready false 
   · refine goodResR_of_mStep (r' := (3, kIdx k', 0)) hms ?_ (rkLt_mid _ _ _ hk) ?_ hy (.inr rfl) c a
     · exact RunR.rb k' ⟨w.rt, w.g, c', H'⟩ ⟨by rw [h5]; exact hh.1, by rw [h6]; exact hh.2.1,
         Nat.le_trans hh.2.2 h7⟩ (by simp only; rw [h4]; exact hl) (newC_root I hn hcc ⟨h1, h2, h3⟩) hp'
-    · rw [trR_heap (rS_trR o k'), h5]; exact hh.1
+    · rw [trR_heap (rS_trR qHI o k'), h5]; exact hh.1
   · exact goodResR_of_mStep hms (RunR.jp8 w.rt w.H w.g w.c ci hd hh hl hn hcb hd1 hcell)
       (rkLt_mid _ _ _ (by simp [kIdx])) hh.1 hy (.inr rfl) c a
 
@@ -322,8 +323,8 @@ theorem stepR_jp8 (rt : ResumeTag) (H : Heap) (g c : Fiber CM) (ci hd : Nat) (hh
     (hl : RLb H.ready false true) (hn : NewC I c H) (hcb : c.callbacks = [(hd, .join ci)]) (hd1 : 1 ≤ hd)
     (hcell : H.conts[ci]? = some cell0) (n a : Nat) :
     GRR (RunR I io) (IdleR I io) (3, 0, 0) a
-      (step {} cmm qenv true ⟨(jp8 o rt H [g, c] ci hd).1, (jp8 o rt H [g, c] ci hd).2, n, a, false⟩) := by
-  rw [show (jp8 o rt H [g, c] ci hd).2 = .endFiber from rfl, step_end_none _ _ _ rfl]
+      (step {} cmm (envOfG qG) true ⟨(jp8 o rt H [g, c] ci hd).1, (jp8 o rt H [g, c] ci hd).2, n, a, false⟩) := by
+  rw [show (jp8 o rt H [g, c] ci hd).2 = .endFiber from rfl, step_end_none (envOfG qG) _ _ _ rfl]
   refine ⟨hh.1, (2, 5 * s₀.length, 1), ?_, rkLt_left _ _ (by omega)⟩
   show IdleR I io _ [rootWaitG o rt ci hd, c] { H with conts := H.conts.set ci cellWait }
   obtain ⟨cbs, rfl, ho, hr⟩ := hn
@@ -332,8 +333,8 @@ theorem stepR_jp8 (rt : ResumeTag) (H : Heap) (g c : Fiber CM) (ci hd : Nat) (hh
 
 theorem stepR_cb (hdp : Disp o r I.sv I.Ok) (U : CFr CM → LS) (w : CFr CM) (g c0 : Fiber CM) (n d : Nat)
     (hp : CPR o r s₀ I.sv I.Ok n d U w) (hfs : w.fs = [g, c0]) (hh : HOK (U w).1.heap)
-    (hl : RLb (U w).1.heap.ready false false) (hb : RB (o := o) g w.cbs (U w).1.heap false) (c a : Nat) :
-    GRR (RunR I io) (IdleR I io) (2, n, d) a (step {} cmm qenv true ⟨(U w).1, (U w).2, c, a, false⟩) := by
+    (hl : RLb (U w).1.heap.ready false false) (hb : RB (HI := qHI) (o := o) g w.cbs (U w).1.heap false) (c a : Nat) :
+    GRR (RunR I io) (IdleR I io) (2, n, d) a (step {} cmm (envOfG qG) true ⟨(U w).1, (U w).2, c, a, false⟩) := by
   have hy := yieldR_cb (io := io) U w g c0 n d hp hfs hh hl hb
   have htr := cpr_trC hp
   have hfib : (U w).1.fibers = [g, c0] := by rw [trC_fibers htr w, hfs]
@@ -361,7 +362,7 @@ theorem stepR_cb (hdp : Disp o r I.sv I.Ok) (U : CFr CM → LS) (w : CFr CM) (g 
         { (U w).1.heap with ready := (U w).1.heap.ready ++ [.fiber 1] } m hcR hout
         ((ownC_self_iff _ _).mpr ⟨rfl, rfl, rfl⟩) (fun _ h => h)
       rwa [fib_cede_eta] at this
-    · show RB (o := o) g (U w).1.fib.callbacks _ false
+    · show RB (HI := qHI) (o := o) g (U w).1.fib.callbacks _ false
       rw [hcbs]
       exact rb_child hb (rootKeep_refl _ _ rfl)
   · -- a step to a suspended state
@@ -371,7 +372,7 @@ theorem stepR_cb (hdp : Disp o r I.sv I.Ok) (U : CFr CM → LS) (w : CFr CM) (g 
     rw [x5, hcbs]
     exact rb_child hb x10
   · -- a block
-    rw [show (U w).2 = .endFiber from hend, step_end_none _ _ _ hout]
+    rw [show (U w).2 = .endFiber from hend, step_end_none (envOfG qG) _ _ _ hout]
     refine ⟨hh.1, (0, 0, 0), ?_, rkLt_left _ _ (by omega)⟩
     show IdleR I io _ ((U w).1.fibers.set (U w).1.fib.id (U w).1.fib) (U w).1.heap
     rw [hfib, hid]
@@ -391,15 +392,15 @@ theorem stepR_cb (hdp : Disp o r I.sv I.Ok) (U : CFr CM → LS) (w : CFr CM) (g 
       subst he
       obtain ⟨hd', rfl⟩ : ∃ hd', hd = hd' + 1 := ⟨hd - 1, by omega⟩
       refine goodResR_of_mStep (r' := (1, 0, 2)) (end_wait_L o o (I.sv q) hd' ci (hd' + 1) rt1 rt c0 H1 hw) ?_
-        (rkLt_left _ _ (by omega)) hh.1 (by rw [← e]; exact hy) (.inr rfl) c a
+        (rkLt_left _ _ (by omega)) hh.1 (by have hy2 := hy; rw [e] at hy2; exact hy2) (.inr rfl) c a
       exact RunR.cdone _ c0 rt ci (hd' + 1) q rfl rfl rfl ⟨hh.1, hh.2.1⟩ (rlb_append0 hl) ⟨hbk, rfl, hok⟩
 
 theorem stepR_cblk (X : LS) (g c0 : Fiber CM) (hs : X.2 = .endFiber) (hout : X.1.fib.outcome = none)
     (hid : X.1.fib.id = 1) (hfs : X.1.fibers = [g, c0]) (hh : HOK X.1.heap) (hl : RLb X.1.heap.ready false false)
-    (hb : RB (o := o) g X.1.fib.callbacks X.1.heap false) (hev : evs X.1.heap.out = (specRun r [] s₀).1)
+    (hb : RB (HI := qHI) (o := o) g X.1.fib.callbacks X.1.heap false) (hev : evs X.1.heap.out = (specRun r [] s₀).1)
     (hfl : (specRun r [] s₀).2 = true) (n a : Nat) :
-    GRR (RunR I io) (IdleR I io) (1, 0, 3) a (step {} cmm qenv true ⟨X.1, X.2, n, a, false⟩) := by
-  rw [hs, step_end_none _ _ _ hout]
+    GRR (RunR I io) (IdleR I io) (1, 0, 3) a (step {} cmm (envOfG qG) true ⟨X.1, X.2, n, a, false⟩) := by
+  rw [hs, step_end_none (envOfG qG) _ _ _ hout]
   refine ⟨hh.1, (0, 0, 0), ?_, rkLt_left _ _ (by omega)⟩
   show IdleR I io _ (X.1.fibers.set X.1.fib.id X.1.fib) X.1.heap
   rw [hfs, hid]
@@ -408,8 +409,8 @@ theorem stepR_cblk (X : LS) (g c0 : Fiber CM) (hs : X.2 = .endFiber) (hout : X.1
 theorem stepR_cdone (s : LS) (c0 : Fiber CM) (rt : ResumeTag) (ci hd : Nat) (q : List Val) (hs : s.2 = .endFiber)
     (hf : s.1.fib = childDone) (hfs : s.1.fibers = [rootWokenG o rt ci hd (Val.ocSucceeded .unit), c0])
     (hh : HOK2 s.1.heap) (hl : RLb s.1.heap.ready true false) (hk : FinK I q s.1.heap) (n a : Nat) :
-    GRR (RunR I io) (IdleR I io) (1, 0, 2) a (step {} cmm qenv true ⟨s.1, s.2, n, a, false⟩) := by
-  rw [hs, step_end_some _ _ _ (.succeeded .unit) (by rw [hf]; rfl)]
+    GRR (RunR I io) (IdleR I io) (1, 0, 2) a (step {} cmm (envOfG qG) true ⟨s.1, s.2, n, a, false⟩) := by
+  rw [hs, step_end_some (envOfG qG) _ _ _ (.succeeded .unit) (by rw [hf]; rfl)]
   refine ⟨hh.1, (1, 0, 1), ?_, rkLt_right _ _ (by omega)⟩
   show IdleR I io _ (s.1.fibers.set s.1.fib.id s.1.fib) s.1.heap
   rw [hfs, hf]
@@ -417,7 +418,7 @@ theorem stepR_cdone (s : LS) (c0 : Fiber CM) (rt : ResumeTag) (ci hd : Nat) (q :
 
 theorem stepR_p (V : DFr CM → LS) (φ : DFr CM) (n d : Nat) (hV : PPosR I n d V φ) (hh : HOK2 φ.H)
     (hrd : φ.H.ready = []) (c a : Nat) :
-    GRR (RunR I io) (IdleR I io) (0, n, d) a (step {} cmm qenv true ⟨(V φ).1, (V φ).2, c, a, false⟩) := by
+    GRR (RunR I io) (IdleR I io) (0, n, d) a (step {} cmm (envOfG qG) true ⟨(V φ).1, (V φ).2, c, a, false⟩) := by
   rcases pnormR I V φ n d hV with ⟨V', φ', n', d', e, hV', htr, -, -, h1, h2, h3, hle, V'', d'', hms, hV'', hlt⟩ |
       ⟨H, e, hev, hfl, h1, h2, h3⟩
   · have hh' : HOK2 φ'.H := ⟨by rw [h2]; exact hh.1, by rw [h3]; exact hh.2⟩
@@ -442,7 +443,7 @@ theorem stepR_p (V : DFr CM → LS) (φ : DFr CM) (n d : Nat) (hV : PPosR I n d 
         · exact .inr rfl
   · rw [show (V φ).1 = (rootEnd H [φ.g, childDone]).1 by rw [e],
       show (V φ).2 = (rootEnd H [φ.g, childDone]).2 by rw [e]]
-    rw [show (rootEnd H [φ.g, childDone]).2 = .endFiber from rfl, step_end_some _ _ _ (.succeeded .unit) rfl]
+    rw [show (rootEnd H [φ.g, childDone]).2 = .endFiber from rfl, step_end_some (envOfG qG) _ _ _ (.succeeded .unit) rfl]
     have hn := pposR_pos I hV
     refine ⟨by show H.broken = none; rw [h2]; exact hh.1, (0, 0, 0), ?_, rkLt_mid _ _ _ (by omega)⟩
     show IdleR I io _ [rootDone, childDone] H
@@ -450,7 +451,7 @@ theorem stepR_p (V : DFr CM → LS) (φ : DFr CM) (n d : Nat) (hV : PPosR I n d 
     exact .done H ⟨by rw [h2]; exact hh.1, by rw [h3]; exact hh.2⟩ hl hev hfl
 
 theorem stepR_a (V : AFr CM → LS) (u : AFr CM) (d : Nat) (hon : OnAN I io V d) (c a : Nat) :
-    GRR (RunR I io) (IdleR I io) (4, d, 0) a (step {} cmm qenv true ⟨(V u).1, (V u).2, c, a, false⟩) := by
+    GRR (RunR I io) (IdleR I io) (4, d, 0) a (step {} cmm (envOfG qG) true ⟨(V u).1, (V u).2, c, a, false⟩) := by
   rcases onFN_next hon with ⟨rfl, rfl⟩ | ⟨m, rfl, htr, V', hst, hon'⟩
   · obtain ⟨h1, h2, -, h4⟩ := w0_facts I u.rt u.g
     have := stepR_rb (I := I) (io := io) .j0 (w0 I u.rt u.g) h1 h2 ⟨[], rfl, rfl, rfl⟩ h4 c a
@@ -469,7 +470,7 @@ theorem stepR_a (V : AFr CM → LS) (u : AFr CM) (d : Nat) (hon : OnAN I io V d)
 
 theorem stepR (hcp : ∀ U w, CP o r s₀ I.sv I.Ok U w → I.CP U w) (hdp : Disp o r I.sv I.Ok)
     {rk : Rk} {x : Exec CM} {t : IO} (h : RunR I io rk x t) (c a : Nat) :
-    GRR (RunR I io) (IdleR I io) rk a (step {} cmm qenv true ⟨x, t, c, a, false⟩) := by
+    GRR (RunR I io) (IdleR I io) rk a (step {} cmm (envOfG qG) true ⟨x, t, c, a, false⟩) := by
   have _ := hcp
   cases h with
   | a V u d hon => exact stepR_a V u d hon c a
@@ -494,7 +495,7 @@ theorem resumeR (hok0 : I.Ok [])
     {rk : Rk} {fs : List (Fiber CM)} {h : Heap} (hid : IdleR I io rk fs h) (hout : (fs[0]?).bind (·.outcome) = none)
     (hne : h.ready ≠ []) :
     ∃ i, ∃ (hi : i < h.ready.length), ∃ j f, h.ready[i] = .fiber j ∧ fs[j]? = some f ∧
-      RR (I := I) (io := io) rk (resume {} cmm qenv { fib := f, heap := { h with ready := h.ready.eraseIdx i }, fibers := fs }) := by
+      RR (I := I) (io := io) rk (resume {} cmm (envOfG qG) { fib := f, heap := { h with ready := h.ready.eraseIdx i }, fibers := fs }) := by
   cases hid with
   | init =>
     refine ⟨0, by simp, 0, _, rfl, rfl, ?_⟩
@@ -508,7 +509,7 @@ theorem resumeR (hok0 : I.Ok [])
     have hrd := (htr.2 u).1
     have e1 : ({ ({ (V u).1.heap with ready := [.fiber 0] } : Heap) with ready := ([Task.fiber 0]).eraseIdx 0 } : Heap) =
         { (V u).1.heap with ready := [] } := rfl
-    rw [e1, trA_resume {} cmm qenv htr.1 u [] (pauseEntry (V u))]
+    rw [e1, trA_resume {} cmm (envOfG qG) htr.1 u [] (pauseEntry (V u))]
     have hheap : (V ⟨.autoCedeR, pauseEntry (V u)⟩).1.heap = (V u).1.heap :=
       (congrArg (fun s : LS => s.1.heap) (htr.1.1 u ⟨.autoCedeR, pauseEntry (V u)⟩)).trans rfl
     have e2 : ({ (V ⟨.autoCedeR, pauseEntry (V u)⟩).1 with heap := { (V u).1.heap with ready := [] } } : Exec CM) =
@@ -522,8 +523,8 @@ theorem resumeR (hok0 : I.Ok [])
     refine ⟨i, hi, 0, _, hget, rfl, ?_⟩
     have hh' : HOK { h with ready := h.ready.eraseIdx i } := hh
     rcases rlb_erase hl i hi with ⟨-, -, hl'⟩ | ⟨e, -, -⟩
-    · rw [trR_resume {} cmm qenv (rS_trR o k) w0]
-      refine ⟨rfl, (by show (rS o k _).1.heap.broken = none; rw [trR_heap (rS_trR o k)]; exact hh.1), thr_lt, _,
+    · rw [trR_resume {} cmm (envOfG qG) (rS_trR qHI o k) w0]
+      refine ⟨rfl, (by show (rS qHI o k _).1.heap.broken = none; rw [trR_heap (rS_trR qHI o k)]; exact hh.1), thr_lt, _,
         .inl rfl, RunR.rb k ⟨.autoCedeR, _, c, _⟩ hh' hl' ?_ (protoL_keep hp (rootKeep_refl _ _ rfl))⟩
       obtain ⟨cbs, e, ho, hr⟩ := hn
       exact ⟨cbs, e, ho, hr⟩
@@ -544,7 +545,7 @@ theorem resumeR (hok0 : I.Ok [])
         have htr := cpr_trC hp
         have hown' : ownC (U w).1.heap { h with ready := h.ready.eraseIdx i } = { h with ready := h.ready.eraseIdx i } :=
           ownC_keep hown ⟨rfl, rfl, rfl⟩
-        rw [trC_resume {} cmm qenv htr w cbs _ _ hown']
+        rw [trC_resume {} cmm (envOfG qG) htr w cbs _ _ hown']
         have hheap := trC_heap_at htr w .autoCedeR cbs [g, { pauseEntry (U w) with callbacks := cbs }] _ hown'
         have hrc' : RootChg w.H { h with ready := h.ready.eraseIdx i } :=
           fun j hj => hrc j (by rw [trC_conts htr w]; exact hj)
@@ -556,7 +557,7 @@ theorem resumeR (hok0 : I.Ok [])
         obtain ⟨U', w', hres, hp', hheap, hfib, hcb⟩ :=
           hcd.2 cbs [g, { s.1.fib with resumeTag := .cedeR, callbacks := cbs }] { h with ready := h.ready.eraseIdx i }
             (ownC_keep hown ⟨rfl, rfl, rfl⟩) (fun j hj => hrc j hj)
-        change RR _ (resume {} cmm qenv (cedeEntry s cbs _ _))
+        change RR _ (resume {} cmm qHI.env (cedeEntry s cbs _ _))
         rw [hres]
         have htr' := cpr_trC hp'
         have hfs' : w'.fs = [g, { s.1.fib with resumeTag := .cedeR, callbacks := cbs }] := by
@@ -588,7 +589,7 @@ theorem resumeR (hok0 : I.Ok [])
       have e2 : ({ h with ready := h.ready.eraseIdx i } : Heap) =
           { (V φ).1.heap with ready := h.ready.eraseIdx i } := by
         conv => lhs; rw [he]
-      rw [e2, trD_resume htr φ]
+      rw [e2, trD_resume (envOfG qG) htr φ]
       obtain ⟨a1, a2, a3, -, -, -⟩ := trD_fields htr φ
       have hb : φ.H.broken = none := by
         have := hh.1; rw [he] at this; rw [← a2]; exact this
@@ -608,7 +609,7 @@ end
 /-! ## The progress theorem -/
 
 section
-variable {o : Nat} {r : Rule} {s₀ : List Op} (I : ChildI o r s₀) (io : IO)
+variable {o : Nat} {r : Rule} {s₀ : List Op} (I : ChildI qHI o (specRun r [] s₀) (s₀.map Op.toVal)) (io : IO)
 
 /-- The ranked obligations for a kind with a dispatcher. -/
 def theProg (hcp : ∀ U w, CP o r s₀ I.sv I.Ok U w → I.CP U w) (hdp : Disp o r I.sv I.Ok) (hok0 : I.Ok [])
@@ -622,7 +623,7 @@ def theProg (hcp : ∀ U w, CP o r s₀ I.sv I.Ok U w → I.CP U w) (hdp : Disp 
   step := fun _ _ _ h c a => stepR hcp hdp h c a
   resume := fun _ _ _ hid hout hne => resumeR hok0 hst hid hout hne
 
-theorem qq_isResult {ob : Obs} (h : QQ r s₀ ob) : ob.summary.isResult = true := by
+theorem qq_isResult {ob : Obs} (h : QQ (specRun r [] s₀) ob) : ob.summary.isResult = true := by
   rw [h.2]; split <;> rfl
 
 /-- **Progress.** For a kind with a dispatcher and a root start chain, the harness has a run
@@ -630,7 +631,7 @@ that halts, and its observation meets the sequential specification. -/
 theorem exists_run_of_child (hcp : ∀ U w, CP o r s₀ I.sv I.Ok U w → I.CP U w) (hdp : Disp o r I.sv I.Ok)
     (hok0 : I.Ok [])
     (hst : FA0 (fun w => QueueSegs.rootStart w.rt w.g io) (fun w => jStartL o w.rt w.g (s₀.map Op.toVal) (I.sv []))) :
-    ∃ ob, outcomesP {} cmm qenv io ob ∧ QQ r s₀ ob :=
+    ∃ ob, outcomesP {} cmm (envOfG qG) io ob ∧ QQ (specRun r [] s₀) ob :=
   exists_obs_of_prog (theProg I io hcp hdp hok0 hst) (fun _ h => qq_isResult h)
 
 end

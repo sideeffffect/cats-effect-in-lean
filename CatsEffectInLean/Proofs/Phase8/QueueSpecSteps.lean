@@ -157,6 +157,23 @@ theorem bk_end {r : Rule} {s₀ : List Op} {out : List Val} {q : List Val} (hb :
   rw [evs_drainedOut, evs_cons_ev, ← h1]
   simp [evJoined]
 
+/-- The bookkeeping at the end of a script with contents `q`, for any final spec `Sp` (the
+one-child core, `QueueConcCore`, is generic in the spec): the trace, then `joined` and the drain
+of `q`, is `Sp`, and `Sp` does not block. For the Queue spec it is `BK r s₀ out q []`
+(`bk_nil_iff`). -/
+def BKe (Sp : List (Nat × Nat × Val) × Bool) (out : List Val) (q : List Val) : Prop :=
+  evs out ++ ((7, 0, .ocSucceeded .unit) :: q.map fun a => (4, 0, a)) = Sp.1 ∧ false = Sp.2
+
+theorem bk_nil_iff (r : Rule) (s₀ : List Op) (out q : List Val) :
+    BK r s₀ out q [] ↔ BKe (specRun r [] s₀) out q := Iff.rfl
+
+theorem bke_end {Sp : List (Nat × Nat × Val) × Bool} {out : List Val} {q : List Val} (hb : BKe Sp out q) :
+    evs (drainedOut q ++ ev evJoined 0 (Val.ocSucceeded .unit) :: out) = Sp.1 ∧ Sp.2 = false := by
+  obtain ⟨h1, h2⟩ := hb
+  refine ⟨?_, h2.symm⟩
+  rw [evs_drainedOut, evs_cons_ev, ← h1]
+  simp [evJoined]
+
 /-- Every event of one spec op has a tag below `8`. -/
 theorem specOp_tag_lt {r : Rule} {q : List Val} {op : Op} {es : List (Nat × Nat × Val)} {q' : List Val}
     (h : specOp r q op = some (es, q')) : ∀ e ∈ es, e.1 < 8 := by

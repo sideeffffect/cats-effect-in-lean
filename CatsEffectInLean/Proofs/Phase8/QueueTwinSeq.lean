@@ -22,6 +22,8 @@ queue cells (review batch 25, N2; above the 20 GB memory rule).
 
 namespace CatsEffectInLean.Proofs.Phase8.QueueTwinSeq
 
+open CatsEffectInLean.Proofs.Phase8.QueueHI (qHI)
+
 open CatsEffectInLean.Model CatsEffectInLean.Model.Codec CatsEffectInLean.Props.Phase7.Queue
 open CatsEffectInLean.Proofs.Phase8.QueueConcCore CatsEffectInLean.Proofs.Phase8.QueueConcChild
 open CatsEffectInLean.Proofs.Phase8.QueueConcSpec CatsEffectInLean.Proofs.Phase8.QueueAsyncSpec
@@ -39,8 +41,8 @@ set_option maxRecDepth 20000
 /-- **Progress, `Concurrent`.** Every kind and script has a halting run of the harness, with the
 events and the summary of the sequential specification. -/
 theorem concProgress (k : QKind) (s : List Op) (hk : ConcAny k) :
-    ∃ ob, runs k [s] [] (.join [0]) ob ∧ QQ (ruleOf k) s ob := by
-  show ∃ ob, outcomesP {} cmm qenv _ ob ∧ _
+    ∃ ob, runs k [s] [] (.join [0]) ob ∧ QQ (specRun (ruleOf k) [] s) ob := by
+  show ∃ ob, outcomesP {} cmm qHI.env _ ob ∧ _
   rcases hk with (⟨cap, hcap, rfl⟩ | rfl | rfl) | ⟨cap, hcap, rfl | rfl⟩
   · have hc : ¬ (QueueConcurrent.Kind.bounded == QueueConcurrent.Kind.bounded && cap == 0) = true := by
       simp; omega
@@ -64,8 +66,8 @@ theorem concProgress (k : QKind) (s : List Op) (hk : ConcAny k) :
 /-- **Progress, `Async`.** Every kind and script has a halting run of the harness, with the
 events and the summary of the sequential specification. -/
 theorem asyncProgress (k : QKind) (s : List Op) (hk : AsyncAny k) :
-    ∃ ob, runs k [s] [] (.join [0]) ob ∧ QQ (ruleOf k) s ob := by
-  show ∃ ob, outcomesP {} cmm qenv _ ob ∧ _
+    ∃ ob, runs k [s] [] (.join [0]) ob ∧ QQ (specRun (ruleOf k) [] s) ob := by
+  show ∃ ob, outcomesP {} cmm qHI.env _ ob ∧ _
   rcases hk with (⟨cap, h1, h2, rfl⟩ | rfl) | ⟨cap, h1, h2, rfl⟩
   · have hr : ruleOf (.bounded cap) = ruleB .bounded cap := by
       simp [ruleOf, ruleB]; omega
