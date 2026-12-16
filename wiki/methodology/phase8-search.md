@@ -1,7 +1,7 @@
 # Phase 8 search: batch 8.1 track E (open entries, three candidates), batch 8.2 track G (follow-ups, gap search), batch 8.3 track R (search repair), batch 8.6 track N to batch 8.12 track N7 (new candidates) (2026-12-16)
 
 > Sources: Cats Effect v3.7.1 source (`IOFiber.scala`, `IOSuite.scala`, `MonadCancel.scala`), the Lean model, the search tools in `tools/`, reproducers `reproducers/CE-0140`, `reproducers/CE-0141`, read-only `gh search` on typelevel/cats-effect
-> Raw: [Phase 8 track N7 notes](../../raw/project-decisions/2026-12-16-phase8-track-n7-notes.md), [Review batch 31 notes](../../raw/project-decisions/2026-12-16-review-batch-31-notes.md), [Review batch 30 notes](../../raw/project-decisions/2026-12-15-review-batch-30-notes.md), [Review batch 29 notes](../../raw/project-decisions/2026-12-15-review-batch-29-notes.md), [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md), [Review batch 27 notes](../../raw/project-decisions/2026-12-15-review-batch-27-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [Phase 8 track R logs](../../raw/project-decisions/2026-12-14-phase8-track-r-logs.md)
+> Raw: [Review batch 32 notes](../../raw/project-decisions/2026-12-16-review-batch-32-notes.md), [Phase 8 track N7 notes](../../raw/project-decisions/2026-12-16-phase8-track-n7-notes.md), [Review batch 31 notes](../../raw/project-decisions/2026-12-16-review-batch-31-notes.md), [Review batch 30 notes](../../raw/project-decisions/2026-12-15-review-batch-30-notes.md), [Review batch 29 notes](../../raw/project-decisions/2026-12-15-review-batch-29-notes.md), [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md), [Review batch 27 notes](../../raw/project-decisions/2026-12-15-review-batch-27-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [Phase 8 track R logs](../../raw/project-decisions/2026-12-14-phase8-track-r-logs.md)
 
 ## Overview
 
@@ -252,6 +252,8 @@ Raw: [track N7 notes](../../raw/project-decisions/2026-12-16-phase8-track-n7-not
 
 D details: [Dispatcher model, CE-0147](../cats-effect/dispatcher-model.md).
 
+Review batch 32 ([review](../../review/2026-12-16-review-batch-32.md)): `std.Dispatcher.canceledFutureFails` **FAITHFUL** (refuted, CE-0147; fixed twin 33, wrong functions 5 and 7). Variant 0 is unchanged. #2448 (by a user, no labels) names only self-cancel, so the correction of track P7D is right; the record should not call it a maintainers' list (N1). Row F: not filing is defensible, but the precedent is track N row N3 (`40a7dde791`, `4764d05e48`: `reportError` keeps the primary error), not N5 A4; a finalizer function that throws bypasses `reportError` while one that raises does not, a throw-vs-raise asymmetry still to record or explain (N4). Row T: duplicate of #3396, confirmed.
+
 ## Gotchas
 
 - A kernel `decide` over an exact outcome set grows fast with `cede`s: the first CE-0141 witness (`cede >> raise`, a 3-`cede` continuation) went over 25 GB. A failing effect with no `cede` gave 430 states.
@@ -286,6 +288,7 @@ Review batch 29 ([review](../../review/2026-12-15-review-batch-29.md)): `.pos` *
 - An uncaught exception that stops the whole model run is a convention, not the real behaviour (the real runtime drops one fiber). A one-fiber refutation transfers; a claim about other fibers after the escape does not (review batch 29).
 - A test suite that discards a result (`val (_, cancel) = ...`) is a hint: the discarded value is not tested. `DispatcherSuite` never looks at the result Future after a cancel (track N7, CE-0147).
 - To compare two `unsafe*` APIs with the same name, probe both on the same input first; the `IO` twin often documents the expected behaviour (track N7).
+- An upstream issue makes a case "known" only for the points it names; read them and check the author before a "known" label covers a class (review batch 32: #2448 names only self-cancel).
 
 ## See Also
 

@@ -892,3 +892,7 @@
 ## [2026-12-16] ingest | Phase 8 batch 8.12 track Q7: `std.Queue.Async.seqSpec` proven
 - Added: raw/project-decisions/2026-12-16-phase8-track-q7-notes.md (result, smoke run, modules, Lean findings)
 - Updated: methodology/phase8-proofs.md (track Q7 section, Limits, See Also), lean/kernel-evaluation.md (Async queue chains section), cats-effect/queue-families-model.md (Async.seqSpec status), index.md
+
+## [2026-12-16] ingest | Review batch 32: Phase 8 batch 8.12 gate (tracks N7, Q7)
+- Added: review/2026-12-16-review-batch-32.md, raw/project-decisions/2026-12-16-review-batch-32-notes.md (2 rows FAITHFUL: `std.Dispatcher.canceledFutureFails` refuted CE-0147, `std.Queue.Async.seqSpec` proven; audit 127/9/26/92; gate PASS on C1–C2)
+- Updated: methodology/phase8-search.md (review 32 paragraph on N7; gotcha on "known" upstream issues), methodology/phase8-proofs.md (review 32 on track Q7), methodology/agent-workflow.md (batch 32 entry), cats-effect/dispatcher-model.md (review 32 on CE-0147), index.md
