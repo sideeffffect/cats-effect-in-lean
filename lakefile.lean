@@ -171,7 +171,9 @@ lean_lib HeavyProofs where
     `CatsEffectInLean.Proofs.Phase8.QueueFam3,
     `CatsEffectInLean.Proofs.Phase8.QueueConcCore,
     `CatsEffectInLean.Proofs.Phase8.QueueConcChild,
-    `CatsEffectInLean.Proofs.Phase8.QueueConcSpec]
+    `CatsEffectInLean.Proofs.Phase8.QueueConcSpec,
+    -- batch 8.12, track N7: CE-0147 refutation (Dispatcher runs R29, R30, R31, R35; kernel in chunks)
+    `CatsEffectInLean.Proofs.Phase8.DispatcherFuture]
 
 lean_exe audit_heavy where
   srcDir := "tools"

@@ -885,3 +885,7 @@
 ## [2026-12-16] ingest | Phase 8 batch 8.11 gate (review batch 31) and batch 8.12 start
 - Added: raw/project-decisions/2026-12-16-phase8-batch12-start.md (decisions 95–96: gate PASS on C1–C2; review 31 notes N1–N5 handled; batch 8.12 = tracks Q7, N7)
 - Updated: methodology/project-plan.md (Phase 8 status), index.md; bugs/CE-0145.yaml and bugs/CE-0146.yaml (line citations, review 31 N1–N2); RegistryHeavy.lean (Q6 note status sentence, N3)
+
+## [2026-12-16] ingest | Phase 8 batch 8.12, track N7 (IO finalizers, user callbacks, Dispatcher)
+- Added: raw/project-decisions/2026-12-16-phase8-track-n7-notes.md (probe table on v3.7.1, decisions, duplicate searches)
+- Updated: methodology/phase8-search.md (track N7 section: CE-0147; finalizer throw/raise, async/cont/fromFuture, timeout candidates not filed; two gotchas), cats-effect/dispatcher-model.md (CE-0147 section, fixed twin 33, correction of the P7D "known" note), index.md
