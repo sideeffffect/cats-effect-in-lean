@@ -874,3 +874,7 @@
 ## [2026-12-15] ingest | Phase 8 batch 8.11 track N6: CE-0145 follow-ups, CE-0146, new candidates
 - Added: raw/project-decisions/2026-12-15-phase8-track-n6-notes.md (follow-up probe table, CE-0146, difftest, task 2 probe)
 - Updated: cats-effect/resource-use-both-model.md (CE-0146 section, files, property row, difftest), methodology/phase8-search.md (track N6 section, two gotchas), methodology/difftest-program-format.md (`rGuaranteeCase`), cats-effect/resource-model.md (link title), index.md
+
+## [2026-12-16] ingest | Review batch 31: Phase 8 batch 8.11 gate (tracks Q6, N6)
+- Added: review/2026-12-16-review-batch-31.md, raw/project-decisions/2026-12-16-review-batch-31-notes.md (2 rows FAITHFUL: `std.Queue.Concurrent.seqSpec` proven, `kernel.Resource.guaranteeCase.releaseOnFinError` refuted CE-0146; audit 126/8/25/93; gate PASS on C1–C2)
+- Updated: methodology/phase8-search.md (review 31 paragraph; F4 row: `Resource.scala:509` is correct at v3.7.1, the track N6 correction was wrong; gotcha on citations at the pinned tag), methodology/phase8-proofs.md (review 31 on track Q6), methodology/agent-workflow.md (batch 31 entry), index.md
