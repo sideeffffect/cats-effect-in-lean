@@ -5,8 +5,8 @@
 // (evaluate the fallback) when the source fiber is canceled before it first runs.
 //
 // Scaladoc at v3.7.1: IO.scala:807 "If the source effect is uncancelable, a `TimeoutException`
-// will never be raised." IO.scala:843 "If the source in uncancelable, `fallback` will never be
-// evaluated." (Same sentences in GenTemporal.scala:85 and :120.)
+// will never be raised." IO.scala:840 "If the source in uncancelable, `fallback` will never be
+// evaluated." (Same sentences in GenTemporal.scala:86 and :121.)
 //
 // IO#timeoutTo (IO.scala:850-860) races the source against IO.sleep(d) with racePair. With
 // d = 0, IO.sleep(0) is IO.cede (IOFiber.scala:959, :979). If the sleep fiber is scheduled

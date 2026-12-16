@@ -94,7 +94,10 @@ factory raises / never returns (`use` fails or hangs before the body); `15` the 
 (no `PoisonPill`, `doneR` never set); `16` the factory does not await (`await` is ignored: always
 `false`); `18` `sequential` takes the `parallel` executor (effects overlap); `19`
 `unsafeToFutureCancelable` skips the closed check (`DP:293-295`). `20` the factory always awaits (`await = false` acts
-as `true`).
+as `true`). Fixed twin `33` (CE-0147, Phase 8 batch 8.12, track N7): the `promisory` fails the
+result promise with a `CancellationException` (`cancelExErr`) when its `poll` region is canceled,
+as `IO#unsafeToFutureCancelable` does (`IO.scala:1092-1102`):
+`poll(fe.guarantee(completeState)).onCancel(Sync[F].delay(result.failure(...)))`.
 -/
 
 namespace CatsEffectInLean.Std.Dispatcher
@@ -120,6 +123,8 @@ def signalErr : Err := { code := 9000004 }
 def illErr : Err := { code := 999999, kind := .fatal }
 /-- The error of the battery variants that raise (not Cats Effect code). -/
 def battErr : Err := { code := 9000010 }
+/-- `CancellationException` of the fixed twin `33` (CE-0147; not Cats Effect code). -/
+def cancelExErr : Err := { code := 9000005 }
 
 /-! ## Values -/
 
@@ -218,6 +223,8 @@ inductive E where
   | setTrue (r : Nat)
   /-- `Sync[F].delay(w.queue.unsafeOffer(PoisonPill()))` (`DP:487`); `dn` for the fixed twin. -/
   | pill (q dn v : Nat)
+  /-- The `promisory` of the fixed twin `33` (CE-0147; not Cats Effect code). -/
+  | promF (st : Nat) (src : Val) (res : Nat)
   deriving DecidableEq, Repr
 
 def E.toVal : E → Val
@@ -237,6 +244,7 @@ def E.toVal : E → Val
   | .raise e => cloVal effNs 13 [.err e]
   | .setTrue r => cloVal effNs 14 [.ref r]
   | .pill q dn v => cloVal effNs 15 [.ref q, .ref dn, .nat v]
+  | .promF st src res => cloVal effNs 16 [.ref st, src, .ref res]
 
 def E.ofVal? (c : Val) : Option E :=
   match ofCloVal c with
@@ -259,6 +267,7 @@ def E.ofVal? (c : Val) : Option E :=
     | 13, [.err e] => some (.raise e)
     | 14, [.ref r] => some (.setTrue r)
     | 15, [.ref q, .ref dn, .nat v] => some (.pill q dn v)
+    | 16, [.ref st, src, .ref res] => some (.promF st src res)
     | _, _ => none
   | none => none
 
@@ -388,6 +397,9 @@ inductive DL where
   | waitWd (wd : Nat)
   /-- Fixed twins 31, 32 (not Cats Effect code): `b => if (b) unit else cede >> wait`. -/
   | selWd (wd : Nat)
+  /-- `poll => poll(fe.guarantee(completeState)).onCancel(fail).redeemWith(...).void`: the
+  `promisory` of the fixed twin `33` (CE-0147; not Cats Effect code). -/
+  | promBodyF (st : Nat) (src : Val) (res : Nat)
   deriving DecidableEq, Repr
 
 def DL.toVal : DL → Val
@@ -448,6 +460,7 @@ def DL.toVal : DL → Val
   | .useOut f => cloVal ns 55 [.fn f]
   | .waitWd wd => cloVal ns 56 [.ref wd]
   | .selWd wd => cloVal ns 57 [.ref wd]
+  | .promBodyF st src res => cloVal ns 58 [.ref st, src, .ref res]
 
 def DL.ofFields : Nat → List Val → Option DL
   | 0, [] => some .always
@@ -507,6 +520,7 @@ def DL.ofFields : Nat → List Val → Option DL
   | 55, [.fn f] => some (.useOut f)
   | 56, [.ref wd] => some (.waitWd wd)
   | 57, [.ref wd] => some (.selWd wd)
+  | 58, [.ref st, src, .ref res] => some (.promBodyF st src res)
   | _, _ => none
 
 /-- The closure id (odd: a library closure). -/
@@ -604,6 +618,7 @@ def ocOfSnap : Val → Option Outcome
 /-- The `IO` of a descriptor. `src` codes of other mirrors and of the caller go to `ioOf`. -/
 def eIO : E → IO
   | .prom st src res => .uncancelable (DL.promBody st src res).fn
+  | .promF st src res => .uncancelable (DL.promBodyF st src res).fn
   | .cst st => .delay (DL.cstThunk st).fn
   | .run w =>
     match W.ofVal? w with
@@ -707,7 +722,8 @@ def innerEff (v : View) (base : Nat) (c : DC) (src : Val) (res : Nat) (finalizer
   else
     -- `val stateR = new AtomicReference[RegState[F]]`; `stateR.set(Unstarted(promisory))`
     let st := v.refs.length + base
-    let action := (E.prom st src res).toVal
+    -- fixed twin `33` (CE-0147; not Cats Effect code): the promisory fails the promise on cancel
+    let action := (if c.v == 33 then E.promF st src res else E.prom st src res).toVal
     let (sel, q) := pickQ v c
     let v' : View := { v with refs := v.refs ++ List.replicate (base + 1) .unit }
     if finalizer then
@@ -900,6 +916,13 @@ def call (uf : Nat → Val → View → UserResult) (ioOf : Val → IO) (l : DL)
     -- `attempt.flatMap(_.fold(recover, bind))` (`IO.scala:724-725`, `:2157-2160`)
     | .poll m p =>
       prog (voidIO (.flatMap (.attempt (IO.applyPoll (Bracket.guaranteeIO (.ext src) (.ext (E.cst st).toVal)) m p))
+        (DL.redeemK res).fn))
+    | _ => illTyped
+  | .promBodyF st src res =>
+    match arg with
+    | .poll m p =>
+      prog (voidIO (.flatMap (.attempt (.onCancel (IO.applyPoll (Bracket.guaranteeIO (.ext src) (.ext (E.cst st).toVal)) m p)
+          (.delay (DL.complete res (.left (.err cancelExErr))).fn)))
         (DL.redeemK res).fn))
     | _ => illTyped
   | .cstThunk st =>

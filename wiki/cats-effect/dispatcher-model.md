@@ -1,7 +1,7 @@
-# Dispatcher model, CE-0090 and CE-0091
+# Dispatcher model, CE-0090, CE-0091 and CE-0147
 
 > Sources: Cats Effect v3.7.1 (`std/shared/src/main/scala/cats/effect/std/Dispatcher.scala`, `Supervisor.scala`, `UnsafeUnbounded.scala`, `kernel/.../Resource.scala:156-208`, `:826-920`, `core/.../IO.scala`, `tests/shared/src/test/scala/cats/effect/std/DispatcherSuite.scala`); cats-core 2.13.0; read-only `gh` searches; own Lean, difftest, smoke and scala-cli runs, 2026-11-25
-> Raw: [Track P7D notes (part 1)](../../raw/cats-effect/2026-11-25-track-p7d-dispatcher-notes.md); [Track P7D mirror notes (part 2)](../../raw/cats-effect/2026-11-25-track-p7d-mirror-notes.md); [Cpus shim](../../raw/cats-effect/2026-11-25-track-p7d-cpus-shim.md); [Identity-hash order](../../raw/cats-effect/2026-11-25-track-p7d-identity-hash.md); [Review 16 B1 fix](../../raw/cats-effect/2026-11-25-track-p7d-review16-b1.md); [Review 17 B2 fix](../../raw/cats-effect/2026-11-25-track-p7d-review17-b2.md)
+> Raw: [Review batch 32 notes](../../raw/project-decisions/2026-12-16-review-batch-32-notes.md), [Track P7D notes (part 1)](../../raw/cats-effect/2026-11-25-track-p7d-dispatcher-notes.md); [Track P7D mirror notes (part 2)](../../raw/cats-effect/2026-11-25-track-p7d-mirror-notes.md); [Cpus shim](../../raw/cats-effect/2026-11-25-track-p7d-cpus-shim.md); [Identity-hash order](../../raw/cats-effect/2026-11-25-track-p7d-identity-hash.md); [Review 16 B1 fix](../../raw/cats-effect/2026-11-25-track-p7d-review16-b1.md); [Review 17 B2 fix](../../raw/cats-effect/2026-11-25-track-p7d-review17-b2.md); [Track N7 notes](../../raw/project-decisions/2026-12-16-phase8-track-n7-notes.md)
 
 ## Overview
 
@@ -19,7 +19,7 @@ Phase 7 batch 7.2, track P7D (decision 66: after track V's `Supervisor`). Mirror
 - `Resource#fold` makes `IO` nodes only at `Eval` and `Allocate`, so `impl(...).use(f)` is a nesting of `Supervisor.useIO` (track V; its `use` function is "the rest of the fold") and `bracketFull`s for the `Resource.make`s; exact terms for `ifM`, `>>`, `*>`, `<*`, `voidError`, `redeemWith`, `IO.defer`, `cont` (raw part 2).
 - Impure calls are one `IO.delay` thunk each (`submitIO`, `cancelIO`): one atomic step of the caller thread, as in the Scala difftest. `Promise` = a cell `pair forget result`; `unsafeRunAndForget`'s `onComplete` reports a failure at once (`UserEffect.report`).
 - Worker choice = input list `cs`; `n` workers. Supervisor map order = input `ho`.
-- Variants (not Cats Effect code): battery 1-16, 18-20; fixed twins 30 (CE-0090: `doneR` before the pill), 31 (CE-0091: the Worker finalizer waits until the worker took the pill), 32 = 30 + 31.
+- Variants (not Cats Effect code): battery 1-16, 18-20; fixed twins 30 (CE-0090: `doneR` before the pill), 31 (CE-0091: the Worker finalizer waits until the worker took the pill), 32 = 30 + 31, 33 (CE-0147: `promisory` fails the promise on cancel).
 
 ## Difftest
 
@@ -59,7 +59,15 @@ Other wrong functions: v16 (ignores `await`) → `awaitDrains`; v18 (`sequential
 - **CE-0090** (found by reading): the workers stop at the pill, but `doneR` is set only after the executor release; a submission in that window is accepted and lost. Lean: `dispNoLostSubmission_refuted` from the kernel fact `ce0090_accepted_never_run` (run R32, `sched 18 300`: the concurrent submission returned, did not throw, its effect never started); twin 32 meets the statement on the same input and schedule (R33: the submission throws).
 - **CE-0091** (found by a generated difftest case where both sides agreed): an effect submitted before the scope exits but not yet taken is dropped by `parallel(await = true)`; the worker calls `supervise` on the closed executor `Supervisor` and dies with `IllegalStateException: supervisor already shutdown`. The issue #3506 shape (closed as fixed in 3.4.9; the current test waits for the start). `sequential` drains. Lean: `dispAwaitDrains_refuted` (R15, FIFO); twin 31 (R16). Reproduced on v3.7.1, series/3.x, series/3.7.x.
 - The upstream test "reject new tasks while shutting down" cannot fail (`yield fail("fail")`).
-- Known, not bugs: a canceled effect never completes its `Future` (#2448); `sequential` cannot cancel queued work (#4069).
+- Known, not bugs: a self-canceled effect never completes its `Future` (#2448); `sequential` cannot cancel queued work (#4069). Track P7D also put the external cancel under #2448; track N7 corrects this (next section).
+
+## CE-0147 (Phase 8 batch 8.12, track N7)
+
+- `unsafeToFutureCancelable`: after the cancel action of a started (or queued) effect, the result `Future` stays pending for ever. `promisory` (:300-321) completes the promise only in `redeemWith` (:317-319); a cancel ends `poll` with `Canceled`. The twin `IO#unsafeToFutureCancelable` (`IO.scala:1092-1102`) fails its `Future` with `CancellationException`.
+- Issue #2448 names only the self-cancel case (point 3); no upstream issue names the external cancel. Track P7D had put both under #2448 (raw part 1, "Other observations"). `DispatcherSuite` never reads the result `Future` after a cancel.
+- Lean: `Props/Phase8/DispatcherFuture.lean` (`futFailed`, `dispCanceledFutureFails`, harness `cancelInp`); `Proofs/Phase8/DispatcherFuture.lean` (heavy): refuted on R29 (FIFO, 389 micro-steps: root `Succeeded`, status 3, promise `pair false none`). Fixed twin **33** (`E.promF`, `DL.promBodyF`: `onCancel` fails the promise with `cancelExErr`, code 9000005): run R35 (393 micro-steps), the promise holds the failure. Wrong functions 5 and 7 (R30, R31) complete it with success.
+- Reproducer `reproducers/CE-0147`: `parallel(await = false)` and `(await = true)`, external cancel: pending; self-cancel: pending; twin: `Failure(CancellationException)`. Raw: [track N7 notes](../../raw/project-decisions/2026-12-16-phase8-track-n7-notes.md).
+- Review batch 32 ([review](../../review/2026-12-16-review-batch-32.md)): FAITHFUL (refuted). Variant 0 unchanged (new tags only; `innerEff` picks `E.promF` only for `v = 33`). The statement asks for a failed `Future`; R29 also refutes the weaker "completed" form, so the refutation does not rest on statement 8 (`cancelStops`, open). Limits: twin 33 fixes only the `Running` path; the `Unstarted` path (`DP:343-349`, `:453-454`) is claimed by reading only; no statement checks the `Future` value on success (a variant that always fails the promise meets this one).
 
 ## Review batch 16 (2026-11-25)
 
@@ -83,6 +91,7 @@ Other wrong functions: v16 (ignores `await`) → `awaitDrains`; v18 (`sequential
 
 ## See Also
 
+- [Phase 8 search](../methodology/phase8-search.md): track N7 (CE-0147)
 - [Supervisor model](supervisor-model.md)
 - [Resource use, allocated, both](resource-use-both-model.md)
 - [Bug history](bug-history.md)

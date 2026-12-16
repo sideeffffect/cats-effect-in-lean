@@ -36,8 +36,19 @@ import CatsEffectInLean.Props.Phase8.PollInFinalizer
 import CatsEffectInLean.Props.Phase8.ParTraverseFinalizers
 import CatsEffectInLean.Proofs.Phase8.ParTraverseFinalizers
 import CatsEffectInLean.Props.Phase8.GuaranteeCaseBracket
+import CatsEffectInLean.Props.Phase8.GuaranteeBracket
+import CatsEffectInLean.Props.Phase8.DeferredOnce
+import CatsEffectInLean.Proofs.Phase8.DeferredOnce
+import CatsEffectInLean.Proofs.Phase8.GuaranteeBracketWitness
 import CatsEffectInLean.Props.Phase8.TimeoutUncancelable
 import CatsEffectInLean.Proofs.Phase8.TimeoutUncancelable
+import CatsEffectInLean.Props.Phase8.IOLocalThrow
+import CatsEffectInLean.Proofs.Phase8.IOLocalThrow
+import CatsEffectInLean.Props.Phase8.ResourceThrow
+import CatsEffectInLean.Proofs.Phase8.ResourceThrow
+import CatsEffectInLean.Props.Phase8.ResourceGuaranteeCase
+import CatsEffectInLean.Proofs.Phase8.ResourceGuaranteeCase
+import CatsEffectInLean.Props.Phase8.DispatcherFuture
 
 /-!
 # Property registry
@@ -757,7 +768,7 @@ def registry : List Entry := [
       set of (summary, trace) results on both sides (all schedules). Async family under sequential \
       consistency. Satisfiable (QueueWitness.twinSeq_satisfiable: full queue, tryOffer false, FIFO, \
       size). Wrong function: wLifo on the Async side gives another trace (wLifo_twin_breaks). Smoke: \
-      qsmoke (twin loop). Open. Phase 8 batch 8.4, track P3: not proven. The P2/P3 method (SingleFiber.halts_of_good, outcomes_of_good and sym_run segments) does not apply: the harness runs the script in a child fiber that the root starts and joins (runs k [s] [] (.join [0])), so two fibers are live and a PChoice can preempt either one. Missing lemma: a two-fiber schedule lemma for start-one-child-then-join (every PChoice run of the root's start and join around the child's script halts with the observation of the run where the child runs alone, then the root's join completes). Further missing (corrected in review batch 24, N3): the seqSpec proofs of both sides (std.Queue.Concurrent.seqSpec, std.Queue.Async.seqSpec) are not enough. SameResults a b s is: for all o in runs a [s] [] (.join [0]), there exists o' in runs b [s] [] (.join [0]) with the same summary and trace; runs is outcomesP (there exist fuel and a PChoice list). seqSpec only constrains the runs that exist, so the check of one direction also needs a run of the other side that halts, for every script and every cap: a progress lemma (for example, the FIFO run of side b with enough fuel halts; as review batch 23 N1). Two more gaps: seqSpec fixes events o.out, and SameResults compares o.out itself (a lemma that every emitted value is an event of the harness closes this); ruleOf gives the same rule to the bounded and the dropping pairs, but block intMax to unboundedForConcurrent and unbounded to unbounded, so the unbounded pair needs a separate argument for scripts that offer intMax elements or more. Batch 8.5, track P4: the generic schedule lemma now exists: Proofs/Phase8/MultiFiber.lean, outcomes_of_spec (any number of fibers; obligations on one step, one resume of a ready task, one preemption, the start state and the halt; SingleFiber.outcomes_of_good is a special case: outcomes_of_good_via_spec). Still missing for this row: a MultiFiber.Spec instance for the start-one-child-then-join harness (run and idle predicates for the product of the root's join-protocol states and the child's script families, with a frame for the shared heap fields conts, handles, trace and ready, and the join callback of the child's done), and sym_run support for two-fiber families (MStep, goodRes_of_mStep). Batch 8.6, track Q: root side of the start-then-join protocol proven for any frame (any root resume tag, idle fiber entry, child entry, heap; Proofs/Phase8/JoinRoot.lean, heavy): j0_to_j8 (child not done: 8 MSteps from joinNext to the suspended contGet; one new cont cell in state waiting, one new handle, the join callback (handles, join s) on the child), rootWoken_resume (run() of the root after the join callback woke it: joined event, then joinNext on the empty join list), j0_done (child done before the join: joined at once), jn_to_cn (done child: cancelAllIO reaches the empty cancel list; then the kind-specific drain). Tools: Proofs/Phase8/MChain.lean (chains of MStep), Proofs/Phase8/MSymRun.lean (msym_run: MStep chains with a free frame; msym_eq: one equation, for example a resume). Still missing: the child side (the script run of each kind as MStep chains with a free frame for conts, handles and ready; a blocking take or offer adds a cont cell and a handle), the coupling invariant and the MultiFiber.Spec instance, and decoder copies with equality proofs for a free capacity (Obj.ofId?, famOf decode the object id). Open. Unbounded pair (review batch 25, N2): a refutation needs scripts with intMax = 2^31 - 1 offers; a Scala reproducer needs about 2^31 list cells (about 48 GB of heap), above the 20 GB memory rule of this project, so it stays a candidate (no bug record)." },
+      qsmoke (twin loop). Open. Phase 8 batch 8.4, track P3: not proven. The P2/P3 method (SingleFiber.halts_of_good, outcomes_of_good and sym_run segments) does not apply: the harness runs the script in a child fiber that the root starts and joins (runs k [s] [] (.join [0])), so two fibers are live and a PChoice can preempt either one. Missing lemma: a two-fiber schedule lemma for start-one-child-then-join (every PChoice run of the root's start and join around the child's script halts with the observation of the run where the child runs alone, then the root's join completes). Further missing (corrected in review batch 24, N3): the seqSpec proofs of both sides (std.Queue.Concurrent.seqSpec, std.Queue.Async.seqSpec) are not enough. SameResults a b s is: for all o in runs a [s] [] (.join [0]), there exists o' in runs b [s] [] (.join [0]) with the same summary and trace; runs is outcomesP (there exist fuel and a PChoice list). seqSpec only constrains the runs that exist, so the check of one direction also needs a run of the other side that halts, for every script and every cap: a progress lemma (for example, the FIFO run of side b with enough fuel halts; as review batch 23 N1). Two more gaps: seqSpec fixes events o.out, and SameResults compares o.out itself (a lemma that every emitted value is an event of the harness closes this); ruleOf gives the same rule to the bounded and the dropping pairs, but block intMax to unboundedForConcurrent and unbounded to unbounded, so the unbounded pair needs a separate argument for scripts that offer intMax elements or more. Batch 8.5, track P4: the generic schedule lemma now exists: Proofs/Phase8/MultiFiber.lean, outcomes_of_spec (any number of fibers; obligations on one step, one resume of a ready task, one preemption, the start state and the halt; SingleFiber.outcomes_of_good is a special case: outcomes_of_good_via_spec). Still missing for this row: a MultiFiber.Spec instance for the start-one-child-then-join harness (run and idle predicates for the product of the root's join-protocol states and the child's script families, with a frame for the shared heap fields conts, handles, trace and ready, and the join callback of the child's done), and sym_run support for two-fiber families (MStep, goodRes_of_mStep). Batch 8.6, track Q: root side of the start-then-join protocol proven for any frame (any root resume tag, idle fiber entry, child entry, heap; Proofs/Phase8/JoinRoot.lean, heavy): j0_to_j8 (child not done: 8 MSteps from joinNext to the suspended contGet; one new cont cell in state waiting, one new handle, the join callback (handles, join s) on the child), rootWoken_resume (run() of the root after the join callback woke it: joined event, then joinNext on the empty join list), j0_done (child done before the join: joined at once), jn_to_cn (done child: cancelAllIO reaches the empty cancel list; then the kind-specific drain). Tools: Proofs/Phase8/MChain.lean (chains of MStep), Proofs/Phase8/MSymRun.lean (msym_run: MStep chains with a free frame; msym_eq: one equation, for example a resume). Still missing: the child side (the script run of each kind as MStep chains with a free frame for conts, handles and ready; a blocking take or offer adds a cont cell and a handle), the coupling invariant and the MultiFiber.Spec instance, and decoder copies with equality proofs for a free capacity (Obj.ofId?, famOf decode the object id). Open. Unbounded pair (review batch 25, N2): a refutation needs scripts with intMax = 2^31 - 1 offers; a Scala reproducer needs about 2^31 list cells (about 48 GB of heap), above the 20 GB memory rule of this project, so it stays a candidate (no bug record). Batch 8.11, track Q6: std.Queue.Concurrent.seqSpec is proven; this row still needs the Async seqSpec, the progress lemma (a halting run of each side) and the unbounded-pair argument above. Batch 8.12, track Q7: std.Queue.Async.seqSpec is proven (RegistryHeavy); this row still needs the progress lemma (a halting run of each side), the lemma that every emitted value is an event of the harness, and the unbounded-pair argument above. Open." },
   -- Phase 7, track S (Semaphore, Mutex)
   { id := "std.Semaphore.noLostPermit"
     rows := ["std.Semaphore.apply", "std.Semaphore.acquireN", "std.Semaphore.releaseN",
@@ -953,27 +964,6 @@ def registry : List Entry := [
       latchsmoke 15000 11000000 (repaired input draw too): 0 violations, 0 hypothesis \
       failures; every wrong function breaks (CDL v1 2205, v2 1943, v3 2271, v8 7983, v5 \
       15000; CB v1 6808, v4 5691, v2 51, race v3 505, v5 12903, v6 10001)." },
-  { id := "std.Queue.Concurrent.seqSpec"
-    rows := ["std.Queue.AbstractQueue.offer", "std.Queue.AbstractQueue.tryOffer", "std.Queue.AbstractQueue.take", "std.Queue.AbstractQueue.tryTake", "std.Queue.AbstractQueue.size", "std.Queue.synchronous", "std.Queue.Synchronous.offer", "std.Queue.Synchronous.tryOffer", "std.Queue.Synchronous.take", "std.Queue.Synchronous.tryTake", "std.Queue.Synchronous.size", "std.Queue.circularBuffer"]
-    prop := ``Props.Phase7.Queue.concSeqSpec
-    status := .«open»
-    note := "Sequential specification (decision 63, review batch 12): one fiber runs any script of \
-      offer/tryOffer/take/tryTake/size/cede, the root joins it, cancels it and drains; the trace and the \
-      summary equal specRun, a FIFO queue with the factory's capacity rule (block, drop, circular, \
-      unbounded, synchronous). All schedules. Checks every public operation, so an operation that raises, \
-      hangs, drops or doubles its effect breaks it. All Concurrent kinds. Satisfiable (QueueWitness.seqSpec_satisfiable). Battery: \
-      QueueBatteryConc (AbstractQueue, 18 rows), QueueBatterySync. Smoke: qsmoke (every kind). Open. Phase 8 batch 8.4, track P3: not proven. The P2/P3 method (SingleFiber.halts_of_good, outcomes_of_good and sym_run segments) does not apply: the harness runs the script in a child fiber that the root starts and joins (runs k [s] [] (.join [0])), so two fibers are live and a PChoice can preempt either one. Missing lemma: a two-fiber schedule lemma for start-one-child-then-join (every PChoice run of the root's start and join around the child's script halts with the observation of the run where the child runs alone, then the root's join completes). Further missing: an invariant of the ScalaQueue state (the Ref holds a queue of the spec's contents and empty taker/offerer queues at every script boundary) for the bounded, dropping, circular, unbounded and synchronous kinds. Batch 8.5, track P4: the generic schedule lemma now exists: Proofs/Phase8/MultiFiber.lean, outcomes_of_spec (any number of fibers; obligations on one step, one resume of a ready task, one preemption, the start state and the halt; SingleFiber.outcomes_of_good is a special case: outcomes_of_good_via_spec). Still missing for this row: a MultiFiber.Spec instance for the start-one-child-then-join harness (run and idle predicates for the product of the root's join-protocol states and the child's script families, with a frame for the shared heap fields conts, handles, trace and ready, and the join callback of the child's done), and sym_run support for two-fiber families (MStep, goodRes_of_mStep). Batch 8.6, track Q: root side of the start-then-join protocol proven for any frame (any root resume tag, idle fiber entry, child entry, heap; Proofs/Phase8/JoinRoot.lean, heavy): j0_to_j8 (child not done: 8 MSteps from joinNext to the suspended contGet; one new cont cell in state waiting, one new handle, the join callback (handles, join s) on the child), rootWoken_resume (run() of the root after the join callback woke it: joined event, then joinNext on the empty join list), j0_done (child done before the join: joined at once), jn_to_cn (done child: cancelAllIO reaches the empty cancel list; then the kind-specific drain). Tools: Proofs/Phase8/MChain.lean (chains of MStep), Proofs/Phase8/MSymRun.lean (msym_run: MStep chains with a free frame; msym_eq: one equation, for example a resume). Still missing: the child side (the script run of each kind as MStep chains with a free frame for conts, handles and ready; a blocking take or offer adds a cont cell and a handle), the coupling invariant and the MultiFiber.Spec instance, and decoder copies with equality proofs for a free capacity (Obj.ofId?, famOf decode the object id). Open. Track Q continuation: child offer on boundedConc 1 runs by msym_run with a free frame (9 MSteps, stops at the script tail); with a free capacity the symbolic run does not finish (33 GB after 6 min): the object id with a free cap blocks Obj.ofId? / famOf. Blocker: an abstract queue-object decoder in the symbolic run (like decM / decB in SymRun.Ctx) with an equality proof for the real decoder. Notes: raw/project-decisions/2026-12-15-phase8-track-q-continuation-notes.md. Batch 8.7, track Q2: the probe above was scratch only (review batch 26 N6); it is now committed: Proofs/Phase8/QueueChild.lean (heavy), probe_offer_cap1 (boundedConc 1, real object id). The free-capacity blocker is solved: the object is a free id o with its decoder equations as hypotheses (QueueDec.DecQ: Obj.ofId? o = some (.abs k cap 0) and famOf o = some .abs; Proofs/Phase8/QueueDec.lean, light), and QueueDec.decQ_objId proves them for objId k cap 0 for all k, cap (no decoder copy). probe_offer_cap: offer on boundedConc cap with 0 < cap, real object id (48 s for the whole module, 1.7 GB; was 33 GB and not finished). Child segments with a free frame (resume tag, callbacks, fiber table, heap except refs), free cap and free contents: offer and tryOffer with room (any AbstractQueue kind), full bounded (offer blocks: suspended, no task enqueued; tryOffer false), full dropping, full circular (head dropped), take and tryTake with an element, tryTake on empty, size, take on empty (blocks). Still missing for this row: the end of the script (the child done step runs the join callback), cede, the Synchronous segments (decoder DecS is proven: decS_syncObjId), the other root join paths (child done between joinNext and joinReg: Right(outcome); between joinReg and contGet: the cont cell holds the value, no suspend), the root drain loop (induction over the contents), and the coupling invariant with the MultiFiber.Spec instance. Open. Notes: raw/project-decisions/2026-12-15-phase8-track-q2-notes.md." },
-  { id := "std.Queue.Async.seqSpec"
-    rows := ["std.Queue.bounded", "std.Queue.dropping", "std.Queue.unbounded", "std.Queue.BaseBoundedAsyncQueue.take", "std.Queue.BaseBoundedAsyncQueue.tryTake", "std.Queue.BaseBoundedAsyncQueue.size", "std.Queue.BoundedAsyncQueue.offer", "std.Queue.BoundedAsyncQueue.tryOffer", "std.Queue.BoundedAsyncQueue.unsafeTryOffer", "std.Queue.DroppingAsyncQueue.offer", "std.Queue.DroppingAsyncQueue.tryOffer", "std.Queue.UnboundedAsyncQueue.offer", "std.Queue.UnboundedAsyncQueue.unsafeOffer", "std.Queue.UnboundedAsyncQueue.tryOffer", "std.Queue.UnboundedAsyncQueue.take", "std.Queue.UnboundedAsyncQueue.tryTake", "std.Queue.UnboundedAsyncQueue.size"]
-    prop := ``Props.Phase7.Queue.asyncSeqSpec
-    status := .«open»
-    note := "Sequential specification (decision 63, review batch 12): one fiber runs any script of \
-      offer/tryOffer/take/tryTake/size/cede, the root joins it, cancels it and drains; the trace and the \
-      summary equal specRun, a FIFO queue with the factory's capacity rule (block, drop, circular, \
-      unbounded, synchronous). All schedules. Checks every public operation, so an operation that raises, \
-      hangs, drops or doubles its effect breaks it. All Async kinds, under sequential consistency. Satisfiable \
-      (QueueWitness.seqSpec_satisfiable). Battery: QueueBatteryAsync (BoundedAsyncQueue, 18 rows). Smoke: \
-      qsmoke (every kind). Open. Phase 8 batch 8.4, track P3: not proven. The P2/P3 method (SingleFiber.halts_of_good, outcomes_of_good and sym_run segments) does not apply: the harness runs the script in a child fiber that the root starts and joins (runs k [s] [] (.join [0])), so two fibers are live and a PChoice can preempt either one. Missing lemma: a two-fiber schedule lemma for start-one-child-then-join (every PChoice run of the root's start and join around the child's script halts with the observation of the run where the child runs alone, then the root's join completes). Further missing: the ring-buffer invariant of BoundedAsyncQueue/UnboundedAsyncQueue (head and tail counters, slot array) related to the spec's FIFO list, with the index arithmetic modulo the capacity for any cap < asyncLimit. Batch 8.5, track P4: the generic schedule lemma now exists: Proofs/Phase8/MultiFiber.lean, outcomes_of_spec (any number of fibers; obligations on one step, one resume of a ready task, one preemption, the start state and the halt; SingleFiber.outcomes_of_good is a special case: outcomes_of_good_via_spec). Still missing for this row: a MultiFiber.Spec instance for the start-one-child-then-join harness (run and idle predicates for the product of the root's join-protocol states and the child's script families, with a frame for the shared heap fields conts, handles, trace and ready, and the join callback of the child's done), and sym_run support for two-fiber families (MStep, goodRes_of_mStep). Batch 8.6, track Q: root side of the start-then-join protocol proven for any frame (any root resume tag, idle fiber entry, child entry, heap; Proofs/Phase8/JoinRoot.lean, heavy): j0_to_j8 (child not done: 8 MSteps from joinNext to the suspended contGet; one new cont cell in state waiting, one new handle, the join callback (handles, join s) on the child), rootWoken_resume (run() of the root after the join callback woke it: joined event, then joinNext on the empty join list), j0_done (child done before the join: joined at once), jn_to_cn (done child: cancelAllIO reaches the empty cancel list; then the kind-specific drain). Tools: Proofs/Phase8/MChain.lean (chains of MStep), Proofs/Phase8/MSymRun.lean (msym_run: MStep chains with a free frame; msym_eq: one equation, for example a resume). Still missing: the child side (the script run of each kind as MStep chains with a free frame for conts, handles and ready; a blocking take or offer adds a cont cell and a handle), the coupling invariant and the MultiFiber.Spec instance, and decoder copies with equality proofs for a free capacity (Obj.ofId?, famOf decode the object id). Open. Track Q continuation: child offer on boundedConc 1 runs by msym_run with a free frame (9 MSteps, stops at the script tail); with a free capacity the symbolic run does not finish (33 GB after 6 min): the object id with a free cap blocks Obj.ofId? / famOf. Blocker: an abstract queue-object decoder in the symbolic run (like decM / decB in SymRun.Ctx) with an equality proof for the real decoder. Notes: raw/project-decisions/2026-12-15-phase8-track-q-continuation-notes.md. Batch 8.7, track Q2: the free-capacity blocker is solved for the Concurrent objects (free object id with decoder equations, Proofs/Phase8/QueueDec.lean; child segments in Proofs/Phase8/QueueChild.lean, see std.Queue.Concurrent.seqSpec). The Async objects (QueueAsync.Obj.ofId?) need the same decoder equations and their own segments (ring buffer). Open. Notes: raw/project-decisions/2026-12-15-phase8-track-q2-notes.md." },
   { id := "std.CountDownLatch.awaitCompletes"
     rows := ["std.CountDownLatch.apply", "std.CountDownLatch.State.initial", "std.CountDownLatch.release", "std.CountDownLatch.await", "std.CountDownLatch.ConcurrentCountDownLatch.release", "std.CountDownLatch.ConcurrentCountDownLatch.await"]
     prop := ``Props.Phase7.CountDownLatch.cdlAwaitCompletes
@@ -1292,7 +1282,7 @@ def registry : List Entry := [
     status := .refuted
     thm := some ``Proofs.Phase8.TimeoutUncancelable.timeoutToUncancelableNoFallback_refuted
     bug := some "bugs/CE-0143.yaml"
-    note := "Phase 8, batch 8.7, track N2 (Scaladoc IO.scala:843 'If the source in uncancelable, \
+    note := "Phase 8, batch 8.7, track N2 (Scaladoc IO.scala:840 'If the source in uncancelable, \
       fallback will never be evaluated'; IO.scala:807 for timeout = timeoutTo with the \
       TimeoutException fallback). Harness namespace 152: Ref 0 = token, fallback = token.set(1) \
       (fallback code = the token handle, so user code cannot name it); source = \
@@ -1315,7 +1305,66 @@ def registry : List Entry := [
       TestControl): 17,249 runs with d > 0, 0 violations; wrong timeoutTo breaks 4,144. Limit: \
       model time moves only when nothing is ready (virtual time); with real time a source fiber \
       that waits in a busy pool longer than d can also be canceled before its first run (not \
-      observed). Open." },
+      observed). Open. Batch 8.8, track N3 (review batch 27 C2: the first form, token 0 only, \
+      was HOLLOW: an always-error or never-run-the-source timeoutTo met it): restated with the \
+      other half of the Scaladoc, IO.scala:833-835 'will return the source's outcome'. \
+      Conclusion: token 0 and SourceOutcome: if the run ends with a root result (done or \
+      blocked), the source alone (rootSrc k = IO.ref(0).flatMap(_ => IO.uncancelable(k)), same \
+      environment) has a run with the same summary up to the names of runtime objects (resultKey: \
+      handle ids in a result value erased; the timeoutTo run allocates two more fibers). Not \
+      compared: emitted values, Ref cells and reports (escaped fibers of body can run between the \
+      end of the source fiber and the end of the root, only with timeoutTo: an observation-cut \
+      artifact), fatal, uncaught and aborted summaries (an escaped fiber's fatal error). \
+      Satisfiable: pos_satisfiable'. Wrong functions (kernel, all hypotheses hold with the wrong \
+      closure semantics, input body IO.pure(7), d = 1, FIFO): errCall (always error 77), \
+      unitCall (never runs the source), neverCall (never returns) break SourceOutcome \
+      (errCall_breaks, unitCall_breaks, neverCall_breaks; src7_summary: every run of the source \
+      alone ends Succeeded(7), all fuel and pick lists); wrongCall (no f.cancel *> f.join) breaks \
+      the token part (wrong_breaks). Smoke: see the track N3 note \
+      (raw/project-decisions/2026-12-15-phase8-track-n3-notes.md). Not proven: a proof needs a \
+      simulation between the source fiber inside racePair and the source as the root, for every \
+      body (any number of fibers, timers), over all pick lists; no lemma of this project covers a \
+      body with fibers. A proof would hold for virtual time only (see the limit above); CE-0143 \
+      stays the record for the real runtime. Batch 8.9, track N4 (review batch 28 C2: an \
+      always-fatal timeoutTo met the statement, SourceOutcome does not compare fatal and uncaught \
+      summaries): third conjunct PlainInput env body -> isFatalOrUncaught o.summary = false \
+      (PlainInput: the body and every program that user code returns have no fatal Error, no \
+      Local and no library closure except the body of IO.never; no user call throws a fatal \
+      error). Satisfiable: pos_satisfiable' (pos_plain). Wrong functions (kernel): fatalCall \
+      (always throws fatal 78) and uncaughtCall (a Local whose function throws) end fatal / \
+      uncaught on a plain input (fatalCall_breaks, uncaughtCall_breaks). tosmoke 200000 0 and \
+      100000 7000000: 225,123 plain runs with d > 0, 0 fatal or uncaught; the always-fatal and \
+      uncaught timeoutTo break all 225,123. Open." },
+  { id := "core.IOLocal.update.errorValue"
+    rows := ["core.IOLocal.update", "core.IOLocal.apply", "core.IOLocal.IOLocalImpl.getOrDefault",
+      "core.IOLocal.IOLocalImpl.set"]
+    prop := ``Props.Phase8.IOLocalThrow.updateErrorValue
+    status := .refuted
+    thm := some ``Proofs.Phase8.IOLocalThrow.updateErrorValue_refuted
+    bug := some "bugs/CE-0144.yaml"
+    note := "Phase 8, batch 8.9, track N4 (twin Ref#update, SyncRef.scala:65-72: an exception of f \
+      is the error of the IO; invariant: user-code exceptions become Errored, IOFiber.scala:280-286). \
+      Mirror Model/IOLocal.lean (namespace 154; IOLocal.scala:152-209, :285, :302-309; Local, \
+      IOFiber.scala:1058-1063, no try). Root IOLocal(d).flatMap(k), k = l => l.update(f) (OpK), \
+      HEnv = the mirror. All d, pure f (returns w: Succeeded(()); throws non-fatal e: Errored(e)), \
+      all fuel and pick lists. Refuted 2026-12-15 (CE-0144): d = 3, f throws UserError(5), FIFO, \
+      fuel 100 (decide +kernel): the run stops uncaught UserError(5). Fixed twin fixedOp \
+      (get.map(f).flatMap(set)): Errored; wrong functions (always error, never call f, always \
+      fatal, always cancel) refuted (wrong_err, wrong_skip, wrong_fatal, wrong_cancel). Difftest: \
+      IOLocal parts (tpl_local), see wiki/cats-effect/iolocal-model.md. Reproduced on v3.7.1 and \
+      series/3.x (attempt, guarantee, timeout hang)." },
+  { id := "core.IOLocal.modify.errorValue"
+    rows := ["core.IOLocal.modify", "core.IOLocal.apply", "core.IOLocal.IOLocalImpl.getOrDefault",
+      "core.IOLocal.IOLocalImpl.set"]
+    prop := ``Props.Phase8.IOLocalThrow.modifyErrorValue
+    status := .refuted
+    thm := some ``Proofs.Phase8.IOLocalThrow.modifyErrorValue_refuted
+    bug := some "bugs/CE-0144.yaml"
+    note := "Phase 8, batch 8.9, track N4: the statement of core.IOLocal.update.errorValue for \
+      modify (IOLocal.scala:179-183; twin Ref#modify, SyncRef.scala:86-95): f returns (a2, b): \
+      Succeeded(b); f throws non-fatal e: Errored(e). Refuted 2026-12-15 (CE-0144) on the same \
+      input (uncaught UserError(5)). Fixed twin: Errored; the returning case (f = (7, 8)): \
+      Succeeded(8) for the mirror and the twin (kernel runs)." },
   { id := "core.IO.guaranteeCase.unitBracketCase"
     rows := ["core.IO.guaranteeCase", "core.IO.bracketCase"]
     prop := ``Props.Phase8.GuaranteeCaseBracket.guaranteeCaseIsUnitBracketCase
@@ -1331,7 +1380,97 @@ def registry : List Entry := [
       Real library (spikes/guaranteecase-bracket, TestControl, outside cancel): 21,500 pairs equal, \
       0 different; wrong rel detected. Model: lake exe twinsmoke 300 0 3 guaranteeCaseIsUnitBracketCase, exact \
       sets up to 3000 states: 284 equal, 0 different, 16 inconclusive; wrong rel 17 different of 30. Open: needs a simulation proof over \
-      Step/SchedP (different closures and step counts)." }
+      Step/SchedP (different closures and step counts)." },
+  { id := "core.IO.guarantee.unitBracket"
+    rows := ["core.IO.guarantee", "core.IO.bracket"]
+    prop := ``Props.Phase8.GuaranteeBracket.guaranteeIsUnitBracket
+    status := .«open»
+    note := "Phase 8, batch 8.8, track N3, candidate G1 (Scaladoc IO.scala:490: io.guarantee(f) <-> \
+      IO.unit.bracket(_ => io)(_ => f), 'This equivalence always holds'; twin of \
+      core.IO.guaranteeCase.unitBracketCase). IOEqv (EqvP) of guaranteeIO (IO.scala:496-501) and \
+      bracketIO (IO.scala:338-339 -> bracketCase :370-371 -> IO.bracketFull :1826-1830), all \
+      LibEnv, io, f; use = _ => io, rel = _ => f (constProg); WellFormed of io, f and the left \
+      side; use and rel user closures (UserFnOK). WellFormed of the right side is never true \
+      (decision 58), so it is not a hypothesis. Satisfiable (decision 53): \
+      Proofs.Phase8.GuaranteeBracket.guaranteeIsUnitBracket_satisfiable (both exact sets \
+      {Errored(E2), out [3]}). Wrong functions (kernel): rel = _ => IO.unit (wrongRel_differs) and \
+      a guarantee that never runs f (wrongGuarantee_differs) give {Errored(E2), out []}. Smoke: \
+      lake exe twinsmoke ... guaranteeIsUnitBracket and spikes/guarantee-bracket (TestControl, \
+      outside cancel); counts in the track N3 note \
+      (raw/project-decisions/2026-12-15-phase8-track-n3-notes.md). Open: needs a simulation proof \
+      over Step/SchedP (different closures and step counts), as the guaranteeCase twin." },
+  { id := "core.IODeferred.completeOnceWakesAll"
+    rows := ["core.IODeferred.complete", "core.IODeferred.get", "core.IO.deferred"]
+    prop := ``Props.Phase8.DeferredOnce.deferredCompleteOnceWakesAll
+    status := .«open»
+    note := "Phase 8, batch 8.8, track N3, candidate D1 (Scaladoc Deferred.scala:33-41 and \
+      DeferredSink#complete :246-249: completed exactly once; complete on an empty Deferred sets \
+      a, notifies any and all readers blocked on get, returns true; on a completed one returns \
+      false; get returns the content). IODeferred mirror: the runtime closures deferredDefer .. \
+      deferredComplete (Model/Step.lean, IODeferred.scala:21-80), difftest ops deferredNew, \
+      deferredGet, deferredComplete (Phase 6; difftest/cases/deferred.jsonl kills the \
+      two-waiters mutant). Harness namespace 153 (no user code; the values are data): one \
+      Deferred, a script of getter (optionally canceled by the root after all starts) and \
+      completer v actions, each in a started fiber, then the root cancels the flagged getters \
+      and joins all in script order. Claim for every DEnv environment, every script with a \
+      completer, all fuel and pick lists: Succeeded(()) (no get waits forever: no lost \
+      wake-up), exactly one complete returns true, every get returns the winner's value. \
+      Satisfiable: Proofs.Phase8.DeferredOnce.deferredOnce_satisfiable (FIFO, a get that waits \
+      and is woken, a canceled getter, a losing complete). Wrong functions (kernel; DEnv' holds \
+      for each): getNever (lost wake-up: blocked), completeTrue (two winners), getZero (value \
+      without a winner): getNever_breaks, completeTrue_breaks, getZero_breaks. Smoke: lake exe \
+      dsmoke; real library (spikes/deferred-once: IODeferred and the AsyncDeferred twin, \
+      TestControl and the default runtime); counts in the track N3 note \
+      (raw/project-decisions/2026-12-15-phase8-track-n3-notes.md). The AsyncDeferred twin \
+      (Deferred.scala:90-190) has no Lean mirror (real-library check only). Open: a proof needs \
+      a MultiFiber.Spec instance for a script of any length (start, cancel, join protocol and \
+      the Deferred callback list)." },
+  { id := "kernel.Resource.allocated.releaseOnError"
+    rows := ["kernel.Resource.allocated", "kernel.Resource.allocatedCase", "kernel.Resource.make",
+      "kernel.Resource.flatMap"]
+    prop := ``Props.Phase8.ResourceThrow.allocatedReleasesOnError
+    status := .refuted
+    thm := some ``Proofs.Phase8.ResourceThrow.allocatedReleasesOnError_refuted
+    bug := some "bugs/CE-0145.yaml"
+    note := "Phase 8, batch 8.10, track N5 (Scaladoc of allocated, Resource.scala:533-549: 'If the \
+      outer F fails or is interrupted, allocated guarantees that the finalizers will be called'; \
+      twin fold/use, Resource.scala:156-196, which calls head(a) inside F.bracketFull; \
+      MonadCancel.scala:451-452). Mirrors Model/Resource.lean (allocatedCase, Clo.allocK: \
+      Resource.scala:485-513) and Model/ResourceUse.lean (allocatedIO, Resource.scala:550-552). \
+      Resource make(acquire)(release).flatMap(f), root allocated; all REnv with acquire = \
+      IO.pure(v) and release(v) = IO.delay(g), g emits t (EmitRelease); all fuel and pick lists: \
+      f returns Resource.pure(w): Succeeded((w, _)) and no output; f throws non-fatal e: \
+      Errored(e) and output [t]. Refuted 2026-12-15 (CE-0145): f throws UserError(5), FIFO, fuel \
+      100 (decide +kernel): Errored(UserError(5)), no output (head(b) runs before onCancel/onError \
+      exist, Resource.scala:507-510). Fixed twin (PR #4630, allocatedCaseFixed): both cases hold \
+      on the witness (fixed_throw_run, fixed_ret_run); mirror returning case holds \
+      (mirror_ret_run); wrong functions (always error, always cancel, never call f) refuted. \
+      Difftest: rThrow node (rFlatMap.k), tpl_resThrow; see wiki/cats-effect/resource-use-both-model.md. \
+      Reproduced on v3.7.1 and series/3.x (allocated, map, Resource#attempt, Hotswap#swap); not \
+      on series/3.7.x (PR #4630)." },
+  { id := "kernel.Resource.guaranteeCase.releaseOnFinError"
+    rows := ["kernel.Resource.guaranteeCase", "kernel.ResourceMonadCancel.guaranteeCase",
+      "kernel.Resource.applyFull", "kernel.Resource.use_"]
+    prop := ``Props.Phase8.ResourceGuaranteeCase.guaranteeCaseReleasesOnFinError
+    status := .refuted
+    thm := some ``Proofs.Phase8.ResourceGuaranteeCase.guaranteeCaseReleasesOnFinError_refuted
+    bug := some "bugs/CE-0146.yaml"
+    note := "Phase 8, batch 8.11, track N6 (CE-0145 follow-up; twin: the handler of \
+      Resource.scala:599-601 releases when fin returns Resource.raiseError(e), not when fin throws; \
+      invariant: use releases on error, Resource.scala:198-199). Mirrors \
+      Model/ResourceGuarantee.lean (GLam.alloc, pfCall: Resource.scala:593-608) over \
+      Bracket.guaranteeCaseIO (IO.scala:523-530) and ResourceUse (allocatedCase, use_). Resource \
+      make(acquire)(release).guaranteeCase(fin), root use_; all REnv with acquire = IO.pure(v), \
+      release(v) = IO.delay(g), g emits t (EmitRelease), fin(Canceled) = Resource.unit; all fuel \
+      and pick lists: fin(Succeeded) = Resource.unit: Succeeded(()) and output [t]; fin(Succeeded) \
+      throws non-fatal e: Errored(e) and output [t]. Refuted 2026-12-15 (CE-0146): fin throws \
+      UserError(5) for Succeeded, FIFO, fuel 200 (decide +kernel): Errored(UserError(5)), no output \
+      (fin(...).use_ is the receiver of handleErrorWith, Resource.scala:599). Mirror returning \
+      case and raiseError twin hold (mirror_ret_run, mirror_raise_run); fixed twin \
+      (F.unit >> fin(...).use_, GLam.allocFixed) meets both cases (fixed_throw_run, \
+      fixed_ret_run); wrong functions (always error, always cancel, never call fin) refuted. \
+      Difftest: rGuaranteeCase node; see wiki/cats-effect/resource-use-both-model.md. Reproduced \
+      on v3.7.1, series/3.x and series/3.7.x (use_, allocated, MonadCancel[Resource])." }
 ]
 
 end CatsEffectInLean

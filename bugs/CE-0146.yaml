@@ -1,0 +1,116 @@
+id: CE-0146
+title: "Resource#guaranteeCase does not release the acquired resource when the finalizer function throws for Succeeded, also under use"
+status: draft  # found in Phase 8 batch 8.11, track N6 (2026-12-15): CE-0145 follow-up; refuted in Lean; reproduced on v3.7.1, series/3.x and series/3.7.x
+priority: low
+kind: resource-leak
+area: kernel
+files:
+  - kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala:593-608  # Resource#guaranteeCase
+  - kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala:598-601  # case Succeeded: fin(...).use_ is the receiver of .handleErrorWith { e => release ... }
+  - kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala:1447-1449  # ResourceMonadCancel#guaranteeCase delegates to it
+  - core/shared/src/main/scala/cats/effect/IO.scala:523-530  # IO#guaranteeCase: pf(Outcome.succeeded(..)) runs in flatTap (:529)
+  - kernel/shared/src/main/scala/cats/effect/kernel/MonadCancel.scala:449-454  # bracketFull: "we need to lazily evaluate `use` so that uncaught exceptions are caught"
+functions:
+  - Resource#guaranteeCase, ResourceMonadCancel#guaranteeCase (MonadCancel[Resource[F, *], Throwable].guaranteeCase and its syntax)
+summary: >
+  `Resource#guaranteeCase(fin)` is `Resource.applyFull(poll => poll(this.allocatedCase)
+  .guaranteeCase { case Outcome.Succeeded(ft) => fin(Outcome.Succeeded(Resource.eval(ft.map(_._1))))
+  .use_.handleErrorWith { e => ft.flatMap(_._2(ExitCase.Errored(e))).handleError(_ => ()) >>
+  F.raiseError(e) }; ... })`. The handler releases the acquired resource when the finalizer
+  resource for `Succeeded` fails. But `fin(...)` and `.use_` are evaluated as the receiver of
+  `.handleErrorWith`, before the handler exists. If `fin` throws a non-fatal exception for
+  `Succeeded` (or its result has a leading `Pure` chain whose function throws, which `use_` runs
+  at once), the throw leaves the `flatTap` function of `IO#guaranteeCase`. The run loop makes it
+  the error, but the release (`_._2(ExitCase.Errored(e))`) never runs. The `Allocate` of
+  `applyFull` fails, so `use`, `use_`, `allocated` and every other interpreter have nothing to
+  release: the resource leaks, also under `use` (unlike CE-0145). A `fin` that returns
+  `Resource.raiseError(e)` is caught by the handler and releases.
+likelihood: >
+  Low. It needs a `fin` that throws when it is called with `Outcome.Succeeded`, not one that
+  returns a failing `Resource`. Examples: a pattern-matching function that does not handle
+  `Succeeded` (`{ case Outcome.Errored(e) => ...; case Outcome.Canceled() => ... }`; the compiler
+  warns about the missing case), a side effect outside `F` (logging, metrics) in the body of
+  `fin`, or a constructor that validates. `fin(Outcome.Canceled())` is called on every run when
+  `IO#guaranteeCase` builds its program (IO.scala:525), so a `fin` that throws for every outcome
+  fails every run at once and is found in tests; only a throw for `Succeeded` alone is silent. The
+  leak is silent (only the error is seen). `Resource#guaranteeCase` is less common than
+  `allocated` or `use`; it is also reached through `MonadCancel[Resource[F, *], Throwable]` in
+  generic code (`guaranteeCase`, and syntax on `Resource`).
+maybe_intended: >
+  Unlikely. The code has a handler for exactly this failure (release with
+  `ExitCase.Errored(e)`, then raise `e`), and the same failure written as
+  `Resource.raiseError(e)` releases. `MonadCancel#bracketFull` (MonadCancel.scala:451-452) defers
+  its user call for this reason: "we need to lazily evaluate `use` so that uncaught exceptions are
+  caught within the effect runtime, otherwise we'll throw here and the error handler will never
+  be registered". The kernel default `MonadCancel#guaranteeCase` calls `fin` inside `flatTap`;
+  with `allocatedCase` fixed by PR #4630 (series/3.7.x) the derived default releases on the same
+  input, but the `Resource` override does not (spikes/n6-probe, G5 against G1).
+reproducer: reproducers/CE-0146/Repro.scala
+output:
+  # scripts/run_reproducers.sh CE-0146 (scala-cli), 2026-12-15
+  v3.7.1: |
+    (A) fin throws, use_:                        Left(Boom), released = false
+    (B) fin throws, allocated:                   Left(Boom), released = false
+    (C) fin throws, MonadCancel[Resource], use_: Left(Boom), released = false
+    (T1) twin fin raises, use_:                  Left(Boom), released = true
+    (T2) twin fixed copy, fin throws, use_:      Left(Boom), released = true
+    REPRODUCED CE-0146
+  # series/3.x = 3.7.1-89-de84c01 (publishLocal snapshot of origin/series/3.x de84c01f76;
+  # origin/series/3.x head afba151302 differs in kernel only in Async.scala and
+  # GenSpawnInstances.scala, not in Resource.scala or IO#guaranteeCase)
+  series/3.x: |
+    (A) fin throws, use_:                        Left(Boom), released = false
+    (B) fin throws, allocated:                   Left(Boom), released = false
+    (C) fin throws, MonadCancel[Resource], use_: Left(Boom), released = false
+    (T1) twin fin raises, use_:                  Left(Boom), released = true
+    (T2) twin fixed copy, fin throws, use_:      Left(Boom), released = true
+    REPRODUCED CE-0146
+  # series/3.7.x = 3.7.1-15-2f94201 (publishLocal snapshot with PR #4630; origin/series/3.7.x head
+  # 518f1bd085 differs only in IO#timeoutTo and GenTemporal.scala). PR #4630 fixes CE-0145, not this.
+  series/3.7.x: |
+    (A) fin throws, use_:                        Left(Boom), released = false
+    (B) fin throws, allocated:                   Left(Boom), released = false
+    (C) fin throws, MonadCancel[Resource], use_: Left(Boom), released = false
+    (T1) twin fin raises, use_:                  Left(Boom), released = true
+    (T2) twin fixed copy, fin throws, use_:      Left(Boom), released = true
+    REPRODUCED CE-0146
+expected: |
+  (A)-(C) give Left(Boom) and released = true, like the twins T1 and T2. The last line is then
+  NOT REPRODUCED CE-0146.
+promised_by:
+  - "Twin in the same method: the handler of Resource.scala:599-601 releases the acquired resource with ExitCase.Errored(e) when the finalizer resource for Succeeded fails; it does so when fin returns Resource.raiseError(e) (T1), not when fin throws."
+  - "Scaladoc of use (Resource.scala:198-199): 'The resource is released as soon as the resulting `F[B]` is completed, whether normally or as a raised error.' (A) is use_ of a resource built by make."
+  - "MonadCancel#bracketFull (MonadCancel.scala:451-452) defers the user call so that 'uncaught exceptions are caught within the effect runtime, otherwise we'll throw here and the error handler will never be registered'."
+cause: >
+  Resource.scala:599 evaluates `fin(Outcome.Succeeded(...)).use_` as the receiver of
+  `.handleErrorWith`. The receiver is evaluated before the handler is attached, so a throw of
+  `fin` (or of a `Bind` function that `use_` runs at once) leaves the `flatTap` function of
+  `IO#guaranteeCase` (IO.scala:529) without the release. This is a separate site from CE-0145
+  (Resource.scala:508, `allocatedCase`): PR #4630 removes CE-0145 and leaves this one.
+possible_fix: >
+  Defer the user call so that it runs inside the handler: `(F.unit >> fin(Outcome.Succeeded(...))
+  .use_).handleErrorWith { ... }` or `F.defer(fin(...).use_).handleErrorWith { ... }` at :599.
+  The Errored and Canceled branches need no change for the leak (allocatedCase has already
+  released in those cases), but the same deferral there keeps the error of `fin` in `F`. The Lean
+  fixed twin (`Model/ResourceGuarantee.lean`, `GLam.allocFixed`, `pfFixed`) and the Scala copy
+  (T2) release on the same input.
+duplicates:
+  upstream: []
+  related:
+    - "CE-0145 (this repository): the same pattern (a user call as a strict argument before the handler) at Resource.scala:508; different site and fix; PR #4630 fixes CE-0145 only"
+    - "typelevel/cats-effect PR #2107 (merged 2021): 'Fix MonadCancel#guaranteeCase for transformers and harden with new laws' (kernel default; not the Resource override)"
+    - "typelevel/cats-effect PR #4671 (merged): 'Update documentation for MonadCancel's guarantee and guaranteeCase' (documentation only)"
+  queries:
+    - "gh search issues --repo typelevel/cats-effect (2026-12-15): 'Resource guaranteeCase', 'guaranteeCase finalizer throws', 'guaranteeCase leak', 'Resource guaranteeCase release', 'guaranteeCase exception', 'Resource guaranteeCase finalizer', 'Resource finalizer throws release': 0 results"
+    - "gh search prs --repo typelevel/cats-effect (2026-12-15): 'Resource guaranteeCase': 0 results; 'guaranteeCase': 28 results, titles read, none about Resource#guaranteeCase or a throwing fin"
+    - "git log -S'.use_.handleErrorWith' (v3.7.1, Resource.scala): the code dates from 2020-2021 (6cebf07465, ff308d39c7, 4d4d8bf80e, 0495dc43a5)"
+lean:
+  property: CatsEffectInLean.Props.Phase8.ResourceGuaranteeCase.guaranteeCaseReleasesOnFinError
+  theorem: CatsEffectInLean.Proofs.Phase8.ResourceGuaranteeCase.guaranteeCaseReleasesOnFinError_refuted
+  registry: CatsEffectInLean/Registry.lean (kernel.Resource.guaranteeCase.releaseOnFinError, refuted)
+  run: "Proofs/Phase8/ResourceGuaranteeCase.lean: make(IO.pure(1))(_ => IO.delay(emit 101)).guaranteeCase(fin), fin throws UserError(5) for Succeeded and is Resource.unit otherwise, root use_ (useAllocRoot); one fiber, FIFO, fuel 200, kernel: Errored(UserError(5)), no output (the release never ran)."
+  fixed_twin: "GLam.allocFixed (case Succeeded = (F.unit >> fin(...).use_).handleErrorWith {...}): Errored(UserError(5)) and output [101]; with fin = Resource.unit: Succeeded(()) and output [101] (kernel runs)."
+  wrong_functions: "wrong_err, wrong_cancel, wrong_skip: an implementation that always raises, always cancels, or never calls fin does not meet the statement (each refuted, kernel)."
+  ordinary_inputs: "The trigger (a fin that throws for Succeeded) is user code with a plain mistake; for a fin that never throws, the returning case of the statement holds on the witness (mirror_ret_run) and the raiseError twin releases (mirror_raise_run)."
+  difftest: "Resource node rGuaranteeCase(res, succ, other) (rThrow allowed at the top of succ/other); generator tpl_resGc (off by default, opcount.py --set tpl_resGc=3.4). Seeds 181-184, 57,500 cases, all agree (rGuaranteeCase in 50,734). Fixed cases difftest/cases/resgc.jsonl: the real library leaks on every sthrow case, as the model. Mutation (fixed twin in Translate): 22 mismatches."
+  found_by: "Phase 8 batch 8.11 (track N6), CE-0145 follow-up: every Resource and std site that calls user code between the acquire and the attach of a release handler (raw/project-decisions/2026-12-15-phase8-track-n6-notes.md); probe spikes/n6-probe/Probe.scala on v3.7.1, series/3.x, series/3.7.x."

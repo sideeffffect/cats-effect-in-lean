@@ -6,6 +6,8 @@ import CatsEffectInLean.Model.ParTraverseFixed
 import CatsEffectInLean.Proofs.Phase8.ParTraverseFinalizersFixed
 import CatsEffectInLean.Proofs.Phase8.GuaranteeCaseBracketWitness
 import CatsEffectInLean.Proofs.Phase8.QueueDec
+import CatsEffectInLean.Proofs.Phase8.QueueDecA
+import CatsEffectInLean.Proofs.Phase8.QueueSpecSteps
 import CatsEffectInLean.Model.Val
 import CatsEffectInLean.Model.Syntax
 import CatsEffectInLean.Model.Fiber
@@ -40,6 +42,7 @@ import CatsEffectInLean.Model.ResourceExamples
 import CatsEffectInLean.Props.Calibration.ResourceEval
 import CatsEffectInLean.Proofs.Calibration.ResourceEval
 import CatsEffectInLean.Model.ResourceFixed
+import CatsEffectInLean.Model.ResourceGuarantee
 import CatsEffectInLean.Proofs.Calibration.ResourceEvalFixedFamily
 import CatsEffectInLean.Model.Codec
 import CatsEffectInLean.Model.WellFormed
@@ -84,6 +87,7 @@ import CatsEffectInLean.Std.QueueFactory
 import CatsEffectInLean.Props.Phase7.Queue
 import CatsEffectInLean.Model.Semaphore
 import CatsEffectInLean.Model.Mutex
+import CatsEffectInLean.Model.IOLocal
 import CatsEffectInLean.Props.Phase7.Semaphore
 import CatsEffectInLean.Proofs.Phase7.SemaphoreCount
 import CatsEffectInLean.Proofs.Phase7.SemaphoreCountFixedDefs

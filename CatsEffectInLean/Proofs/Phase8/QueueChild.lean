@@ -314,34 +314,109 @@ theorem tryOffer_full_circular (o : Nat) (cap : Nat) (hq : QueueDec.DecQ o .circ
       (cB o rt cbs fs (hEv h (ev evTryOffered 0 (.pair x (.bool true)))) (q ++ [x]) n rest) :=
   tryOffer_full_circular_aux o cap hq rt cbs fs h a q n hn _ (st_ofVal_stQ (a :: q) n) x rest
 
-/-! ## Blocking ops: the child suspends, nothing enqueued -/
+/-! ## Blocking ops: the child suspends, nothing enqueued
+
+The end states are exact (review batch 27, N6): every field of the fiber entry and of the heap.
+The child registers itself in the queue state (`takers` or `offerers` hold the new `Deferred`
+cell `d = h.deferreds.length`), allocates one cont cell (`c = h.conts.length`, state `waiting`,
+fiber 1) and one callback handle (`h.handles`, on the `Deferred` cell), and suspends with the
+finalizers of `Deferred.get` (`IODeferred`) and of the queue cleanup on its stack. -/
+
+/-- The finalizers of a child suspended in `Deferred.get` on cell `d` (cont cell `c`, handle
+`hd`), under the queue cleanup closure `cl`. -/
+def blockedFins (c d hd : Nat) (cl : QueueConcurrent.QC) : List IO :=
+  [IO.delay (Fn.rt (RtFn.monitorDeregister c)),
+   IO.delay (Fn.rt (RtFn.contGetFin c)),
+   (IO.delay (Fn.rt (RtFn.deferredClear d hd))).evalOn 0,
+   ((IO.delay cl.fn).flatMap QueueConcurrent.QC.flattenK.fn).evalOn 0]
+
+/-- The heap after a blocking op: the queue state `sv`, one more event list `out`, the cont cell
+`c = h.conts.length` in state `waiting` (fiber 1), one handle, the `Deferred` cell
+`d = h.deferreds.length` with the callback `(h.handles, c)`. Ready list unchanged. -/
+def hBlocked (h : Heap) (sv : Val) (out : List Val) : Heap :=
+  { h with
+    refs := [sv],
+    conts := (h.conts ++ ([{ fiber := 1, wasFinalizing := false }] : List ContState)).set h.conts.length
+      ({ fiber := 1, value := ContVal.waiting, wasFinalizing := false } : ContState),
+    handles := h.handles + 1, out := out,
+    deferreds := (h.deferreds ++ ([{ }] : List DeferredCell)).set h.deferreds.length
+      ({ callbacks := [(h.handles, h.conts.length)] } : DeferredCell) }
+
+/-- The child entry suspended in a blocking op (`os`: object stack, `cl`: queue cleanup, `ks`:
+continuation stack). -/
+def childBlocked (rt : ResumeTag) (cbs : List (Nat × OutcomeCb)) (h : Heap) (os : List ObjEntry)
+    (cl : QueueConcurrent.QC) (ks : List ContK) : Fiber CounterMask :=
+  { id := 1, objectState := os,
+    finalizers := blockedFins h.conts.length h.deferreds.length h.handles cl,
+    callbacks := cbs, resumeTag := rt, resumeIO := none, conts := ks, mask := {}, suspended := true }
+
+/-- The exact end state of `take` on an empty queue. -/
+def takeBlocked (o : Nat) (rt : ResumeTag) (cbs : List (Nat × OutcomeCb)) (fs : List (Fiber CounterMask))
+    (h : Heap) (n : Nat) (rest : List Val) : SingleFiber.LState CounterMask :=
+  ({ fib := childBlocked rt cbs h
+        [.fn (QueueConcurrent.QC.thenD (QueueConcurrent.dTakeAgain o 1 1)).fn, .fn (QH.recK 0 evTook).fn,
+          .fn (QH.next o 0 (listV rest)).fn]
+        (.cleanupTake o h.deferreds.length)
+        [.onCancelK, .onCancelK, .unmaskK, .onCancelK, .uncancelableK, .unmaskK, .onCancelK, .flatMapK,
+          .uncancelableK, .unmaskK, .mapK, .uncancelableK, .flatMapK, .runTerminusK],
+     heap := hBlocked h
+        (QueueConcurrent.St.toVal { queue := [], size := n, takers := [h.deferreds.length], offerers := [] })
+        h.out,
+     fibers := fs }, .endFiber)
+
+/-- The exact end state of `offer x` on a full bounded queue. -/
+def offerBlocked (o : Nat) (rt : ResumeTag) (cbs : List (Nat × OutcomeCb)) (fs : List (Fiber CounterMask))
+    (h : Heap) (q : List Val) (n : Nat) (x : Val) (rest : List Val) : SingleFiber.LState CounterMask :=
+  ({ fib := childBlocked rt cbs h
+        [.fn (QueueConcurrent.QC.thenD (QueueConcurrent.dOfferAgain o x 1 1)).fn,
+          .fn (QH.recC 0 evOffered x).fn, .fn (QH.next o 0 (listV rest)).fn]
+        (.cleanupOffer o h.deferreds.length)
+        [.onCancelK, .onCancelK, .unmaskK, .onCancelK, .uncancelableK, .unmaskK, .flatMapK, .onCancelK,
+          .uncancelableK, .unmaskK, .mapK, .uncancelableK, .flatMapK, .runTerminusK],
+     heap := hBlocked h
+        (QueueConcurrent.St.toVal { queue := q, size := n, takers := [], offerers := [h.deferreds.length] })
+        (ev evOfferStart 0 x :: h.out),
+     fibers := fs }, .endFiber)
 
 /-- `offer x` on a full bounded queue: the child suspends on its offerer `Deferred`
-(`Q:524-538`) with `offerStart` recorded; it does not enqueue a task. -/
+(`Q:524-538`) with `offerStart` recorded; it does not enqueue a task. Exact end state. -/
 theorem offer_full_bounded_blocks (o : Nat) (cap : Nat) (hq : QueueDec.DecQ o .bounded cap 0)
     (rt : ResumeTag) (cbs : List (Nat × OutcomeCb)) (fs : List (Fiber CounterMask)) (h : Heap)
     (q : List Val) (n : Nat) (hn : ¬ n < cap) (x : Val) (rest : List Val) :
-    ∃ T, MChain {} counterMaskModel (envOfG qG) (cB o rt cbs fs h q n (Op.toVal (.offer x) :: rest)) T ∧
-      T.2 = .endFiber ∧ T.1.fib.suspended = true ∧ T.1.fib.outcome = none ∧
-      T.1.heap.out = ev evOfferStart 0 x :: h.out ∧ T.1.heap.ready = h.ready ∧
-      T.1.heap.broken = h.broken ∧ T.1.fibers = fs ∧ T.1.fib.id = 1 := by
+    MChain {} counterMaskModel (envOfG qG) (cB o rt cbs fs h q n (Op.toVal (.offer x) :: rest))
+      (offerBlocked o rt cbs fs h q n x rest) := by
   obtain ⟨ho, hf⟩ := hq
-  refine ⟨?T, ?c, ?e⟩
+  refine chain_eq (T := ?T) ?c ?e
   case c => unfold cB childF stQ; msym_run_q 40
-  case e => exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  case e => cases rest <;> rfl
 
 /-- `take` on an empty queue: the child suspends on its taker `Deferred` (`Q:448-467`); no
-event, no task enqueued. -/
+event, no task enqueued. Exact end state. -/
 theorem take_empty_blocks (o : Nat) (k : QueueConcurrent.Kind) (cap : Nat) (hq : QueueDec.DecQ o k cap 0)
     (rt : ResumeTag) (cbs : List (Nat × OutcomeCb)) (fs : List (Fiber CounterMask)) (h : Heap)
     (n : Nat) (rest : List Val) :
-    ∃ T, MChain {} counterMaskModel (envOfG qG) (cB o rt cbs fs h [] n (Op.toVal .take :: rest)) T ∧
-      T.2 = .endFiber ∧ T.1.fib.suspended = true ∧ T.1.fib.outcome = none ∧
-      T.1.heap.out = h.out ∧ T.1.heap.ready = h.ready ∧
-      T.1.heap.broken = h.broken ∧ T.1.fibers = fs ∧ T.1.fib.id = 1 := by
+    MChain {} counterMaskModel (envOfG qG) (cB o rt cbs fs h [] n (Op.toVal .take :: rest))
+      (takeBlocked o rt cbs fs h n rest) := by
   obtain ⟨ho, hf⟩ := hq
-  refine ⟨?T, ?c, ?e⟩
+  refine chain_eq (T := ?T) ?c ?e
   case c => unfold cB childF stQ; msym_run_q 40
-  case e => exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  case e => cases rest <;> rfl
+
+/-- The facts that the old statements gave (8 fields), from the exact end state. -/
+theorem takeBlocked_facts (o : Nat) (rt : ResumeTag) (cbs : List (Nat × OutcomeCb))
+    (fs : List (Fiber CounterMask)) (h : Heap) (n : Nat) (rest : List Val) :
+    let T := takeBlocked o rt cbs fs h n rest
+    T.2 = .endFiber ∧ T.1.fib.suspended = true ∧ T.1.fib.outcome = none ∧
+      T.1.heap.out = h.out ∧ T.1.heap.ready = h.ready ∧
+      T.1.heap.broken = h.broken ∧ T.1.fibers = fs ∧ T.1.fib.id = 1 :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+theorem offerBlocked_facts (o : Nat) (rt : ResumeTag) (cbs : List (Nat × OutcomeCb))
+    (fs : List (Fiber CounterMask)) (h : Heap) (q : List Val) (n : Nat) (x : Val) (rest : List Val) :
+    let T := offerBlocked o rt cbs fs h q n x rest
+    T.2 = .endFiber ∧ T.1.fib.suspended = true ∧ T.1.fib.outcome = none ∧
+      T.1.heap.out = ev evOfferStart 0 x :: h.out ∧ T.1.heap.ready = h.ready ∧
+      T.1.heap.broken = h.broken ∧ T.1.fibers = fs ∧ T.1.fib.id = 1 :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 end CatsEffectInLean.Proofs.Phase8.QueueChild

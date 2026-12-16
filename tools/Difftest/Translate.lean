@@ -7,6 +7,7 @@ import CatsEffectInLean.Model.Bracket
 import CatsEffectInLean.Model.ParTraverse
 import CatsEffectInLean.Model.Memoize
 import CatsEffectInLean.Model.ResourceUse
+import CatsEffectInLean.Model.ResourceGuarantee
 import CatsEffectInLean.Std.Queue
 import CatsEffectInLean.Std.QueueFactory
 import CatsEffectInLean.Model.Mutex
@@ -18,6 +19,7 @@ import CatsEffectInLean.Std.Dispatcher
 import CatsEffectInLean.Std.Hotswap
 import CatsEffectInLean.Std.PQueue
 import CatsEffectInLean.Std.MapRef
+import CatsEffectInLean.Model.IOLocal
 
 /-!
 # Translation: difftest program → `Model.IO` + user environment
@@ -257,6 +259,8 @@ inductive TrErr where
   | typeError
   /-- The model cannot express this op yet. -/
   | unsupported (op : String)
+  /-- Scala throws this user error while it builds the term (Phase 8, track N5: `rThrow`). -/
+  | userThrow (e : Err)
   deriving DecidableEq, Repr
 
 /-- What the model lacks for each unsupported op. Every op of formats v0 and v1 runs on the
@@ -380,6 +384,16 @@ def cellObj (env : List Val) (a : Atom) : Except TrErr Nat := do
   | .fn k => if (CatsEffectInLean.Std.AtomicCell.cellOf? k).isSome then pure k else throw .typeError
   | _ => throw .typeError
 
+/-- Phase 8, track N4: `localOf` (`Interp.scala`): the identity and default of an `IOLocal`
+object (a reference to `IOLocal.LL.obj`). -/
+def localObj (env : List Val) (a : Atom) : Except TrErr (Nat × Val) := do
+  match ← atomVal env a with
+  | .fn k =>
+    match CatsEffectInLean.Model.IOLocal.objOf? k with
+    | some o => pure o
+    | none => throw .typeError
+  | _ => throw .typeError
+
 /-- Phase 7, track M: `mapRefOf` (`Interp.scala`): the `MapRef` object id of an atom. -/
 def mapRefObj (env : List Val) (a : Atom) : Except TrErr Nat := do
   match ← atomVal env a with
@@ -459,6 +473,12 @@ def neverTerm (node : Nat) : IO := .ioCont (clo node .neverBody [])
 def TrErr.toErr : TrErr → Err
   | .typeError => typeErr
   | .unsupported _ => harnessErr
+  | .userThrow e => e
+
+/-- The inverse of `TrErr.toErr` for an error of a build-time call (a `Bind` function of a
+resource term): `TypeError`, the harness error, or a user error (`rThrow`). -/
+def TrErr.ofErr (e : Err) : TrErr :=
+  if e == typeErr then .typeError else if e == harnessErr then .unsupported "harness" else .userThrow e
 
 /-- The two source codes of a v2 combinator at `node` (`raceSrcA`, `raceSrcB`, with the
 snapshot); `Env.srcIO` rebuilds `I(a)` and `I(b)` from them. -/
@@ -608,9 +628,9 @@ def tr (R : Resource.REnv) : Prog → (node : Nat) → (env : List Val) → (vw 
     let res ← trRes R r (node + 1) env
     match Resource.allocatedCase R res with
     | .ok io => pure (.map io (clo node .allocFst []))
-    | .error _ => throw .typeError
+    | .error e => throw (TrErr.ofErr e)
   | .rPure _, _, _, _ | .rEval _, _, _, _ | .rMake _ _, _, _, _ | .rFlatMap _ _, _, _, _
-  | .rBoth _ _, _, _, _ =>
+  | .rBoth _ _, _, _, _ | .rThrow _, _, _, _ | .rGuaranteeCase _ _ _, _, _, _ =>
     throw .typeError -- a resource node at an `IO` position: the decoder prevents this
   -- format v2 (track Res): `I_R(r).use(x => I(k))` = `r.fold(f, _.apply(_))`
   -- (`Resource.scala:207-208`, mirror `Model/ResourceUse.lean`). `fold` runs `loop` now; a `Pure`
@@ -624,7 +644,7 @@ def tr (R : Resource.REnv) : Prog → (node : Nat) → (env : List Val) → (vw 
     match (ResourceUse.foldLoop R.bind out (ResourceUse.OnOut.user (cloId node .ruUse env)).toVal
         ResourceUse.OnRel.apply.toVal Resource.loopFuel res []).2 with
     | .ok io => pure io
-    | .error _ => throw .typeError
+    | .error e => throw (TrErr.ofErr e)
   -- format v2 (batch 6.3): `IO.parTraverseN(n)(xs)(x => I(f)).map(list)` (`IO.scala:1593-1594`,
   -- mirror `Model/ParTraverse.lean`); the atoms are read now
   | .parTraverseN k xs _, node, env, _ => do
@@ -907,6 +927,17 @@ def tr (R : Resource.REnv) : Prog → (node : Nat) → (env : List Val) → (vw 
     let kk ← mrKey env k
     let dv ← mrDflt env d
     pure (.flatMap (CatsEffectInLean.Std.MapRef.opIO 7 mo kk dv .unit) (clo node .mrAccK env))
+  -- format v2 (Phase 8, track N4): the mirror `Model/IOLocal.lean`
+  | .localNew v, node, env, _ => do
+    -- `IOLocal(⟦v⟧).map(l => VLocal(h.newLocal(l)))` (`IOLocal.scala:285`)
+    pure (.map (CatsEffectInLean.Model.IOLocal.applyIO (← atomVal env v)) (clo node .localHandle []))
+  | .localOp i l v _, node, env, _ => do
+    let (r, d) ← localObj env l
+    -- `update`/`modify`: the function `s => call(fn, s)` needs no environment (`fn` is in the node)
+    let x ← if i == 3 || i == 4 then pure (Val.fn (cloId node .localPureFn [])) else atomVal env v
+    let io := CatsEffectInLean.Model.IOLocal.opIO i r d x
+    -- `set`, `reset`, `update`: `.as(VUnit)`
+    pure (if i == 1 || i == 2 || i == 3 then .map io (clo node .asUnit []) else io)
   | .mrSetter s v, node, env, _ => do
     let (sid, opt) ← setterOf env s
     let x ← atomVal env v
@@ -939,6 +970,15 @@ def trRes (R : Resource.REnv) : Prog → (node : Nat) → (env : List Val) → E
       (ResourceUse.bothRes (.nat (Clo.encode { node, lam := .rbA, vals := env }))
         (.nat (Clo.encode { node, lam := .rbB, vals := env })))
       (Clo.encode { node, lam := .rbPair, vals := [] }))
+  -- Phase 8, track N5: `throw UserError(c)` (`Interp.scala` `res`, `RThrow`)
+  | .rThrow c, _, _ => throw (.userThrow (userErr c))
+  -- Phase 8, track N6: `I_R(res).guaranteeCase(fin)` (`Resource.scala:593-608`, mirror
+  -- `Model/ResourceGuarantee.lean`): `Resource.applyFull(...)` with the resource code `rgRes`
+  -- (`UEnv.resOf`) and the `fin` code `rgFin` (`REnv.bind`); `I_R(res)` is built now
+  | .rGuaranteeCase r _ _, node, env => do
+    let _ ← trRes R r (node + 1) env
+    pure (ResourceGuarantee.gcRes (.nat (Clo.encode { node, lam := .rgRes, vals := env }))
+      (Clo.encode { node, lam := .rgFin, vals := env }))
   | _, _, _ => throw .typeError
 end
 
@@ -949,8 +989,9 @@ end
 def harnessUser : UserEnv where
   call _ _ _ := { out := .throw harnessErr }
 
-/-- The `REnv` codes of the program at level `R` (the level below). -/
-def rawEnv (look : Nat → Option Prog) (R : Resource.REnv) : Resource.REnv :=
+/-- The `REnv` codes of the program at level `R` (the level below), without the `Allocate`
+functions of `rGuaranteeCase` (`rawEnv`). -/
+def rawEnvBase (look : Nat → Option Prog) (R : Resource.REnv) : Resource.REnv :=
     { user := harnessUser
       -- `v => I_R(k)[x := v]` of `rFlatMap`; Phase 7, track H: `a => Resource.pure(Some(a))` of
       -- `next.map(_.some)` (`Hotswap#swap`, `HotswapShim`, `hsSwap` of kind 1)
@@ -968,6 +1009,21 @@ def rawEnv (look : Nat → Option Prog) (R : Resource.REnv) : Resource.REnv :=
           match v with
           | .pair x y => .ok (.pure (.pair x y))
           | _ => .error typeErr
+        -- Phase 8, track N6: `fin` of `rGuaranteeCase`: `{ case Outcome.Succeeded(_) =>
+        -- I_R(succ).map(_ => ()); case _ => I_R(other).map(_ => ()) }`; a throw of the branch
+        -- (`rThrow`) is a throw of `fin`
+        | some { node, lam := .rgFin, vals } =>
+          match look node with
+          | some (.rGuaranteeCase r u o) =>
+            let branch := match v with
+              | .ocSucceeded _ => trRes R u (node + 1 + r.size) vals
+              | _ => trRes R o (node + 1 + r.size + u.size) vals
+            match branch with
+            | .ok res => .ok (.flatMap res (Clo.encode { node, lam := .rgVoid, vals := [] }))
+            | .error e => .error e.toErr
+          | _ => .error harnessErr
+        -- `_ => ()` of `.map(_ => ())`: `a => Resource.pure(())`
+        | some { lam := .rgVoid, .. } => .ok (.pure .unit)
         | _ => .error harnessErr
       -- `I(acq)` of `rMake`
       acquire := fun k =>
@@ -1013,6 +1069,11 @@ def resOfR (look : Nat → Option Prog) (R : Resource.REnv) (c : Val) : Option R
       match look node with
       | some (.rBoth a b) => ok (trRes R b (node + 1 + a.size) vals)
       | _ => none
+    -- Phase 8, track N6: `I_R(res)` of `rGuaranteeCase`
+    | some { node, lam := .rgRes, vals } =>
+      match look node with
+      | some (.rGuaranteeCase r _ _) => ok (trRes R r (node + 1) vals)
+      | _ => none
     -- Phase 7, track H: `I_R(res)` of `hsUse`/`hsSwap`
     | some { node, lam := .hsRes, vals } =>
       match look node with
@@ -1020,6 +1081,14 @@ def resOfR (look : Nat → Option Prog) (R : Resource.REnv) (c : Val) : Option R
       | _ => none
     | _ => none
   | _ => none
+
+/-- The `REnv` codes of the program at level `R`: `rawEnvBase` with the `Allocate` functions of
+`rGuaranteeCase` (`ResourceGuarantee.gUser`: the `Resource` interpreters call an `Allocate`
+function through `REnv.user`). -/
+def rawEnv (look : Nat → Option Prog) (R : Resource.REnv) : Resource.REnv :=
+  let U : ResourceUse.UEnv :=
+    { r := rawEnvBase look R, resOf := CatsEffectInLean.Std.Hotswap.resOfH (resOfR look R) }
+  (ResourceGuarantee.gU U).r
 
 /-- `REnv` with lookup `look` (pre-order node number → node of the root program). `fuel`
 bounds the nesting of `allocatedCase` inside resource nodes. Each level is the program codes

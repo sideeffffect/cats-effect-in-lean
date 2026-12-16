@@ -38,6 +38,7 @@ enum Val:
   case VPq(id: Int) // v2 (Phase 7, track D): a `PQueue[IO, Val]`
   case VMapRef(id: Int) // v2 (Phase 7, track M): a `MapRef[IO, Int, Option[Val]]`
   case VSetter(id: Int) // v2 (Phase 7, track M): the setter of an `access`
+  case VLocal(id: Int) // v2 (Phase 8, track N4): an `IOLocal[Val]`
 
 /** An argument position: a literal value or a bound variable. */
 enum Atom:
@@ -228,6 +229,16 @@ enum Prog:
   /** `ref.access.flatMap { case (o, set) => run(e, env + (x -> optVal(o)) + (s -> VSetter(...))) }`. */
   case MrAccess(m: Atom, k: Atom, d: Option[Atom], x: String, s: String, e: Prog)
 
+  // ---- format v2 (Phase 8, batch 8.9, track N4): `IOLocal`
+  /** `IOLocal(v).map(l => VLocal(h.newLocal(l)))`. */
+  case LocalNew(v: Atom)
+  /** `IOLocal` operation `i` (`Json.LocalOps(i)`) on `localOf(l)`: `get`, `set(v).as(VUnit)`,
+    * `reset.as(VUnit)`, `update(s => call(fn, s)).as(VUnit)`, `modify(s => asPair(call(fn, s)))`,
+    * `getAndSet(v)`, `getAndReset`. `v` is the value (`set`, `getAndSet`), `fn` the user function
+    * (`update`, `modify`); unused fields are `VUnit` / `0`. A throw of `fn` is recorded in
+    * `Harness.escaped` (it leaves the run loop, `IOFiber.scala:1058-1063`). */
+  case LocalOp(i: Int, l: Atom, v: Atom, fn: Int)
+
 /** A `Resource[IO, Val]` (format v1). It occurs only under `AllocatedCase`. */
 enum Res:
   case RPure(a: Atom)
@@ -236,6 +247,14 @@ enum Res:
   case RFlatMap(r: Res, x: String, k: Res)
   /** `I_R(a).both(I_R(b)).map { case (x, y) => VPair(x, y) }` (format v2, track Res). */
   case RBoth(a: Res, b: Res)
+  /** `throw UserError(c)` when the term is built (format v2, Phase 8 track N5). Only as the `k` of
+    * an `RFlatMap`: the `flatMap` function throws (CE-0145). */
+  case RThrow(c: Long)
+  /** `I_R(res).guaranteeCase { case Outcome.Succeeded(_) => I_R(succ).map(_ => ()); case _ =>
+    * I_R(other).map(_ => ()) }`
+    * (format v2, Phase 8 track N6, CE-0146). `succ` and `other` are built when `fin` is called;
+    * `RThrow` is allowed at their top. */
+  case RGuaranteeCase(r: Res, succ: Res, other: Res)
 
 /** One entry of a replay choice list. */
 enum Choice:

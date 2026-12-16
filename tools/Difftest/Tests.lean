@@ -213,6 +213,19 @@ def vDone : View := { outcomes := [none, some (.succeeded (.nat 3))], deferreds 
 #guard isErr (decCase r#"{"v":1,"id":"x","mode":"replay","prog":{"op":"pure","v":{"t":"queue","id":0}}}"#)
 #guard (decCase r#"{"v":1,"id":"x","mode":"replay","prog":{"op":"allocatedCase","res":{"op":"rFlatMap","res":{"op":"rMake","acq":{"op":"pure","v":{"t":"nat","v":1}},"x":"a","rel":{"op":"pure","v":{"t":"var","x":"a"}}},"x":"b","k":{"op":"rPure","v":{"t":"var","x":"b"}}}}}"#).map (·.prog) ==
   .ok (.allocatedCase (.rFlatMap (.rMake (.pure (.lit (.nat 1))) (.pure (.var 0))) (.rPure (.var 0))))
+-- Phase 8, track N5: `rThrow` (format v2) only as the `k` of an `rFlatMap`.
+#guard (decCase r#"{"v":2,"id":"x","mode":"replay","prog":{"op":"allocatedCase","res":{"op":"rFlatMap","res":{"op":"rMake","acq":{"op":"pure","v":{"t":"nat","v":1}},"x":"a","rel":{"op":"pure","v":{"t":"unit"}}},"x":"b","k":{"op":"rThrow","code":5}}}}"#).map (·.prog) ==
+  .ok (.allocatedCase (.rFlatMap (.rMake (.pure (.lit (.nat 1))) (.pure (.lit .unit))) (.rThrow 5)))
+#guard isErr (decCase r#"{"v":2,"id":"x","mode":"replay","prog":{"op":"allocatedCase","res":{"op":"rThrow","code":5}}}"#)
+#guard isErr (decCase r#"{"v":2,"id":"x","mode":"replay","prog":{"op":"rThrow","code":5}}"#)
+#guard isErr (decCase r#"{"v":2,"id":"x","mode":"replay","prog":{"op":"allocatedCase","res":{"op":"rFlatMap","res":{"op":"rThrow","code":5},"x":"b","k":{"op":"rPure","v":{"t":"unit"}}}}}"#)
+#guard isErr (decCase r#"{"v":1,"id":"x","mode":"replay","prog":{"op":"allocatedCase","res":{"op":"rFlatMap","res":{"op":"rMake","acq":{"op":"pure","v":{"t":"nat","v":1}},"x":"a","rel":{"op":"pure","v":{"t":"unit"}}},"x":"b","k":{"op":"rThrow","code":5}}}}"#)
+-- Phase 8, track N6: `rGuaranteeCase` (format v2); `rThrow` also as a `fin` branch, never as `res`.
+#guard (decCase r#"{"v":2,"id":"x","mode":"replay","prog":{"op":"allocatedCase","res":{"op":"rGuaranteeCase","res":{"op":"rPure","v":{"t":"nat","v":1}},"succ":{"op":"rThrow","code":5},"other":{"op":"rPure","v":{"t":"unit"}}}}}"#).map (·.prog) ==
+  .ok (.allocatedCase (.rGuaranteeCase (.rPure (.lit (.nat 1))) (.rThrow 5) (.rPure (.lit .unit))))
+#guard isErr (decCase r#"{"v":2,"id":"x","mode":"replay","prog":{"op":"allocatedCase","res":{"op":"rGuaranteeCase","res":{"op":"rThrow","code":5},"succ":{"op":"rPure","v":{"t":"unit"}},"other":{"op":"rPure","v":{"t":"unit"}}}}}"#)
+#guard isErr (decCase r#"{"v":2,"id":"x","mode":"replay","prog":{"op":"allocatedCase","res":{"op":"rGuaranteeCase","res":{"op":"rPure","v":{"t":"unit"}},"succ":{"op":"rPure","v":{"t":"unit"}}}}}"#)
+#guard isErr (decCase r#"{"v":1,"id":"x","mode":"replay","prog":{"op":"allocatedCase","res":{"op":"rGuaranteeCase","res":{"op":"rPure","v":{"t":"unit"}},"succ":{"op":"rPure","v":{"t":"unit"}},"other":{"op":"rPure","v":{"t":"unit"}}}}}"#)
 
 -- A difftest closure id is even and in namespace 3 (never a `Resource` or queue/timeout id).
 #guard sampleClos.all fun c => match c.fn with

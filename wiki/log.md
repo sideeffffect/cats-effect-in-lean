@@ -810,6 +810,98 @@
 - Added: raw/project-decisions/2026-12-15-phase8-batch8-start.md (decisions 87–88)
 - Updated: methodology/project-plan.md (review 27: batch 8.7 gate PASS on C1–C3; batch 8.8 = tracks N3 and Q3; K2 continues)
 
+## [2026-12-15] ingest | Phase 8 batch 8.8, track N3
+- Added: raw/project-decisions/2026-12-15-phase8-track-n3-notes.md (own work: C2 restatement of the `.pos` row, citation fixes, candidates D1 and G1, smoke and real-library counts)
+- Added: cats-effect/deferred-model.md (D1: `core.IODeferred.completeOnceWakesAll`, open)
+- Updated: cats-effect/queue-model.md (`.pos` restated with `SourceOutcome`, wrong functions, tosmoke counts), cats-effect/bracket-model.md (G1: `core.IO.guarantee.unitBracket`, open), methodology/phase8-search.md (track N3 section, three gotchas), index.md
+
+## [2026-12-15] ingest | Phase 8 batch 8.8, track Q3: exact blocking states, queue segments, frame problem
+- Added: raw/project-decisions/2026-12-15-phase8-track-q3-notes.md
+- Updated: methodology/phase8-proofs.md (Track Q3 section, See Also), lean/kernel-evaluation.md (autoImplicit trap, `intMax` evaluation, `¬ P` for stuck `decide`), index.md
+
+## [2026-12-15] ingest | Review batch 28: Phase 8 batch 8.8 gate (tracks N3 and Q3)
+- Added: raw/project-decisions/2026-12-15-review-batch-28-notes.md, review/2026-12-15-review-batch-28.md
+- Updated: cats-effect/queue-model.md (`.pos` still HOLLOW: always-fatal wrong function), cats-effect/deferred-model.md (Review section: D1 FAITHFUL), cats-effect/bracket-model.md (G1 FAITHFUL), methodology/phase8-search.md (verdicts, gotcha on skipped summary kinds), methodology/phase8-proofs.md (Q3 verdict, fixed parts, plan additions), methodology/agent-workflow.md (review log line), index.md
+
+## [2026-12-15] ingest | Phase 8 batch 8.8 gate and batch 8.9 start
+- Added: raw/project-decisions/2026-12-15-phase8-batch9-start.md (decisions 89–90)
+- Updated: methodology/project-plan.md (review 28: batch 8.8 gate PASS on C1–C3; batch 8.9 = tracks N4 and Q4; K2 review before merge)
+
+## [2026-12-15] ingest | Phase 8 batch 8.9 track Q4 (family chains)
+- Added: raw/project-decisions/2026-12-15-phase8-track-q4-notes.md
+- Updated: methodology/phase8-proofs.md (Track Q4 section: family chains, cuts, remaining gap), lean/kernel-evaluation.md (family chains and `fsym_run`), index.md
+
+## [2026-12-15] ingest | Phase 8 batch 8.9, track N4: `.pos` fatal part, IOLocal, CE-0144
+- Added: raw/project-decisions/2026-12-15-phase8-track-n4-notes.md, cats-effect/iolocal-model.md
+- Updated: methodology/phase8-search.md (batch 8.9 track N4 section, 2 gotchas), cats-effect/queue-model.md (C2 done), cats-effect/semantics.md (`Local` has no `try`), methodology/difftest-program-format.md (`local*` ops, `uncaught` outcome), cats-effect/deferred-model.md (D1 citation), index.md
+
+## [2026-12-15] ingest | Review batch 29: Phase 8 batch 8.9 gate (tracks N4 and Q4)
+- Added: raw/project-decisions/2026-12-15-review-batch-29-notes.md, review/2026-12-15-review-batch-29.md
+- Updated: cats-effect/queue-model.md (`.pos` FAITHFUL), cats-effect/iolocal-model.md (Review section: CE-0144 rows FAITHFUL, run-stop limit, namespace 154 split), methodology/phase8-search.md (verdicts, gate, lesson on uncaught), methodology/phase8-proofs.md (Q4 verdict, coupling preconditions), methodology/agent-workflow.md (review log line), index.md
+
+## [2026-12-15] ingest | Phase 8 batch 8.9 gate and batch 8.10 start
+- Added: raw/project-decisions/2026-12-15-phase8-batch10-start.md (decisions 91–92)
+- Updated: methodology/project-plan.md (review 29: batch 8.9 gate PASS on C1–C2; batch 8.10 = tracks N5 and Q5); bugs/CE-0144.yaml (review 29 N1 citation: `IOLocalLens` at `IOLocal.scala:315-343`)
+
+## [2026-12-15] ingest | Phase 8 batch 8.10, track Q5 (queue seqSpec: frame forms, coupling design)
+- Added: raw/project-decisions/2026-12-15-phase8-track-q5-notes.md
+- Updated: methodology/phase8-proofs.md (Track Q5 section), lean/kernel-evaluation.md (frame forms and `fsym_step`), index.md
+
+## [2026-12-15] ingest | Phase 8 batch 8.10, track N5: user-code call audit, CE-0145
+- Added: raw/project-decisions/2026-12-15-phase8-track-n5-audit.md, raw/project-decisions/2026-12-15-phase8-track-n5-notes.md
+- Updated: cats-effect/resource-use-both-model.md (CE-0145 section, `rThrow` difftest counts), methodology/phase8-search.md (batch 8.10 track N5 section, strict-argument gotcha), methodology/difftest-program-format.md (`rThrow`), cats-effect/iolocal-model.md and cats-effect/resource-model.md (See Also), index.md
+
+## [2026-12-15] ingest | Review batch 30: Phase 8 batch 8.10 gate (tracks N5 and Q5)
+- Added: raw/project-decisions/2026-12-15-review-batch-30-notes.md, review/2026-12-15-review-batch-30.md
+- Updated: cats-effect/resource-use-both-model.md (review verdict; corrected: the PR #4630 twin uses `poll(F.unit) >>`, not `F.defer`; site `:507-510`), methodology/phase8-search.md (verdict, gate, lesson on narrow antecedents), methodology/phase8-proofs.md (Q5 verdict, superseded Q4 chains), methodology/agent-workflow.md (review log line), index.md
+
+## [2026-12-15] ingest | Phase 8 batch 8.10 gate and batch 8.11 start
+- Added: raw/project-decisions/2026-12-15-phase8-batch11-start.md (decisions 93–94)
+- Updated: methodology/project-plan.md (review 30: batch 8.10 gate PASS on C1–C2; batch 8.11 = tracks Q6, N6, T1), methodology/phase8-search.md (audit X3 also at `Resource.scala:509` and `mapK`)
+
+## [2026-12-15] ingest | Track T1: faster difftest self-test
+- Added: raw/project-decisions/2026-12-15-track-t1-selftest-speed.md (profile, changes, hash evidence, timings)
+- Updated: methodology/differential-testing.md (self-test time; section "Self-test speed, track T1"), index.md
+
+## [2026-12-15] ingest | Track T1 gate check (decision 94)
+- Added: raw/project-decisions/2026-12-15-track-t1-gate-check.md (PASS; residual risk: hang timeout under load fails loudly)
+- Updated: .github/workflows/ci.yml comment (self-test about 30 s)
+
+## [2026-12-15] ingest | Phase 8 track Q6: std.Queue.Concurrent.seqSpec proven
+- Added: raw/project-decisions/2026-12-15-phase8-track-q6-notes.md
+- Updated: methodology/phase8-proofs.md (Track Q6 section), lean/kernel-evaluation.md (coupling proof findings), cats-effect/queue-families-model.md (status), index.md
+
+## [2026-12-15] ingest | Phase 8 batch 8.11 track N6: CE-0145 follow-ups, CE-0146, new candidates
+- Added: raw/project-decisions/2026-12-15-phase8-track-n6-notes.md (follow-up probe table, CE-0146, difftest, task 2 probe)
+- Updated: cats-effect/resource-use-both-model.md (CE-0146 section, files, property row, difftest), methodology/phase8-search.md (track N6 section, two gotchas), methodology/difftest-program-format.md (`rGuaranteeCase`), cats-effect/resource-model.md (link title), index.md
+
+## [2026-12-16] ingest | run.sh class-path lock (fix of a T1 race in CI)
+- Added: raw/project-decisions/2026-12-16-run-sh-classpath-lock.md (CI run 49663838712: concurrent sbt starts in run.sh; fix with flock)
+- Updated: methodology/differential-testing.md (T1 paragraph), index.md
+## [2026-12-16] ingest | Review batch 31: Phase 8 batch 8.11 gate (tracks Q6, N6)
+- Added: review/2026-12-16-review-batch-31.md, raw/project-decisions/2026-12-16-review-batch-31-notes.md (2 rows FAITHFUL: `std.Queue.Concurrent.seqSpec` proven, `kernel.Resource.guaranteeCase.releaseOnFinError` refuted CE-0146; audit 126/8/25/93; gate PASS on C1–C2)
+- Updated: methodology/phase8-search.md (review 31 paragraph; F4 row: `Resource.scala:509` is correct at v3.7.1, the track N6 correction was wrong; gotcha on citations at the pinned tag), methodology/phase8-proofs.md (review 31 on track Q6), methodology/agent-workflow.md (batch 31 entry), index.md
+
+## [2026-12-16] ingest | Phase 8 batch 8.11 gate (review batch 31) and batch 8.12 start
+- Added: raw/project-decisions/2026-12-16-phase8-batch12-start.md (decisions 95–96: gate PASS on C1–C2; review 31 notes N1–N5 handled; batch 8.12 = tracks Q7, N7)
+- Updated: methodology/project-plan.md (Phase 8 status), index.md; bugs/CE-0145.yaml and bugs/CE-0146.yaml (line citations, review 31 N1–N2); RegistryHeavy.lean (Q6 note status sentence, N3)
+
+## [2026-12-16] ingest | Phase 8 batch 8.12, track N7 (IO finalizers, user callbacks, Dispatcher)
+- Added: raw/project-decisions/2026-12-16-phase8-track-n7-notes.md (probe table on v3.7.1, decisions, duplicate searches)
+- Updated: methodology/phase8-search.md (track N7 section: CE-0147; finalizer throw/raise, async/cont/fromFuture, timeout candidates not filed; two gotchas), cats-effect/dispatcher-model.md (CE-0147 section, fixed twin 33, correction of the P7D "known" note), index.md
+
+## [2026-12-16] ingest | Phase 8 batch 8.12 track Q7: `std.Queue.Async.seqSpec` proven
+- Added: raw/project-decisions/2026-12-16-phase8-track-q7-notes.md (result, smoke run, modules, Lean findings)
+- Updated: methodology/phase8-proofs.md (track Q7 section, Limits, See Also), lean/kernel-evaluation.md (Async queue chains section), cats-effect/queue-families-model.md (Async.seqSpec status), index.md
+
+## [2026-12-16] ingest | Review batch 32: Phase 8 batch 8.12 gate (tracks N7, Q7)
+- Added: review/2026-12-16-review-batch-32.md, raw/project-decisions/2026-12-16-review-batch-32-notes.md (2 rows FAITHFUL: `std.Dispatcher.canceledFutureFails` refuted CE-0147, `std.Queue.Async.seqSpec` proven; audit 127/9/26/92; gate PASS on C1–C2)
+- Updated: methodology/phase8-search.md (review 32 paragraph on N7; gotcha on "known" upstream issues), methodology/phase8-proofs.md (review 32 on track Q7), methodology/agent-workflow.md (batch 32 entry), cats-effect/dispatcher-model.md (review 32 on CE-0147), index.md
+
+## [2026-12-16] ingest | Phase 8 batch 8.12 gate (review batch 32) and batch 8.13 start
+- Added: raw/project-decisions/2026-12-16-phase8-batch13-start.md (decisions 97–98: gate PASS on C1–C2; CI failure on 8d93d3d is the T1 race; review 32 N1 and N5 handled; batch 8.13 = tracks Q8, N8)
+- Updated: methodology/project-plan.md (Phase 8 status), index.md; bugs/CE-0147.yaml (issue #2448 wording, review 32 N1)
+
 ## [2026-12-16] ingest | Track K2: sharded paranoid heavy workflow (decision 86)
 - Added: raw/project-decisions/2026-12-15-track-k2-sharded-paranoid-heavy.md (runs 49538334680, 49555466426, 49651455308; local nanoda, con-ron, leanchecker-paranoid measurements)
 - Updated: methodology/registry-and-audit.md (sharded workflow, coverage check, realized-constant gotcha), lean/proof-hygiene-and-agent-tooling.md (external kernel limits, nanoda one thread, `--progress`, export-prefix bisection), methodology/project-plan.md (K2 result, Q7)

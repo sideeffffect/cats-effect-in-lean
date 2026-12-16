@@ -1,7 +1,7 @@
-# Phase 8 search: batch 8.1 track E (open entries, three candidates), batch 8.2 track G (follow-ups, gap search), batch 8.3 track R (search repair), batch 8.6 track N and batch 8.7 track N2 (new candidates) (2026-12-15)
+# Phase 8 search: batch 8.1 track E (open entries, three candidates), batch 8.2 track G (follow-ups, gap search), batch 8.3 track R (search repair), batch 8.6 track N to batch 8.12 track N7 (new candidates) (2026-12-16)
 
 > Sources: Cats Effect v3.7.1 source (`IOFiber.scala`, `IOSuite.scala`, `MonadCancel.scala`), the Lean model, the search tools in `tools/`, reproducers `reproducers/CE-0140`, `reproducers/CE-0141`, read-only `gh search` on typelevel/cats-effect
-> Raw: [Review batch 27 notes](../../raw/project-decisions/2026-12-15-review-batch-27-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [Phase 8 track R logs](../../raw/project-decisions/2026-12-14-phase8-track-r-logs.md)
+> Raw: [Review batch 32 notes](../../raw/project-decisions/2026-12-16-review-batch-32-notes.md), [Phase 8 track N7 notes](../../raw/project-decisions/2026-12-16-phase8-track-n7-notes.md), [Review batch 31 notes](../../raw/project-decisions/2026-12-16-review-batch-31-notes.md), [Review batch 30 notes](../../raw/project-decisions/2026-12-15-review-batch-30-notes.md), [Review batch 29 notes](../../raw/project-decisions/2026-12-15-review-batch-29-notes.md), [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md), [Review batch 27 notes](../../raw/project-decisions/2026-12-15-review-batch-27-notes.md), [review batch 23 notes](../../raw/project-decisions/2026-12-14-review-batch-23-notes.md), [Phase 8 track E notes](../../raw/project-decisions/2026-12-14-phase8-track-e-notes.md), [review batch 21 notes](../../raw/project-decisions/2026-12-14-review-batch-21-notes.md), [Phase 8 track G notes](../../raw/project-decisions/2026-12-14-phase8-track-g-notes.md), [Phase 8 track G tool logs](../../raw/project-decisions/2026-12-14-phase8-track-g-logs.md), [review batch 22 notes](../../raw/project-decisions/2026-12-14-review-batch-22-notes.md), [Phase 8 track R notes](../../raw/project-decisions/2026-12-14-phase8-track-r-notes.md), [Phase 8 track R logs](../../raw/project-decisions/2026-12-14-phase8-track-r-logs.md)
 
 ## Overview
 
@@ -177,6 +177,83 @@ T1 details: [Queue and timeout model](../cats-effect/queue-model.md#ce-0143-time
 
 Review batch 27 ([review](../../review/2026-12-15-review-batch-27.md)): `core.IO.timeoutTo.uncancelableNoFallback` FAITHFUL (refuted, CE-0143; no upstream duplicate; citation slips `:843` → `:840`, `GenTemporal.scala:86`, `:121`). `core.IO.timeoutTo.uncancelableNoFallback.pos` HOLLOW: a `timeoutTo` that always errors or never runs the source keeps the token `0`; strengthen with "will return the source's outcome" (`IO.scala:833-835`) before any proof (C2). Batch 8.7 gate PASS on C1–C3.
 
+## Batch 8.8, track N3: review 27 C2, new candidates, third round (2026-12-15)
+
+Raw: [track N3 notes](../../raw/project-decisions/2026-12-15-phase8-track-n3-notes.md).
+
+| # | Candidate or task (source) | Outcome |
+|---|---|---|
+| C2 | restate `core.IO.timeoutTo.uncancelableNoFallback.pos` with "will return the source's outcome" (`IO.scala:833-835`) | done: token `0` and `SourceOutcome` (summary of the source alone, handle names erased); kernel wrong functions always error, never run the source, never return; still **open** |
+| N1, N2 | citation slips (`IO.scala:840`, `GenTemporal.scala:86`, `:121`, `IO.scala:833-834`) in Lean, registry, CE-0143, reproducer, `Probe.scala`; review-27 duplicate queries | done (raw notes are not edited; the N2 raw note keeps the old numbers) |
+| D1 | `Deferred`: complete true exactly once, every waiting `get` woken with the value (`Deferred.scala:33-41`, `:246-249`); `AsyncDeferred` twin | **open** (`core.IODeferred.completeOnceWakesAll`); no counterexample in the model or the real library (both implementations) |
+| G1 | `io.guarantee(f) <-> IO.unit.bracket(_ => io)(_ => f)` (`IO.scala:490`) | **open** (`core.IO.guarantee.unitBracket`); no counterexample in the model or the real library |
+
+Details: [Queue and timeout model](../cats-effect/queue-model.md) (C2), [Deferred model](../cats-effect/deferred-model.md) (D1), [guarantee and bracket model](../cats-effect/bracket-model.md) (G1). Smoke and real-library counts: the raw note.
+
+Review batch 28 ([review](../../review/2026-12-15-review-batch-28.md)): `.pos` (restated) HOLLOW, narrow: a `timeoutTo` that always throws a fatal error meets it (`fatal`/`uncaught`/`aborted` summaries are not compared); fix before any proof (C2). `core.IODeferred.completeOnceWakesAll` FAITHFUL (open; citation `Deferred.scala:33-41`). `core.IO.guarantee.unitBracket` FAITHFUL (open; `WellFormed f` is a type invariant). Review 27 C2 closed in its letter, N1/N2 fixed. Batch 8.8 gate PASS on C1–C3.
+
+## Batch 8.9, track N4: review 28 C2, new candidates, fourth round (2026-12-15)
+
+Raw: [track N4 notes](../../raw/project-decisions/2026-12-15-phase8-track-n4-notes.md). Areas with low coverage: `Resource` combinators, `IO.race`/`both` cancel paths, `Ref`/`IOLocal`, `Dispatcher`/`Supervisor`.
+
+| # | Candidate or task (source) | Outcome |
+|---|---|---|
+| C2 | `.pos`: an always-fatal `timeoutTo` met it (review 28) | third conjunct `PlainInput env body → isFatalOrUncaught o.summary = false`; kernel `fatalCall_breaks`, `uncaughtCall_breaks`; tosmoke 0 fatal in 225,123 plain runs; still **open** |
+| D1 | citation `Deferred.scala:33-41` (Lean, registry, wiki) | done |
+| L1 | `IOLocal#update`/`modify`: an exception of the function (twin `Ref#update`; run-loop invariant) | **CE-0144** refuted: `Local` has no `try` (`IOFiber.scala:1061`), the fiber is dropped, `attempt`/`guarantee`/`timeout` hang; reproduced on v3.7.1 and series/3.x |
+| R1 | `Resource.race` cancels the winner when the loser self-cancels | same as `GenSpawn#race` (deliberate since 3.5); not stated |
+| R2 | `Resource.start` fiber state protocol, `memoizedAcquire` | read; no defect found; not stated |
+
+L1 details: [IOLocal model and CE-0144](../cats-effect/iolocal-model.md). C2 details: [Queue and timeout model](../cats-effect/queue-model.md).
+
+## Batch 8.10, track N5: audit of user-code calls, new candidates, fifth round (2026-12-15)
+
+Raw: [track N5 audit](../../raw/project-decisions/2026-12-15-phase8-track-n5-audit.md) (every site, guarded or not); [track N5 notes](../../raw/project-decisions/2026-12-15-phase8-track-n5-notes.md).
+
+| # | Candidate or task (source) | Outcome |
+|---|---|---|
+| A1 | CE-0144 follow-up: every `IOFiber.runLoop` case, `SyncIO.runLoop`, continuations, `done`, `scheduleOnForeignEC` | only `Local` (`IOFiber.scala:1061`, CE-0144) calls user code with no `try`; `evalOn` with an `ExecutionContext` whose `execute` throws (not `RejectedExecutionException`) drops the fiber: exotic input, not filed |
+| A2 | std/kernel user calls: `SyncRef`, `LensRef`, `MapRef`, `IOLocal`, `Supervisor` restart, `Dispatcher` | guarded, or not reachable (`Supervisor.apply(await, checkRestart)` is `private[std]`) |
+| A3 | `Resource#allocatedCase`: `continue(head(b), ...)` is a strict argument before `.onCancel`/`.onError` (`Resource.scala:507-510`) | **CE-0145** refuted: a throwing `flatMap`/`map` function after `make` leaks the release on `allocated`, `Resource#attempt`, `Hotswap#swap`; `use` releases; reproduced on v3.7.1 and series/3.x, not on series/3.7.x (PR #4630) |
+| A4 | `IO#guaranteeCase`, `IO.bracketFull`: `finalizer(Outcome.canceled)` is built at once (`IO.scala:525`, `:1829`) | not filed: a release that throws for `Canceled` fails every call (deterministic); IO and kernel agree |
+
+A3 details: [Resource use model, CE-0145](../cats-effect/resource-use-both-model.md). Format: [rThrow](difftest-program-format.md).
+
+Review batch 30 ([review](../../review/2026-12-15-review-batch-30.md)): `kernel.Resource.allocated.releaseOnError` **FAITHFUL** (refuted, CE-0145; fixed twin, three kernel wrong functions). The unfiled candidates X1–X3 have valid reasons; X3 should also list `Resource.scala:509` (`rel(ExitCase.Canceled)` of a `makeCase` release) and the eager `FunctionK` of `Resource#mapK` (N2). `res_make_done` does not hide mismatches. Batch 8.10 gate PASS on C1 (CI on `67b463b`, difftest self-test within 60 s: the run on `7fce046` failed at 60.2 s) and C2 (paranoid runs on a commit with `67b463b`).
+
+## Batch 8.11, track N6: CE-0145 follow-ups, new candidates, sixth round (2026-12-15)
+
+Raw: [track N6 notes](../../raw/project-decisions/2026-12-15-phase8-track-n6-notes.md) (probe table over v3.7.1, series/3.x, series/3.7.x).
+
+| # | Candidate or task (source) | Outcome |
+|---|---|---|
+| F1 | CE-0145 follow-ups: other `allocatedCase` users (`allocated`, `attempt`, `evalOn`, `start`, `race`, `memoize`, `onCancel`, `uncancelable`, `Hotswap#swap`, `mapK` `Bind` case, kernel-default `guaranteeCase`) | same root cause (`Resource.scala:507`): leak on v3.7.1 and series/3.x, release on series/3.7.x (PR #4630); no new record |
+| F2 | `both`, `par`, `combineK`, `mapK` under `use`, `guarantee` with a constant finalizer | release (fold-based or no early call); `combineK` falls back and returns the finalizer (not a leak) |
+| F3 | `Resource#guaranteeCase` `:599`: `fin(Succeeded(...)).use_` is the receiver of `.handleErrorWith` | **CE-0146** refuted (`kernel.Resource.guaranteeCase.releaseOnFinError`): a `fin` that throws for `Succeeded` leaks the release, also under `use`; reproduced on v3.7.1, series/3.x and series/3.7.x |
+| F4 | `allocatedCase` `:509` `rel(Canceled)`, `mapK` `FunctionK` on `Eval`/`Allocate` | X3/X2 of track N5 (eager, deterministic or exotic); not filed. Correction (review batch 31): the track said the eager call is at `:508`; at v3.7.1 `:508` is `poll(continue(...))` and `:509` is `.onCancel(rel(ExitCase.Canceled))`, so review 30 was right (series/3.7.x is one line off) |
+| R3 | `GenSpawn#race` rule 3 ("returns the result of the loser"); `IO.race` uses the default | the loser is canceled first (`GenSpawn.scala:409`, `:420`); deliberate since `f368f52b92` (laws changed with it); Scaladoc stale; not stated |
+| B3, F1', M1 | `both` rule 3, `Ref#flatModify` mask, `MapRef.defaultedMapRef` access law | match the docs (real-library probe `spikes/n6-probe/Probe2.scala`) |
+
+F3 details: [Resource use model, CE-0146](../cats-effect/resource-use-both-model.md#ce-0146). Format: [rGuaranteeCase](difftest-program-format.md).
+
+Review batch 31 ([review](../../review/2026-12-16-review-batch-31.md)): `kernel.Resource.guaranteeCase.releaseOnFinError` **FAITHFUL** (refuted, CE-0146; fixed twin, three kernel wrong functions). `cloCallX` differs from Phase 5 `cloCall` only on `rel2` (`applyRel` gives `notMirroredCode`). The restriction `fin(Canceled) = Resource.unit` is a witness-class restriction (acceptable for a refutation). The follow-up classification by version pattern and the R3 decision (deliberate since `f368f52b92`, stale Scaladoc, issue #3456) are sound. The track's line correction for `Resource.scala:509` is wrong (F4 corrected); `bugs/CE-0145.yaml:88` has the same error (N1). Batch 8.11 gate PASS on C1 (CI on `8d93d3d`) and C2 (paranoid runs with the Q6 heavy modules).
+
+## Batch 8.12, track N7: IO finalizers, user callbacks, Dispatcher, seventh round (2026-12-16)
+
+Raw: [track N7 notes](../../raw/project-decisions/2026-12-16-phase8-track-n7-notes.md) (probe table on v3.7.1, duplicate searches).
+
+| # | Candidate (source) | Outcome |
+|---|---|---|
+| D | `Dispatcher#unsafeToFutureCancelable`: the result Future after a cancel (twin `IO#unsafeToFutureCancelable`, `IO.scala:1092-1102`) | **CE-0147** refuted (`std.Dispatcher.canceledFutureFails`, heavy): the Future stays pending; `promisory` (`Dispatcher.scala:300-321`) completes it only in `redeemWith`. Fixed twin 33, wrong functions 5 and 7. Reproduced on v3.7.1, series/3.x and series/3.7.x |
+| F | `IO#guaranteeCase`, `bracketCase`, `onError`: a finalizer that throws for `Errored` replaces the error, not reported; one that raises is reported | not filed: no leak, the documented `guaranteeCase`/`bracketCase` equivalence holds, the kernel default agrees (like a Java `finally`; track N5 A4 class) |
+| A | `async`, `async_`, `cont`, `fromFuture`, `fromFutureCancelable` edge cases (A1-A12) | as documented |
+| T | `timeout`, `timeoutTo`, `timeoutAndForget` of a masked self-cancel: hang | duplicate of issue #3396 (closed, "biased race"); idiom of `race` rule 8 |
+| R | `raceOutcome(canceled, canceled)`, `uncancelable(canceled)` | as documented |
+
+D details: [Dispatcher model, CE-0147](../cats-effect/dispatcher-model.md).
+
+Review batch 32 ([review](../../review/2026-12-16-review-batch-32.md)): `std.Dispatcher.canceledFutureFails` **FAITHFUL** (refuted, CE-0147; fixed twin 33, wrong functions 5 and 7). Variant 0 is unchanged. #2448 (by a user, no labels) names only self-cancel, so the correction of track P7D is right; the record should not call it a maintainers' list (N1). Row F: not filing is defensible, but the precedent is track N row N3 (`40a7dde791`, `4764d05e48`: `reportError` keeps the primary error), not N5 A4; a finalizer function that throws bypasses `reportError` while one that raises does not, a throw-vs-raise asymmetry still to record or explain (N4). Row T: duplicate of #3396, confirmed.
+
 ## Gotchas
 
 - A kernel `decide` over an exact outcome set grows fast with `cede`s: the first CE-0141 witness (`cede >> raise`, a 3-`cede` continuation) went over 25 GB. A failing effect with no `cede` gave 430 states.
@@ -191,8 +268,27 @@ Review batch 27 ([review](../../review/2026-12-15-review-batch-27.md)): `core.IO
 - `WellFormed lib [] env (bracketCaseIO …)` is never true: `IO#bracketCase` names the library closure `_ => this` (odd id), and a library closure is available only if held (decision 58). A statement must not have it as a hypothesis (it is vacuous); state `WellFormed` of the user parts instead (track N, found by the satisfiability witness).
 - `twinsmoke` prints a family only at its end; the 4th argument runs one family (track N).
 - A one-sentence safety claim ("X never happens") alone fails the wrong-function test: "always error" meets it. Pair it with the result half of the same Scaladoc or name a companion (review batch 27).
+Review batch 29 ([review](../../review/2026-12-15-review-batch-29.md)): `.pos` **FAITHFUL** (open; review 28 C2 closed: kernel `fatalCall_breaks`, `uncaughtCall_breaks`; `PlainInput` guards only the third conjunct). CE-0144 rows `core.IOLocal.update.errorValue`, `core.IOLocal.modify.errorValue` **FAITHFUL** (refuted). Batch 8.9 gate PASS on C1 (CI on `8cebcfa`) and C2 (paranoid runs on a commit with `8cebcfa`).
+
+- A library closure that user code calls with an argument of the wrong type gives the model's ill-typed marker, a fatal error (`code 999999`). A "no fatal" claim must exclude library closures in user programs (`PlainInput`, track N4).
+- The run loop has one user-code call with no `try`: `Local` (`IOFiber.scala:1061`). Look for such gaps by comparing the `try` pattern over all cases of a run loop (track N4, CE-0144).
 - A model statement with a `Sleep` race cannot show real-time effects: the replay scheduler moves time only when nothing is ready, so a positive timer never fires before a ready fiber runs (track N2).
 - An exact-set tool (`twinsmoke`) is slow: about 7 min per 100 law samples at depth 3 (bound 3000).
+- Comparing two programs' results needs the names of runtime objects erased: a fiber handle in a result has another id when the other program allocates more fibers (track N3, `resultKey`).
+- A sampled existential check ("some run of the other program has this result") gives false misses for rare schedules: escalate (many more schedules) before reporting a miss (track N3: 4 false misses in 83,000 seeds without escalation).
+- A comparison that skips some summary kinds (`fatal`, `uncaught`, `aborted`) for an observation-cut reason leaves a wrong function that always ends in a skipped kind: check the wrong-function test once per skipped kind (review batch 28).
+- A free fuel variable in a run lemma (`f + 7`) needs one more fuel step than the halt (`runSchedState` matches on the fuel before it checks `halt`), and the elaborator's `rfl` on a long run needs a higher `maxHeartbeats` (track N3, `src7_nil`).
+
+- For a refuted row, a narrower antecedent (a simpler witness class, for example a pure acquire) is acceptable and makes the refutation stronger; for a proven row it would weaken the claim (review batch 30).
+- A strict argument in Scala (`continue(head(b), ...).onError(...)`) runs user code before the handler exists, even when the run loop catches the throw. Look for user calls in the arguments of a call that adds a handler (track N5, CE-0145).
+- A mirror whose `Allocate` function returns the release of an inner `allocatedCase` passes on `rel2` (`RelFn.guarantee`); the Phase 5 `applyRel` of an outer `allocatedCase` does not mirror it (fatal 900002). Apply it with `ResourceUse.applyRelX` in the Phase 5 closures `allocK`/`onErrorH` (`ResourceGuarantee.cloCallX`; track N6, found by the 50k difftest, 213 mismatches). Do not wrap the value in an extra `.map`: one more run-loop step changes `steps` under `autoYieldThreshold` (911 mismatches).
+- The receiver is strict too: in `fin(x).use_.handleErrorWith(h)` the user call `fin(x)` runs before `h` exists (track N6, CE-0146). Check receivers as well as arguments.
+- Check a line citation at the pinned tag (`git show v3.7.1:<path>`), not in a snapshot of another branch: `series/3.7.x` is one line off in `allocatedCase`, and a wrong "correction" of review 30 reached the wiki (review batch 31).
+- A generator template that is off by default (weight 0, guarded before its RNG is made) adds difftest coverage without changing the default cases or the self-test time; turn it on with `opcount.py --set` (track N6).
+- An uncaught exception that stops the whole model run is a convention, not the real behaviour (the real runtime drops one fiber). A one-fiber refutation transfers; a claim about other fibers after the escape does not (review batch 29).
+- A test suite that discards a result (`val (_, cancel) = ...`) is a hint: the discarded value is not tested. `DispatcherSuite` never looks at the result Future after a cancel (track N7, CE-0147).
+- To compare two `unsafe*` APIs with the same name, probe both on the same input first; the `IO` twin often documents the expected behaviour (track N7).
+- An upstream issue makes a case "known" only for the points it names; read them and check the author before a "known" label covers a class (review batch 32: #2448 names only self-cancel).
 
 ## See Also
 
@@ -203,3 +299,5 @@ Review batch 27 ([review](../../review/2026-12-15-review-batch-27.md)): `core.IO
 - [Review batch 22](../../review/2026-12-14-review-batch-22.md): batch 8.2 gate, 13/13 FAITHFUL, PASS on C1 (CI); Phase 8 gate PASS on C1–C3 (LCG generator fixes and reruns)
 - [Registry and audit](registry-and-audit.md)
 - [Phase 8 proofs (track P)](phase8-proofs.md): batch 8.2 ranking of the open entries; `tryHandoff` proven
+
+Audit X3 (orchestrator, after review batch 30): the same eager `finalizer(Canceled)` build also applies at `Resource.scala:509` and in `Resource#mapK` ([batch 8.11 note](../../raw/project-decisions/2026-12-15-phase8-batch11-start.md)).

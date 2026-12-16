@@ -6,13 +6,13 @@ kind: doc-mismatch
 area: core
 files:
   - core/shared/src/main/scala/cats/effect/IO.scala:807       # timeout Scaladoc: "If the source effect is uncancelable, a TimeoutException will never be raised."
-  - core/shared/src/main/scala/cats/effect/IO.scala:843       # timeoutTo Scaladoc: "If the source in uncancelable, fallback will never be evaluated."
+  - core/shared/src/main/scala/cats/effect/IO.scala:840       # timeoutTo Scaladoc: "If the source in uncancelable, fallback will never be evaluated."
   - core/shared/src/main/scala/cats/effect/IO.scala:850-860   # timeoutTo: poll(racePair(IO.sleep(d))); Right((f, _)) => f.cancel *> f.join.flatMap(oc => oc.fold(fallback, ...))
   - core/shared/src/main/scala/cats/effect/IOFiber.scala:959  # Sleep with delay 0 is IO.cede (:979)
   - core/shared/src/main/scala/cats/effect/IOFiber.scala:142-195   # _cancel of a fiber that is not suspended: set canceled, join
   - core/shared/src/main/scala/cats/effect/IOFiber.scala:1386-1389 # execR: canceled before the first run => done(Canceled), the source never runs
-  - kernel/shared/src/main/scala/cats/effect/kernel/GenTemporal.scala:85    # same timeoutTo sentence (kernel twin, same body shape :99-106)
-  - kernel/shared/src/main/scala/cats/effect/kernel/GenTemporal.scala:120   # same timeout sentence (:135-148)
+  - kernel/shared/src/main/scala/cats/effect/kernel/GenTemporal.scala:86    # same timeoutTo sentence (kernel twin, same body shape :99-106)
+  - kernel/shared/src/main/scala/cats/effect/kernel/GenTemporal.scala:121   # same timeout sentence (:135-148)
 functions:
   - IO#timeout, IO#timeoutTo (and Temporal[IO].timeout, GenTemporal#timeout/timeoutTo for IO)
 summary: >
@@ -67,8 +67,8 @@ expected: |
   NOT REPRODUCED CE-0143.
 promised_by:
   - "Scaladoc of IO#timeout (IO.scala:807): 'If the source effect is uncancelable, a `TimeoutException` will never be raised.'"
-  - "Scaladoc of IO#timeoutTo (IO.scala:843): 'If the source in uncancelable, `fallback` will never be evaluated.'"
-  - "Same sentences in GenTemporal#timeoutTo and #timeout (GenTemporal.scala:85, :120); also 'The resulting effect will always wait for the source effect to complete' (IO.scala:800-801, :831-832)."
+  - "Scaladoc of IO#timeoutTo (IO.scala:840): 'If the source in uncancelable, `fallback` will never be evaluated.'"
+  - "Same sentences in GenTemporal#timeoutTo and #timeout (GenTemporal.scala:86, :121); also 'The resulting effect will always wait for the source effect to complete' (IO.scala:800-801, :833-834)."
 cause: >
   `timeoutTo` runs the source in a `racePair` fiber. The source's `uncancelable` only starts
   when that fiber runs its first iteration; before that, `cancel` succeeds without running
@@ -92,6 +92,8 @@ duplicates:
   queries:
     - "gh search issues and prs --repo typelevel/cats-effect (2026-12-15): 'timeout uncancelable', 'timeout TimeoutException uncancelable', 'timeout zero duration', 'timeout 0 seconds', 'timeout never raised uncancelable': no results"
     - "'timeoutTo fallback uncancelable': issue #4731 (different defect); 'canceled before it starts': PR #3123 (related), #3311 and #362 (unrelated)"
+    - "review batch 27 (2026-12-15, gh search issues --repo typelevel/cats-effect): 'timeout uncancelable', 'timeoutTo uncancelable', 'timeout zero', 'TimeoutException uncancelable', 'sleep 0 cede timeout': 0 results; gh search prs 'timeout uncancelable': 0; all 22 issues with 'timeout' in the title: none matches"
+    - "read and unrelated (review batch 27): #3396 ('Timeout on a canceled IO': a self-canceling source waits for the timer), #420 ('Unexpected timeout behaviour': CE2, blocking source), #4489 (http4s connection leaks after PR #4059), #4553 (timeout on a Resource)"
 lean:
   property: CatsEffectInLean.Props.Phase8.TimeoutUncancelable.timeoutToUncancelableNoFallback
   theorem: CatsEffectInLean.Proofs.Phase8.TimeoutUncancelable.timeoutToUncancelableNoFallback_refuted

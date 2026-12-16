@@ -1,7 +1,7 @@
 # Kernel evaluation of the model
 
 > Sources: own spike `spikes/kernel_eval/` (toy fiber interpreter), Lean v4.35.0, 2026-11-10; Lean reference manual (decide, cbv, decide_cbv); Lean source `Lean/Meta/Tactic/Cbv/Main.lean`, `Lean/Meta/Sym/Simp/SimpM.lean` at v4.35.0
-> Raw: [Track Q notes](../../raw/project-decisions/2026-12-15-phase8-track-q-notes.md), [Kernel-eval spike notes](../../raw/lean-tooling/2026-11-10-kernel-eval-spike-notes.md); [decide / cbv / vcgen](../../raw/lean-tooling/lean-reference-tactics-decide-cbv-vcgen.md); [Local experiments](../../raw/lean-tooling/2026-11-10-local-experiments-lean-v4-35-0.md); [Track P7D mirror notes](../../raw/cats-effect/2026-11-25-track-p7d-mirror-notes.md); [Track P proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md)
+> Raw: [Track Q7 notes](../../raw/project-decisions/2026-12-16-phase8-track-q7-notes.md), [Track Q notes](../../raw/project-decisions/2026-12-15-phase8-track-q-notes.md), [Kernel-eval spike notes](../../raw/lean-tooling/2026-11-10-kernel-eval-spike-notes.md); [decide / cbv / vcgen](../../raw/lean-tooling/lean-reference-tactics-decide-cbv-vcgen.md); [Local experiments](../../raw/lean-tooling/2026-11-10-local-experiments-lean-v4-35-0.md); [Track P7D mirror notes](../../raw/cats-effect/2026-11-25-track-p7d-mirror-notes.md); [Track P proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md)
 
 ## Overview
 
@@ -107,6 +107,51 @@ Found while proving `acSeqSpec` (2026-12-14, [Phase 8 proofs](../methodology/pha
 - Keep a decoded object id free. With `o = objId k cap s` and a free `cap`, the kernel evaluates `Obj.ofId? o` by the pairing arithmetic of `valToNat` (33 GB in a symbolic run; more than 13 GB even for a `rw` proof of `famOf (objId k cap s) = some .abs`, because the kernel compares the unfolded match with the goal by lazy delta). Use a free `o` with the decoder equations as hypotheses, and prove the equations once for the real id (`QueueDec`), with `famOf` derived from `Obj.ofId?` on a free id.
 - An explicit target that holds `scriptIO o 0 rest` (free `rest`) does not match the run: the run has the kernel form `List.rec ... rest`. Run to a metavariable for the exact step count, then `cases rest <;> rfl` (`QueueChild.chain_eq`); plain `rfl` fails because the `brecOn` form and the plain `List.rec` are not definitionally equal for a free list.
 - A value `listV (a :: q)` in the state blocks: the kernel unfolds `unlistV` by structural recursion before `unlistV_listV` can match. Use a free state value with a decoder hypothesis (`St.ofVal? sv = some ...`).
+
+## Queue segments and the autoImplicit trap (track Q3, Phase 8)
+
+- `autoImplicit` binds an unknown name (for example `intMax` without `QueueFactory.`) as a new variable; the statement changes and `rfl` can hang. Use `set_option autoImplicit false` in proof modules.
+- Do not prove `rootIO k … = <restated closure>` by `rfl`, and keep `cap` free: closure ids with large numbers (`intMax`) make Lean evaluate `valToNat` (hang or huge terms). Unfold `rootIO` and `QueueFactory.newIO` with `simp only`.
+- A stuck `decide P` is decided by a hypothesis `¬ P` in the goal.
+- Exact end states: run `msym_run_q n` to a metavariable target, then `cases rest <;> rfl`; when the normal forms differ (`List.rec` vs `scriptIO`), use `Eq.trans` with a metavariable and `msym_eq`.
+- Source: [track Q3 notes](../../raw/project-decisions/2026-12-15-phase8-track-q3-notes.md).
+
+## Family chains and `fsym_run` (track Q4, Phase 8)
+
+- `fsym_run n` proves an `FChain` (states as functions of a frame) with one symbolic run, then proves the transparency of each family by `isDefEq`. The error names the first family that is not transparent: that is the step after an allocation, the cut position.
+- `fsym_state S k` (also `_c`, `_h`, `_pre`) defines the family after `k` steps, or at `IO.endFiber`; `_c`/`_h` turn `conts.length`/`handles` into a free index; `_pre` adds precondition facts.
+- Do `obtain` on a hypothesis before a target metavariable is created; after it, the metavariable is delayed.
+- Do not destructure a hypothesis in a definition body made by a tactic: `And.casesOn hq` does not reduce for a free `hq`.
+- A free child entry `w.c` with the fact `w.c.outcome = none`: the run writes `{ c with outcome := none, ... }`; state the target frame with the same field.
+- A recursive tactic helper (`def` on `Nat`, even structural) gets `<f>._unsafe_rec` (partial) in Lean 4.35, and `check_heavy_module.sh` rejects it. Write it with `fuelFix` (`FuelFix.lean`).
+- Source: [track Q4 notes](../../raw/project-decisions/2026-12-15-phase8-track-q4-notes.md).
+
+## Frame forms and `fsym_step` (track Q5, Phase 8)
+
+- `fsym_run` uses precondition facts only for blockers of the dispatch. A fact about a frame field that the step copies into a data field of the result (the callbacks list that `done` folds) is not used: the step "depends on the counters". Prove such a step with `fsym_step` (one symbolic step for an `MStep` goal) after `obtain` of the frame and `subst` of the fact.
+- Before `fsym_step`, clear hypotheses of the form `c = { c with ... }`: the rewriter uses them as equations and loops (recursion depth).
+- `rw [h]` with `h : specOp r q op = none` inside the dependent match of `specRun` loses the inner `match op`; use `cases op <;> simp only [specRun, h, ...]`.
+- Record update of an application: write `let f := g x; { f with ... }`; `{ g x with ... }` does not parse. A structure literal inside `fun φ => (..., ...)` in a theorem type gave a parse error; a helper `def` avoids it.
+- A transparent family gives `F w = setC (F w) w` (`FamFrame.trC_eq`): its shared fields are the frame's. So only steps into a non-transparent (cut) family change shared fields.
+- Source: [track Q5 notes](../../raw/project-decisions/2026-12-15-phase8-track-q5-notes.md).
+
+## Coupling proof (track Q6, Phase 8)
+
+- Classify a fiber's position by an inductive of segments with a rank and strong induction (`Nat.strongRecOn`) with `onF_next`; `cases` on a concrete `FChain` fails.
+- A state that writes the fiber's own heap cell is not transparent. Give it a separate invariant case (one `MStep` to a suspended state with field equalities) instead of a `TrC` family.
+- A section `variable (h : …)` used only in a theorem's proof is not included: write `include h in`. A `def` includes it from its body.
+- `rcases h with ⟨d⟩ | ⟨d⟩` does not destruct `Nonempty`; use `rcases h with h | h`, then `obtain ⟨d⟩ := h`.
+- Implicit-first structures: `RB o g` misparses when `o` is implicit; write `RB (o := o) g`.
+- `simp` with `hn : ¬ q.length < cap` after `q = a :: q'` leaves `cap ≤ q'.length + 1`: derive it first (`simp at hn; omega`).
+- Source: [track Q6 notes](../../raw/project-decisions/2026-12-15-phase8-track-q6-notes.md).
+
+## Async queue chains (track Q7, Phase 8)
+
+- A run that compares a function of a free list (`decide ((bufOf v 0).length < cap)`) does not reduce. Keep the cell value free (`bv`, with `hb : unlistV bv = some q`) and give the comparison as a hypothesis in the exact form of the run: `((unlistV bv).getD []).length < cap`. The tactic matches hypotheses by `isDefEq`.
+- `fsym_run_q n` with a metavariable target needs the exact step count. "step k does not continue" means `n = k`. "family k not transparent" can also mean `n` is too high (the Async root start needs 3 steps, not 4).
+- End states with `listV (q ++ [x])` come out in kernel form (`List.rec …`). `rfl` and `with_unfolding_all rfl` fail. Use `simp` with the definitions, then induction on `q` and `congrArg (Val.pair a') ih`.
+- A tactic macro that names local hypotheses (`rest`, `hb`) needs `set_option hygiene false in`. A doc comment before `set_option … in macro` is a parse error; use `--` comments.
+- Source: [track Q7 notes](../../raw/project-decisions/2026-12-16-phase8-track-q7-notes.md).
 
 ## Open points
 

@@ -32,6 +32,7 @@ The normative semantics of CE3 lives in three places: kernel scaladoc, the law f
 - `shouldFinalize() = canceled && masks == 0`, checked each loop step; read barrier only every `cancelationCheckThreshold` (512) iterations; auto-yield every 1024 by default.
 - Cancel: `prepareFiberForCancelation` sets `finalizing`, increments masks, pops and runs finalizers one by one, then `done(Canceled)`.
 - `IOCont`/`Get`: three-way race between callback, `get` and `cancel` via `ContState` atomic reference.
+- User code runs inside `try ... catch { case t if UnsafeNonFatal(t) => failed(t, 0) }` in every case, except `Local` (tag 22, `IOFiber.scala:1061`). An exception of an `IOLocal` `update`/`modify`/lens function leaves the run loop; `WorkerThread` reports it and drops the fiber (CE-0144, [IOLocal model](iolocal-model.md)).
 
 ## PureConc (the kernel-testkit model) differs from IOFiber
 
@@ -61,3 +62,4 @@ The normative semantics of CE3 lives in three places: kernel scaladoc, the law f
 - [Bug history](bug-history.md)
 - [Phase 8 search (track E)](../methodology/phase8-search.md)
 - [Queue and timeout model](queue-model.md) (CE-0143)
+- [IOLocal model](iolocal-model.md) (CE-0144)

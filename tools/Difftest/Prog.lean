@@ -171,6 +171,9 @@ inductive Prog where
   | rEval (e : Prog)
   | rMake (acq rel : Prog)
   | rFlatMap (res k : Prog)
+  /-- Phase 8, track N5: `throw UserError(c)` when the term is built; only as the `k` of an
+  `rFlatMap` (the `flatMap` function throws, CE-0145). -/
+  | rThrow (c : Nat)
   -- format v2 (track R)
   /-- `I(a).race(I(b))` then `Left(v) ↦ left v`, `Right(v) ↦ right v`. -/
   | race (a b : Prog)
@@ -203,6 +206,10 @@ inductive Prog where
   | rAllocated (res k : Prog)
   /-- Resource node: `I_R(a).both(I_R(b)).map { case (x, y) => pair x y }`. -/
   | rBoth (a b : Prog)
+  /-- Resource node (Phase 8, track N6): `I_R(res).guaranteeCase { case Outcome.Succeeded(_) =>
+  I_R(succ); case _ => I_R(other) }`. `succ` and `other` are built when `fin` is called; `rThrow`
+  is allowed at their top (`fin` throws). -/
+  | rGuaranteeCase (res succ other : Prog)
   -- format v2 (batch 6.3)
   /-- `IO.parTraverseN(n)(xs)(x => I(f)).map(list)`; `f` binds `x`. -/
   | parTraverseN (n : Nat) (xs : List Atom) (f : Prog)
@@ -324,7 +331,17 @@ inductive Prog where
   /-- `ref(⟦m⟧, ⟦k⟧, d).access.flatMap { case (o, set) => I(e)[x := optVal(o), s := VSetter(...)] }`
   (`withDefaultValue`: `x := o`); `e` binds `x`, then `s`. -/
   | mrAccess (m k : Atom) (d : Option Atom) (e : Prog)
+  -- format v2 (Phase 8, batch 8.9, track N4): the mirror `Model/IOLocal.lean`
+  /-- `IOLocal(⟦v⟧).map(l => VLocal(h.newLocal(l)))`. -/
+  | localNew (v : Atom)
+  /-- `IOLocal` operation `i` (`IOLocal.opIO`; JSON name `localOpNames[i]`) on `localOf(⟦l⟧)` with
+  value `v` (`set`, `getAndSet`) or user function `fn` (`update`, `modify`). -/
+  | localOp (i : Nat) (l v : Atom) (fn : Nat)
   deriving DecidableEq, Repr
+
+/-- The JSON op names of the `IOLocal` operations (track N4), by `IOLocal.opIO` index. -/
+def localOpNames : List String := ["localGet", "localSet", "localReset", "localUpdate", "localModify",
+  "localGetAndSet", "localGetAndReset"]
 
 /-- The JSON op names of the `Dequeue` operations (track D), by `DOp.idx`. -/
 def dqOpNames : List String := ["dqOfferBack", "dqOfferFront", "dqTryOfferBack", "dqTryOfferFront",
@@ -380,6 +397,8 @@ def Prog.size : Prog → Nat
   | .mrAccess _ _ _ e => 1 + e.size
   | .guarantee e k _ => 1 + e.size + k.size
   | .bracket a u r _ | .bracketCase a u r _ | .bracketFull a u r _ => 1 + a.size + u.size + r.size
+  -- Phase 8, track N6
+  | .rGuaranteeCase a u r => 1 + a.size + u.size + r.size
   | _ => 1
 
 /-- The node with pre-order number `i`. -/
@@ -402,7 +421,7 @@ def Prog.at? : Prog → Nat → Option Prog
     -- Phase 7, track M
     | .mrAccess _ _ _ e => e.at? i
     | .guarantee e k _ => if i < e.size then e.at? i else k.at? (i - e.size)
-    | .bracket a u r _ | .bracketCase a u r _ | .bracketFull a u r _ =>
+    | .bracket a u r _ | .bracketCase a u r _ | .bracketFull a u r _ | .rGuaranteeCase a u r =>
       if i < a.size then a.at? i
       else if i - a.size < u.size then u.at? (i - a.size)
       else r.at? (i - a.size - u.size)
@@ -424,6 +443,7 @@ def Prog.opName : Prog → String
   | .queueNew => "queueNew" | .queueOffer .. => "queueOffer" | .queueTake .. => "queueTake"
   | .queueTryTake .. => "queueTryTake" | .allocatedCase .. => "allocatedCase"
   | .rPure .. => "rPure" | .rEval .. => "rEval" | .rMake .. => "rMake" | .rFlatMap .. => "rFlatMap"
+  | .rThrow .. => "rThrow" | .rGuaranteeCase .. => "rGuaranteeCase"
   | .race .. => "race" | .raceOutcome .. => "raceOutcome" | .both .. => "both"
   | .bothOutcome .. => "bothOutcome"
   | .guarantee .. => "guarantee" | .bracket .. => "bracket" | .bracketCase .. => "bracketCase"
@@ -452,6 +472,8 @@ def Prog.opName : Prog → String
   -- Phase 7, track M
   | .mrNew .. => "mrNew" | .mrVal i .. | .mrFn i .. => mrOpName i | .mrSetter .. => "mrSetter"
   | .mrAccess .. => "mrAccess"
+  -- Phase 8, track N4
+  | .localNew .. => "localNew" | .localOp i .. => localOpNames.getD i "localUnknown"
 
 /-- The two sub-programs of a v2 combinator (`race`, `raceOutcome`, `both`, `bothOutcome`). -/
 def Prog.combArgs? : Prog → Option (Prog × Prog)
@@ -476,6 +498,7 @@ def Prog.ops (p : Prog) : List String :=
     | .mrAccess _ _ _ e => e.ops
     | .guarantee e k _ => e.ops ++ k.ops
     | .bracket a u r _ | .bracketCase a u r _ | .bracketFull a u r _ => a.ops ++ u.ops ++ r.ops
+    | .rGuaranteeCase a u r => a.ops ++ u.ops ++ r.ops
     | _ => []
 
 /-- Does building `I(p)` read mutable state (`fib.join`, `fib.cancel`, `deferred.get` at a
@@ -498,6 +521,8 @@ def Prog.eagerReads : Prog → Bool
   -- track Res: `use`/`allocated` build `I_R(res)` at once; `rBoth` builds both sides at once
   | .rUse e _ | .rAllocated e _ => e.eagerReads
   | .rBoth e k => e.eagerReads || k.eagerReads
+  -- Phase 8, track N6: `rGuaranteeCase` builds `I_R(res)` at once (`succ`, `other` when `fin` runs)
+  | .rGuaranteeCase e _ _ => e.eagerReads
   -- Phase 7, track V: `supervise` builds `e` at once (`use` builds `k` when it calls the function)
   | .supervise _ e => e.eagerReads
   -- Phase 7, track P7D: `dSubmit`/`dForget` build `e` at once
@@ -528,6 +553,8 @@ def Prog.resViewFree : Prog → Bool
   | .guarantee e k _ => e.resViewFree && k.resViewFree
   | .bracket a u r _ | .bracketCase a u r _ | .bracketFull a u r _ =>
     a.resViewFree && u.resViewFree && r.resViewFree
+  -- Phase 8, track N6
+  | .rGuaranteeCase a u r => a.resViewFree && u.resViewFree && r.resViewFree
   | _ => true
 
 /-- One replay choice. -/
@@ -589,14 +616,20 @@ def v2Ops : List String := ["race", "raceOutcome", "both", "bothOutcome", "guara
   -- Phase 7, track M
   "mrNew", "mrGet", "mrSet", "mrGetAndSet", "mrUpdate", "mrModify", "mrTryUpdate", "mrTryModify",
   "mrAccess", "mrGetAndUpdate", "mrUpdateAndGet", "mrModifyState", "mrTryModifyState", "mrUnsetKey",
-  "mrSetKeyValue", "mrGetAndSetKeyValue", "mrUpdateKeyValueIfSet", "mrModifyKeyValueIfSet", "mrSetter"] ++ dqOpNames ++ pqOpNames
+  "mrSetKeyValue", "mrGetAndSetKeyValue", "mrUpdateKeyValueIfSet", "mrModifyKeyValueIfSet", "mrSetter",
+  -- Phase 8, track N4
+  "localNew",
+  -- Phase 8, track N5
+  "rThrow",
+  -- Phase 8, track N6
+  "rGuaranteeCase"] ++ dqOpNames ++ pqOpNames ++ localOpNames
 /-- The queue kinds of `qNew` (format v2, track Q), by index: the public factories, then the
 `Concurrent` factories that `IO` reaches only through `bounded(1)`, `bounded(n >= 65534)`,
 `dropping(1)` (`Queue.scala:93-110`). -/
 def qKinds : List String := ["bounded", "dropping", "circularBuffer", "synchronous", "unbounded",
   "boundedConc", "unboundedConc", "droppingConc"]
 /-- The resource ops. -/
-def resOps : List String := ["rPure", "rEval", "rMake", "rFlatMap", "rBoth"]
+def resOps : List String := ["rPure", "rEval", "rMake", "rFlatMap", "rBoth", "rThrow", "rGuaranteeCase"]
 /-- `Json.DefaultMaxSteps` in `Json.scala`. -/
 def defaultMaxSteps : Nat := 10000
 /-- Number of user functions (`UserFns.size`). -/
@@ -710,6 +743,9 @@ private def cb (j : Json) : D CbCall := do
 inductive Pos where
   | io
   | res
+  /-- The `k` of an `rFlatMap`, or `succ`/`other` of an `rGuaranteeCase` (a resource position
+  where `rThrow` is allowed). -/
+  | resK
   deriving DecidableEq
 
 /-- Decode a program (`Json.prog`) or, at a resource position, a resource (`Json.res`).
@@ -720,12 +756,13 @@ partial def decodeProgIn (j : Json) (scope : Scope) (ver : Nat) (pos : Pos := .i
   let ctx := s!"op '{op}'"
   if ver < 1 && v1Ops.contains op then fail s!"{ctx}: not in format v0 (use v 1)"
   if ver < 2 && v2Ops.contains op then fail s!"{ctx}: not in format v{ver} (use v 2)"
-  if pos == .res && !resOps.contains op then
-    fail s!"{ctx}: not a resource op (expected rPure, rEval, rMake, rFlatMap or rBoth)"
+  if pos != .io && !resOps.contains op then
+    fail s!"{ctx}: not a resource op (expected rPure, rEval, rMake, rFlatMap, rBoth, rThrow or rGuaranteeCase)"
   if pos == .io && resOps.contains op then fail s!"{ctx}: a resource op outside a resource position"
   let only (ks : List String) : D Unit := keys o ("op" :: ks) ctx
   let p (k : String) (s : Scope := scope) : D Prog := do decodeProgIn (← field o k ctx) s ver
   let r (k : String) (s : Scope := scope) : D Prog := do decodeProgIn (← field o k ctx) s ver .res
+  let rk (k : String) (s : Scope := scope) : D Prog := do decodeProgIn (← field o k ctx) s ver .resK
   let a (k : String) : D Atom := do atom (← field o k ctx) scope s!"{ctx}.{k}"
   let n (k : String) : D Nat := do nat (← field o k ctx) s!"{ctx}.{k}"
   let s (k : String) : D String := do str (← field o k ctx) s!"{ctx}.{k}"
@@ -881,6 +918,13 @@ partial def decodeProgIn (j : Json) (scope : Scope) (ver : Nat) (pos : Pos := .i
         pure (.mrNew f 0 es)
       | _ => fail s!"{ctx}.init: expected an array"
     else do only ["k"]; pure (.mrNew f 0 [])
+  -- format v2 (Phase 8, track N4)
+  else if op == "localNew" then do only ["v"]; .localNew <$> a "v"
+  else if localOpNames.contains op then do
+    let i := localOpNames.idxOf op
+    if i == 1 || i == 5 then do only ["l", "v"]; pure (.localOp i (← a "l") (← a "v") 0)
+    else if i == 3 || i == 4 then do only ["l", "fn"]; pure (.localOp i (← a "l") (.lit .unit) (← fn "fn"))
+    else do only ["l"]; pure (.localOp i (← a "l") (.lit .unit) 0)
   else if op == "mrAccess" then do
     let d ← match get? o "d" with
       | some x => some <$> atom x scope s!"{ctx}.d"
@@ -991,7 +1035,12 @@ partial def decodeProgIn (j : Json) (scope : Scope) (ver : Nat) (pos : Pos := .i
       pure (.rMake (← p "acq") (← p "rel" ((x, .v) :: scope)))
     | "rFlatMap" =>
       only ["res", "x", "k"]; let x ← s "x"
-      pure (.rFlatMap (← r "res") (← r "k" ((x, .v) :: scope)))
+      pure (.rFlatMap (← r "res") (← rk "k" ((x, .v) :: scope)))
+    -- Phase 8, track N5
+    | "rThrow" =>
+      only ["code"]
+      if pos != .resK then fail s!"{ctx}: only as the k of an rFlatMap or a branch of rGuaranteeCase"
+      .rThrow <$> n "code"
     | "race" => only ["a", "b"]; pure (.race (← p "a") (← p "b"))
     | "raceOutcome" => only ["a", "b"]; pure (.raceOutcome (← p "a") (← p "b"))
     | "both" => only ["a", "b"]; pure (.both (← p "a") (← p "b"))
@@ -1020,6 +1069,10 @@ partial def decodeProgIn (j : Json) (scope : Scope) (ver : Nat) (pos : Pos := .i
       only ["res", "x", "k"]; let x ← s "x"
       pure (.rAllocated (← r "res") (← p "k" ((x, .v) :: scope)))
     | "rBoth" => only ["a", "b"]; pure (.rBoth (← r "a") (← r "b"))
+    -- Phase 8, track N6
+    | "rGuaranteeCase" =>
+      only ["res", "succ", "other"]
+      pure (.rGuaranteeCase (← r "res") (← rk "succ") (← rk "other"))
     | _ => fail s!"unknown op '{op}'"
 
 /-- Reject a v2 op anywhere in `j` (a case of format v0 or v1; `Json.checkNoV2`). -/

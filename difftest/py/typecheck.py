@@ -18,6 +18,9 @@ SEM_OPS = ('semNew', 'semAcquireN', 'semReleaseN', 'semTryAcquireN', 'semAvailab
 # Phase 7, track A
 AC_OPS = ('acOf', 'acEmpty', 'acGet', 'acSet', 'acGetAndSet', 'acModify', 'acUpdate', 'acGetAndUpdate',
           'acUpdateAndGet', 'acEvalModify', 'acEvalUpdate', 'acEvalGetAndUpdate', 'acEvalUpdateAndGet')
+# Phase 8, track N4: `IOLocal` op names by operation index (`Prog.lean`: `localOpNames`)
+LOCAL_OPS = ('localGet', 'localSet', 'localReset', 'localUpdate', 'localModify', 'localGetAndSet',
+             'localGetAndReset')
 # Phase 7, track M: `MapRef` op names by operation index (`Prog.lean`: `mrOpNames`)
 MR_OPS = ('mrGet', 'mrSet', 'mrGetAndSet', 'mrUpdate', 'mrModify', 'mrTryUpdate', 'mrTryModify', 'mrAccess',
           'mrGetAndUpdate', 'mrUpdateAndGet', 'mrModifyState', 'mrTryModifyState', 'mrUnsetKey', 'mrSetKeyValue',
@@ -461,6 +464,30 @@ class Checker:
                 return out
             u(t, s, op)
             return ('unit',) if op == 'acEvalUpdate' else s
+        # ---- format v2 (Phase 8, track N4): IOLocal. A local of values of type A has type
+        # ('local', A).
+        if op == 'localNew':
+            return ('local', self.atom(p['v'], env))
+        if op in LOCAL_OPS:
+            i = LOCAL_OPS.index(op)
+            s = f()
+            u(self.atom(p['l'], env), ('local', s), op)
+            if i in (1, 5):
+                u(self.atom(p['v'], env), s, op)
+            if i in (3, 4):
+                arg, res = _fn_sig(p['fn'], f)
+                u(arg, s, f"{op} arg")
+                raises = p['fn'] in (3, 14)
+                if i == 4:
+                    out = f()
+                    if not raises:
+                        u(res, ('pair', s, out), f"{op} result")
+                    return out
+                if not raises:
+                    u(res, s, f"{op} result")
+            if i in (1, 2, 3):
+                return ('unit',)
+            return s
         # ---- format v2 (Phase 7, track M): MapRef. A map ref of values of type A has type
         # ('mapref', A); keys are nats. A plain op sees `Option[A]` = ('either', unit, A); with `d`
         # (`withDefaultValue`, ops 0..11) and for the `OptionOps` 13..16 the value type is A.
@@ -604,13 +631,30 @@ class Checker:
             return a
         if op == 'rFlatMap':
             a = self.res(r['res'], env)
-            return self.res(r['k'], {**env, r['x']: ('val', a)})
+            k = r['k']
+            if k.get('op') == 'rThrow':  # Phase 8, track N5: only as the k of an rFlatMap
+                c = k.get('code')
+                if not isinstance(c, int) or isinstance(c, bool) or not 0 <= c <= MAX_NAT:
+                    raise TypeErr(f"rThrow: code {c!r}")
+                return self.fresh()
+            return self.res(k, {**env, r['x']: ('val', a)})
         if op == 'rBoth':
             return ('pair', self.res(r['a'], env), self.res(r['b'], env))
+        if op == 'rGuaranteeCase':  # Phase 8, track N6: `fin` branches may be an `rThrow`
+            a = self.res(r['res'], env)
+            for b in ('succ', 'other'):
+                k = r[b]
+                if k.get('op') == 'rThrow':
+                    c = k.get('code')
+                    if not isinstance(c, int) or isinstance(c, bool) or not 0 <= c <= MAX_NAT:
+                        raise TypeErr(f"rThrow: code {c!r}")
+                else:
+                    self.res(k, env)
+            return a
         raise TypeErr(f"op {op!r} at a resource position")
 
 
-RES_OPS = ('rPure', 'rEval', 'rMake', 'rFlatMap', 'rBoth')
+RES_OPS = ('rPure', 'rEval', 'rMake', 'rFlatMap', 'rBoth', 'rThrow', 'rGuaranteeCase')
 MAX_LIMIT = 2**31 - 1
 
 

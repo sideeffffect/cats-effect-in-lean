@@ -155,7 +155,30 @@ lean_lib HeavyProofs where
     `CatsEffectInLean.Proofs.Phase8.JoinRoot,
     -- batch 8.7, track Q2: child-side queue script segments with a free capacity (msym_run_q,
     -- import Lean; no registry `thm` yet)
-    `CatsEffectInLean.Proofs.Phase8.QueueChild]
+    `CatsEffectInLean.Proofs.Phase8.QueueChild,
+    -- batch 8.8, track Q3: child start/end/cede, root join positions and done-during-join
+    -- paths, drain loop, Synchronous segments (import Lean; no registry `thm` yet)
+    `CatsEffectInLean.Proofs.Phase8.QueueSegs,
+    -- batch 8.9, track Q4: family chains (frames that the other fiber changes), the fsym_run
+    -- tactic (import Lean), child ops as family chains (no registry `thm` yet)
+    `CatsEffectInLean.Proofs.Phase8.FamChain,
+    `CatsEffectInLean.Proofs.Phase8.FamSymRun,
+    `CatsEffectInLean.Proofs.Phase8.QueueFam,
+    -- batch 8.10, track Q5: the remaining segments as family chains (import Lean)
+    `CatsEffectInLean.Proofs.Phase8.QueueFam2,
+    `CatsEffectInLean.Proofs.Phase8.FamFrame,
+    -- batch 8.11, track Q6: root chains with TrA0/TrD, the coupling core (import Lean)
+    `CatsEffectInLean.Proofs.Phase8.QueueFam3,
+    `CatsEffectInLean.Proofs.Phase8.QueueConcCore,
+    `CatsEffectInLean.Proofs.Phase8.QueueConcChild,
+    `CatsEffectInLean.Proofs.Phase8.QueueConcSpec,
+    -- batch 8.12, track N7: CE-0147 refutation (Dispatcher runs R29, R30, R31, R35; kernel in chunks)
+    `CatsEffectInLean.Proofs.Phase8.DispatcherFuture,
+    -- batch 8.12, track Q7: queue cells as a list (QueueFamL), the Async op and root chains,
+    -- std.Queue.Async.seqSpec (import Lean)
+    `CatsEffectInLean.Proofs.Phase8.QueueFamL,
+    `CatsEffectInLean.Proofs.Phase8.QueueAsyncFam,
+    `CatsEffectInLean.Proofs.Phase8.QueueAsyncSpec]
 
 lean_exe audit_heavy where
   srcDir := "tools"
@@ -232,6 +255,12 @@ lean_exe memosmoke where
 lean_exe tosmoke where
   srcDir := "tools"
   root := `TimeoutSmoke.Main
+
+-- Phase 8 batch 8.8, track N3: random search of core.IODeferred.completeOnceWakesAll
+-- (Props/Phase8/DeferredOnce.lean). Not a default target.
+lean_exe dsmoke where
+  srcDir := "tools"
+  root := `DeferredSmoke.Main
 
 -- Phase 8, track E: random search of the guarantee/bracket finalizer claims (harness of
 -- decision 54, random user code and schedules). Not a default target.

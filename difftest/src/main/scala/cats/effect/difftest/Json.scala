@@ -55,7 +55,7 @@ object Json:
       case "succeeded" => only("v"); Val.VSucceeded(decodeVal(field(o, "v", t)))
       case "errored" => only("code"); Val.VErrored(Err.User(nat(field(o, "code", t), "errored.code")))
       case "canceled" => only(); Val.VCanceled
-      case "fiber" | "ref" | "deferred" | "queue" | "memo" | "sem" | "mutex" | "latch" | "barrier" | "sup" | "disp" | "fut" | "hs" | "cell" | "dq" | "pq" | "mapref" | "setter" => fail(s"value '$t': handles cannot be literals")
+      case "fiber" | "ref" | "deferred" | "queue" | "memo" | "sem" | "mutex" | "latch" | "barrier" | "sup" | "disp" | "fut" | "hs" | "cell" | "dq" | "pq" | "mapref" | "setter" | "local" => fail(s"value '$t': handles cannot be literals")
       case _ => fail(s"unknown value tag '$t'")
 
   def encodeErr(e: Err): ujson.Obj = e match
@@ -87,6 +87,7 @@ object Json:
     case Val.VCell(i) => ujson.Obj("t" -> "cell", "id" -> i)
     case Val.VMapRef(i) => ujson.Obj("t" -> "mapref", "id" -> i)
     case Val.VSetter(i) => ujson.Obj("t" -> "setter", "id" -> i)
+    case Val.VLocal(i) => ujson.Obj("t" -> "local", "id" -> i)
     case Val.VHs(i) => ujson.Obj("t" -> "hs", "id" -> i)
     case Val.VDq(i) => ujson.Obj("t" -> "dq", "id" -> i)
     case Val.VPq(i) => ujson.Obj("t" -> "pq", "id" -> i)
@@ -112,7 +113,7 @@ object Json:
   val V1Ops: Set[String] =
     Set("syncStep", "timeout", "timeoutTo", "queueNew", "queueOffer", "queueTake", "queueTryTake",
       "allocatedCase", "rPure", "rEval", "rMake", "rFlatMap")
-  private val ResOps = Set("rPure", "rEval", "rMake", "rFlatMap", "rBoth")
+  private val ResOps = Set("rPure", "rEval", "rMake", "rFlatMap", "rBoth", "rThrow", "rGuaranteeCase")
 
   /** Ops of format v2 (a decode error in a v0 or v1 case). */
   val V2Ops: Set[String] = Set("race", "raceOutcome", "both", "bothOutcome", "guarantee", "bracket", "bracketCase",
@@ -137,7 +138,13 @@ object Json:
     // Phase 7, track M
     "mrNew", "mrSetter", "mrGet", "mrSet", "mrGetAndSet", "mrUpdate", "mrModify", "mrTryUpdate",
     "mrTryModify", "mrAccess", "mrGetAndUpdate", "mrUpdateAndGet", "mrModifyState", "mrTryModifyState",
-    "mrUnsetKey", "mrSetKeyValue", "mrGetAndSetKeyValue", "mrUpdateKeyValueIfSet", "mrModifyKeyValueIfSet") ++ DqOps ++ PqOps
+    "mrUnsetKey", "mrSetKeyValue", "mrGetAndSetKeyValue", "mrUpdateKeyValueIfSet", "mrModifyKeyValueIfSet",
+    // Phase 8, track N4
+    "localNew",
+    // Phase 8, track N5
+    "rThrow",
+    // Phase 8, track N6
+    "rGuaranteeCase") ++ DqOps ++ PqOps ++ LocalOps
 
   /** The `Dequeue` operations (format v2, track D), by index (`DOp.idx` of `Std/Dequeue.lean`);
     * `tools/Difftest/Prog.lean` `dqOpNames`. */
@@ -155,6 +162,11 @@ object Json:
     "mrUnsetKey", "mrSetKeyValue", "mrGetAndSetKeyValue", "mrUpdateKeyValueIfSet", "mrModifyKeyValueIfSet")
   val MrFnOps: Set[Int] = Set(3, 4, 5, 6, 8, 9, 10, 11, 15, 16)
   val MrArgOps: Set[Int] = Set(1, 2, 13, 14)
+
+  /** The `IOLocal` operations (format v2, Phase 8 track N4), by index (`IOLocal.opIO` of
+    * `Model/IOLocal.lean`). */
+  lazy val LocalOps: List[String] = List("localGet", "localSet", "localReset", "localUpdate", "localModify",
+    "localGetAndSet", "localGetAndReset")
 
   /** The queue kinds of `qNew` (format v2, track Q); `Prog.qKinds` in `tools/Difftest/Prog.lean`. */
   val QKinds: List[String] = List("bounded", "dropping", "circularBuffer", "synchronous", "unbounded",
@@ -191,8 +203,9 @@ object Json:
     if ver < 2 && V2Ops.contains(op) then fail(s"op '$op': not in format v$ver (use \"v\":2)")
     (o, op)
 
-  /** A resource position (format v1). */
-  private def res(j: Value, scope: Scope, v1: Long): Res =
+  /** A resource position (format v1). `kPos`: the `k` of an `rFlatMap` or a branch of an
+    * `rGuaranteeCase` (the places of `rThrow`). */
+  private def res(j: Value, scope: Scope, v1: Long, kPos: Boolean = false): Res =
     val (o, op) = opOf(j, v1)
     val ctx = s"op '$op'"
     def only(ks: String*) = keys(o, Set("op") ++ ks, ctx)
@@ -205,9 +218,17 @@ object Json:
         Res.RMake(prog(field(o, "acq", ctx), scope, v1), x, prog(field(o, "rel", ctx), scope + (x -> Kind.V), v1))
       case "rFlatMap" =>
         only("res", "x", "k"); val x = s("x")
-        Res.RFlatMap(res(field(o, "res", ctx), scope, v1), x, res(field(o, "k", ctx), scope + (x -> Kind.V), v1))
+        Res.RFlatMap(res(field(o, "res", ctx), scope, v1), x, res(field(o, "k", ctx), scope + (x -> Kind.V), v1, kPos = true))
       case "rBoth" => only("a", "b"); Res.RBoth(res(field(o, "a", ctx), scope, v1), res(field(o, "b", ctx), scope, v1))
-      case _ => fail(s"$ctx: not a resource op (expected rPure, rEval, rMake, rFlatMap or rBoth)")
+      case "rThrow" =>
+        only("code")
+        if !kPos then fail(s"$ctx: only as the k of an rFlatMap or a branch of rGuaranteeCase")
+        Res.RThrow(nat(field(o, "code", ctx), s"$ctx.code"))
+      case "rGuaranteeCase" =>
+        only("res", "succ", "other")
+        Res.RGuaranteeCase(res(field(o, "res", ctx), scope, v1), res(field(o, "succ", ctx), scope, v1, kPos = true),
+          res(field(o, "other", ctx), scope, v1, kPos = true))
+      case _ => fail(s"$ctx: not a resource op (expected rPure, rEval, rMake, rFlatMap, rBoth, rThrow or rGuaranteeCase)")
 
   private def prog(j: Value, scope: Scope, v1: Long): Prog =
     val (o, op) = opOf(j, v1)
@@ -453,6 +474,13 @@ object Json:
           Prog.MrNew(k.toInt, 0, es)
         else
           only("k"); Prog.MrNew(k.toInt, 0, Nil)
+      // ---- format v2 (Phase 8, track N4)
+      case "localNew" => only("v"); Prog.LocalNew(a("v"))
+      case lo if LocalOps.contains(lo) =>
+        val i = LocalOps.indexOf(lo)
+        if i == 1 || i == 5 then { only("l", "v"); Prog.LocalOp(i, a("l"), a("v"), 0) }
+        else if i == 3 || i == 4 then { only("l", "fn"); Prog.LocalOp(i, a("l"), Atom.Lit(Val.VUnit), fn("fn")) }
+        else { only("l"); Prog.LocalOp(i, a("l"), Atom.Lit(Val.VUnit), 0) }
       case "mrAccess" =>
         val d = o.get("d").map(atom(_, scope, s"$ctx.d"))
         only(Seq("m", "k", "x", "s", "e") ++ (if d.isDefined then Seq("d") else Seq())*)

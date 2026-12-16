@@ -310,6 +310,21 @@ inductive Lam where
   | mrOut
   /-- `mrAccess`: `{ case (o, set) => I(e)[x := ..., s := ...] }`. `vals = env`. -/
   | mrAccK
+  -- format v2 (Phase 8, track N4): `IOLocal` runs on the mirror `Model/IOLocal.lean`
+  /-- `localNew`: `l => VLocal(h.newLocal(l))` (the model value is the `IOLocal` object). -/
+  | localHandle
+  /-- `localOp` (`update`, `modify`): `s => call(fn, s)` (`modify`: `asPair`). `vals = []`. -/
+  | localPureFn
+  -- format v2 (Phase 8, track N6): `rGuaranteeCase` runs on the mirror `Model/ResourceGuarantee.lean`
+  /-- `rGuaranteeCase`: the resource code of `I_R(res)` (`UEnv.resOf`). `vals = env`. -/
+  | rgRes
+  /-- `rGuaranteeCase`: `fin` = `{ case Outcome.Succeeded(_) => I_R(succ).map(_ => ()); case _ =>
+  I_R(other).map(_ => ()) }`
+  (the `REnv.bind` code). `vals = env`. -/
+  | rgFin
+  /-- `rGuaranteeCase`: `_ => ()` of `I_R(branch).map(_ => ())`, as the `REnv.bind` code of
+  `flatMap(a => Resource.pure(()))` (`Resource.scala:396-397`). `vals = []`. -/
+  | rgVoid
   deriving DecidableEq, Repr
 
 /-- All lambdas, in a fixed order. The index is the code of the lambda. -/
@@ -336,7 +351,9 @@ def Lam.all : List Lam :=
    .acCellHandle, .acPureFn, .acEvalFn, .acPairCheck,
    .hsUseK, .hsRes, .hsGetK,
    .dqHandle,
-   .mrHandle, .mrUserFn, .mrOut, .mrAccK]
+   .mrHandle, .mrUserFn, .mrOut, .mrAccK,
+   .localHandle, .localPureFn,
+   .rgRes, .rgFin, .rgVoid]
 
 def Lam.toNat (l : Lam) : Nat := Lam.all.idxOf l
 def Lam.ofNat? (n : Nat) : Option Lam := Lam.all[n]?

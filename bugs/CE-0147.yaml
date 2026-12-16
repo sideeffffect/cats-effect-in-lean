@@ -1,0 +1,117 @@
+id: CE-0147
+title: "Dispatcher#unsafeToFutureCancelable never completes the result Future of a canceled effect"
+status: draft  # found in Phase 8 batch 8.12, track N7 (2026-12-16); refuted in Lean; reproduced on v3.7.1, series/3.x and series/3.7.x
+priority: low
+kind: liveness
+area: std
+files:
+  - std/shared/src/main/scala/cats/effect/std/Dispatcher.scala:62-66  # Scaladoc of unsafeToFutureCancelable
+  - std/shared/src/main/scala/cats/effect/std/Dispatcher.scala:300-321  # promisory: result completed only in redeemWith (:317-319)
+  - std/shared/src/main/scala/cats/effect/std/Dispatcher.scala:343-356  # the cancel action: Unstarted (:343-349) and Running (:351-356)
+  - std/shared/src/main/scala/cats/effect/std/Dispatcher.scala:425-430  # Worker: the started task's cancel cancels its fiber
+  - std/shared/src/main/scala/cats/effect/std/Dispatcher.scala:453-454  # Worker skips a task canceled before it started
+  - std/shared/src/main/scala/cats/effect/std/Dispatcher.scala:618-619  # Executor.parallel: cancel = fiber.cancel
+  - core/shared/src/main/scala/cats/effect/IO.scala:1092-1102  # twin IO#unsafeToFutureCancelable fails the Future with CancellationException
+functions:
+  - Dispatcher#unsafeToFutureCancelable (Dispatcher.parallel, Dispatcher.sequential; and unsafeToFuture, unsafeRunCancelable for a self-canceling effect)
+summary: >
+  `Dispatcher#unsafeToFutureCancelable(fa)` returns a `Future[A]` and a cancel action. The
+  `Future` is a `Promise` that only `promisory` completes, in the `redeemWith` after
+  `poll(fe.guarantee(completeState))` (Dispatcher.scala:316-319). When the cancel action cancels
+  a running effect, the fiber of `promisory` is canceled inside `poll` (:351-356, :425-430,
+  :618-619), so `redeemWith` never runs. When the cancel comes before the worker starts the
+  effect, the worker skips it (:343-349, :453-454). In both cases the `Promise` is never
+  completed: the cancel `Future` completes with `()`, but the result `Future` stays pending
+  forever. A caller that awaits it (`Await.result`, `IO.fromFuture`, a callback that releases a
+  resource) hangs or leaks. The twin `IO#unsafeToFutureCancelable` (IO.scala:1092-1102) fails
+  its `Future` with `CancellationException("The fiber was canceled")`. An effect that cancels
+  itself also leaves the `Future` of `unsafeToFuture` pending (known upstream, #2448).
+likelihood: >
+  Low to medium. It needs code that both cancels a dispatched effect and waits for (or registers
+  a callback on) its result `Future`. Interop code does this: a Java or Akka/Pekko API that holds
+  a `Future` and a cancel hook, a timeout around `Await.result`, a gRPC or HTTP adapter that
+  cancels on client disconnect and completes a response from the `Future`. Code that only calls
+  `cancel()` and drops the `Future` is not affected. With `Dispatcher.sequential` a cancel of a
+  running effect is ignored (the effect runs on the worker fiber, issue #4069 and #3898), so the
+  `Future` completes normally there; the pending result is seen with `Dispatcher.parallel`, and
+  with `sequential` for a cancel before the effect started.
+maybe_intended: >
+  Partly. The Scaladoc (Dispatcher.scala:62-66) says only "Submits an effect to be executed,
+  returning a `Future` that holds the result of its evaluation, along with a cancelation token
+  that can be used to cancel the original effect". It does not say what the `Future` holds after
+  a cancel. The self-cancel case is listed in the open issue #2448 ("Make dispatcher safer",
+  point 3: self cancellation "prevent[s] the dispatch call from ever returning"). That issue
+  was opened by a user and has no labels and no milestone. Its 2022-06-19 comment ("requires a
+  lot more thought") is about the fix that the issue proposes, not about self-cancel. The external cancel
+  case is not found upstream. The `IO` twin with the same name and the same signature fails the
+  `Future`, so a user who switches from `IO#unsafeToFutureCancelable` to a `Dispatcher` gets a
+  hang instead of an error. `DispatcherSuite` at v3.7.1 never looks at the result `Future` after
+  a cancel (every test discards it with `_`).
+  This repository's track P7D (Phase 7) had listed the canceled-Future case as known under
+  #2448 (raw/cats-effect/2026-11-25-track-p7d-dispatcher-notes.md); track N7 separates the
+  external cancel, which #2448 does not name.
+reproducer: reproducers/CE-0147/Repro.scala
+output:
+  # scripts/run_reproducers.sh CE-0147 (scala-cli), 2026-12-16
+  v3.7.1: |
+    (A) parallel(await = false), never, canceled: cancel = (), result = PENDING
+    (B) parallel(await = true), sleep 200 ms, canceled: cancel = (), result = PENDING
+    (C) parallel, the effect cancels itself: result = PENDING
+    (T) twin IO#unsafeToFutureCancelable, never, canceled: cancel = (), result = Failure(CancellationException)
+    REPRODUCED CE-0147
+  # series/3.x = 3.7.1-89-de84c01 (publishLocal snapshot of origin/series/3.x de84c01f76;
+  # origin/series/3.x head afba151302 has no change in Dispatcher.scala or IO.scala since v3.7.1)
+  series/3.x: |
+    (A) parallel(await = false), never, canceled: cancel = (), result = PENDING
+    (B) parallel(await = true), sleep 200 ms, canceled: cancel = (), result = PENDING
+    (C) parallel, the effect cancels itself: result = PENDING
+    (T) twin IO#unsafeToFutureCancelable, never, canceled: cancel = (), result = Failure(CancellationException)
+    REPRODUCED CE-0147
+  # series/3.7.x = 3.7.1-15-2f94201 (publishLocal snapshot with PR #4630; Dispatcher.scala unchanged)
+  series/3.7.x: |
+    (A) parallel(await = false), never, canceled: cancel = (), result = PENDING
+    (B) parallel(await = true), sleep 200 ms, canceled: cancel = (), result = PENDING
+    (C) parallel, the effect cancels itself: result = PENDING
+    (T) twin IO#unsafeToFutureCancelable, never, canceled: cancel = (), result = Failure(CancellationException)
+    REPRODUCED CE-0147
+expected: |
+  (A) and (B): result = Failure(CancellationException), like the twin (T). (C): the Future fails
+  (CancellationException) instead of staying pending. The last line is then
+  NOT REPRODUCED CE-0147.
+promised_by:
+  - "Twin with the same name and signature: IO#unsafeToFutureCancelable (IO.scala:1092-1102) completes its Future with Failure(CancellationException) when the cancel action stops the fiber (T)."
+  - "No-hang invariant (AGENTS.md source b): a Future that never completes hangs every caller that waits for it; the Scaladoc (Dispatcher.scala:62-66) says the Future 'holds the result of its evaluation', and a canceled evaluation has an outcome (Canceled)."
+  - "Issue #2448 (open, opened by a user, no labels, no milestone): self-cancelation that keeps the dispatch call from ever returning is listed as a defect to fix ('Make dispatcher safer')."
+cause: >
+  `promisory` (Dispatcher.scala:300-321) completes `result` only in `redeemWith`, which runs only
+  when the `poll` region ends with a success or an error. A cancel ends the region with
+  `Canceled`, and there is no `onCancel` or `guaranteeCase` that completes `result`. The
+  Unstarted path of the cancel action (:343-349) removes the task, and the worker never runs
+  `promisory` for it (:453-454).
+possible_fix: >
+  In `promisory`, add `.onCancel(Sync[F].delay(result.tryFailure(new CancellationException("The
+  fiber was canceled"))).void)` to the `poll(...)` region (or use `guaranteeCase` and fail the
+  promise on `Canceled`), as `IO#unsafeToFutureCancelable` does. In the Unstarted cancel path
+  (:343-349), fail the promise in the same way. Use `tryFailure`, because a race between the
+  completion and the cancel can try both. The Lean fixed twin 33 (`Std/Dispatcher.lean`,
+  `DL.promBodyF`) adds the `onCancel` and the Future fails (run R35).
+duplicates:
+  upstream: []
+  related:
+    - "typelevel/cats-effect issue #2448 (open since 2021-10-21): 'Make dispatcher safer', point 3: self-cancelation of a dispatched computation keeps the dispatch call from returning. Covers scenario (C), not the external cancel (A), (B)."
+    - "typelevel/cats-effect issue #3898 (closed 2023-12-24, fixed by PR #3900 and the rewrite PR #3923): the cancel Future of unsafeToFutureCancelable hung. Different Future (the cancel token, not the result)."
+    - "typelevel/cats-effect issue #4069 (open): Dispatcher.sequential, a cancel of a queued, unstarted task hangs. Different symptom (the cancel Future)."
+  queries:
+    - "gh search issues --repo typelevel/cats-effect (2026-12-16): 'Dispatcher future never completes cancel', 'unsafeToFutureCancelable never completes', 'Dispatcher CancellationException', 'Dispatcher cancel Future pending', 'unsafeToFutureCancelable cancel', 'dispatcher canceled future', 'Dispatcher promise', 'Dispatcher future cancel never', 'dispatcher cancelation future result', 'Dispatcher self-cancel', 'unsafeToFuture canceled': 0 results"
+    - "gh search issues: 'Dispatcher cancel' (#4541, #3981, #3501, #2537, #1714: read, none about the result Future), 'Dispatcher Future' (#3131: unrelated), 'unsafeRunCancelable' (#4069, #1571, #1161: unrelated symptom), 'Dispatcher hang' (#2448), 'self-cancel' (#3898 and others; #3898 is about the cancel Future)"
+    - "gh search prs: 'Dispatcher CancellationException' 0; 'unsafeToFutureCancelable' (#4216, #3923, #3593, #3487, #3579, #1836: titles and diffs of Dispatcher.scala read, none completes the result promise on cancel); 'Dispatcher cancel' (#4386, #4012, #3991, #3156); 'Dispatcher Future' 0"
+lean:
+  property: CatsEffectInLean.Props.Phase8.DispatcherFuture.dispCanceledFutureFails
+  theorem: CatsEffectInLean.Proofs.Phase8.DispatcherFuture.dispCanceledFutureFails_refuted
+  registry: CatsEffectInLean/RegistryHeavy.lean (std.Dispatcher.canceledFutureFails, refuted)
+  run: "Proofs/Phase8/DispatcherFuture.lean (heavy): parallel(await = true), one task sleep(1), the body waits until it started, cancels it and waits for the cancel Future (cancelInp [1], harness of Props/Phase7/Dispatcher.lean); FIFO, 389 micro-steps (run R29, kernel in chunks): the root is done Succeeded, the task status is 3 (canceled), the result promise is pair(false, none) (pending)."
+  fixed_twin: "Variant 33 (Std/Dispatcher.lean, DL.promBodyF: promisory with onCancel that fails the promise with cancelExErr): on the same input the promise holds a failure (twin33_future_failed, run R35, 393 micro-steps)."
+  wrong_functions: "Variants 5 (the cancel action raises) and 7 (the cancel action drops the request): the task runs to its end and completes the promise with success, so they break the statement too (canceledFuture_v5 R30, canceledFuture_v7 R31)."
+  ordinary_inputs: "The input is the ordinary use of the API: one task, an external cancel after it started, then a wait for the cancel Future."
+  difftest: "No new op. The Dispatcher difftest has the ops dCancel and dPoll (poll of a result Future); wiki/cats-effect/dispatcher-model.md C1: 121,500 cases over seeds 91-93 all agree, dCancel in 52,132, dPoll in 79,625. The share of cases that poll the Future of a canceled task is not measured; this track adds no new difftest case. The Lean run R29 and the real library (reproducer (B)) agree on the pending Future."
+  found_by: "Phase 8 batch 8.12 (track N7), user-callback robustness and Dispatcher edge cases (raw/project-decisions/2026-12-16-phase8-track-n7-notes.md); probe spikes/n7-probe/Probe.scala (D0-D4) on v3.7.1."

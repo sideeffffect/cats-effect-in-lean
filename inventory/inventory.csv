@@ -1018,7 +1018,7 @@ core.IO.attemptTap,core,method,core/shared/src/main/scala/cats/effect/IO.scala,2
 core.IO.option,core,method,core/shared/src/main/scala/cats/effect/IO.scala,215,todo,,
 core.IO.bothOutcome,core,method,core/shared/src/main/scala/cats/effect/IO.scala,228,todo,,core.IO.race.combNoLeak;core.IO.race.combCanceledNoLeak
 core.IO.both,core,method,core/shared/src/main/scala/cats/effect/IO.scala,243,todo,,core.IO.race.combNoLeak;core.IO.race.combCanceledNoLeak
-core.IO.bracket,core,method,core/shared/src/main/scala/cats/effect/IO.scala,338,modelled,,core.IO.bracket.releaseOnce
+core.IO.bracket,core,method,core/shared/src/main/scala/cats/effect/IO.scala,338,modelled,,core.IO.bracket.releaseOnce;core.IO.guarantee.unitBracket
 core.IO.bracketCase,core,method,core/shared/src/main/scala/cats/effect/IO.scala,370,modelled,,core.IO.bracket.releaseOnce;core.IO.guaranteeCase.unitBracketCase
 core.IO.evalOn,core,method,core/shared/src/main/scala/cats/effect/IO.scala,384,todo,,
 core.IO.evalOnExecutor,core,method,core/shared/src/main/scala/cats/effect/IO.scala,392,todo,,
@@ -1031,7 +1031,7 @@ core.IO.forceR,core,method,core/shared/src/main/scala/cats/effect/IO.scala,452,t
 core.IO.flatMap,core,method,core/shared/src/main/scala/cats/effect/IO.scala,469,todo,,
 core.IO.flatten,core,method,core/shared/src/main/scala/cats/effect/IO.scala,472,todo,,
 core.IO.flatTap,core,method,core/shared/src/main/scala/cats/effect/IO.scala,474,todo,,
-core.IO.guarantee,core,method,core/shared/src/main/scala/cats/effect/IO.scala,496,modelled,,laws.MonadCancelLaws.guaranteeIsGuaranteeCase.IO;core.IO.guarantee.finalizerOnce
+core.IO.guarantee,core,method,core/shared/src/main/scala/cats/effect/IO.scala,496,modelled,,laws.MonadCancelLaws.guaranteeIsGuaranteeCase.IO;core.IO.guarantee.finalizerOnce;core.IO.guarantee.unitBracket
 core.IO.guaranteeCase,core,method,core/shared/src/main/scala/cats/effect/IO.scala,523,todo,,laws.MonadCancelLaws.guaranteeIsGuaranteeCase.IO;core.IO.guaranteeCase.unitBracketCase
 core.IO.handleError,core,method,core/shared/src/main/scala/cats/effect/IO.scala,532,todo,,
 core.IO.orElse,core,method,core/shared/src/main/scala/cats/effect/IO.scala,541,todo,,
@@ -1163,7 +1163,7 @@ core.IO.fromFutureCancelable,core,method,core/shared/src/main/scala/cats/effect/
 core.IO.race#2,core,method,core/shared/src/main/scala/cats/effect/IO.scala,1788,todo,,core.IO.race.combNoLeak;core.IO.race.combCanceledNoLeak
 core.IO.racePair#2,core,method,core/shared/src/main/scala/cats/effect/IO.scala,1817,todo,,
 core.IO.ref,core,method,core/shared/src/main/scala/cats/effect/IO.scala,1822,todo,,
-core.IO.deferred,core,method,core/shared/src/main/scala/cats/effect/IO.scala,1824,todo,,
+core.IO.deferred,core,method,core/shared/src/main/scala/cats/effect/IO.scala,1824,todo,,core.IODeferred.completeOnceWakesAll
 core.IO.bracketFull,core,method,core/shared/src/main/scala/cats/effect/IO.scala,1826,modelled,,core.IO.bracketFull.kernelDefaultTwin;core.IO.bracketFull.kernelDefaultTwin.pureUse;core.IO.bracket.releaseOnce
 core.IO.unique,core,method,core/shared/src/main/scala/cats/effect/IO.scala,1836,todo,,
 core.IO.whenA,core,method,core/shared/src/main/scala/cats/effect/IO.scala,1846,todo,,
@@ -1273,8 +1273,8 @@ core.IODeferred.initial,core,method,core/shared/src/main/scala/cats/effect/IODef
 core.IODeferred.cell,core,method,core/shared/src/main/scala/cats/effect/IODeferred.scala,58,excluded,internal: private helper; modelled as part of its public caller,
 core.IODeferred.callbacks,core,method,core/shared/src/main/scala/cats/effect/IODeferred.scala,59,excluded,internal: private helper; modelled as part of its public caller,
 core.IODeferred.clearCounter,core,method,core/shared/src/main/scala/cats/effect/IODeferred.scala,60,excluded,internal: private helper; modelled as part of its public caller,
-core.IODeferred.complete,core,method,core/shared/src/main/scala/cats/effect/IODeferred.scala,62,todo,,
-core.IODeferred.get,core,method,core/shared/src/main/scala/cats/effect/IODeferred.scala,71,todo,,
+core.IODeferred.complete,core,method,core/shared/src/main/scala/cats/effect/IODeferred.scala,62,todo,,core.IODeferred.completeOnceWakesAll
+core.IODeferred.get,core,method,core/shared/src/main/scala/cats/effect/IODeferred.scala,71,todo,,core.IODeferred.completeOnceWakesAll
 core.IODeferred.tryGet,core,method,core/shared/src/main/scala/cats/effect/IODeferred.scala,73,todo,,
 core.IOFiber.objectState,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,87,todo,,
 core.IOFiber.finalizers,core,method,core/shared/src/main/scala/cats/effect/IOFiber.scala,88,todo,,
@@ -1380,19 +1380,19 @@ core.IOLocal.reset,core,method,core/shared/src/main/scala/cats/effect/IOLocal.sc
 core.IOLocal.get,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,152,todo,,
 core.IOLocal.set#2,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,158,todo,,
 core.IOLocal.reset#2,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,164,todo,,
-core.IOLocal.update,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,170,todo,,
-core.IOLocal.modify,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,179,todo,,
+core.IOLocal.update,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,170,modelled,,core.IOLocal.update.errorValue
+core.IOLocal.modify,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,179,modelled,,core.IOLocal.modify.errorValue
 core.IOLocal.getAndSet,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,195,todo,,
 core.IOLocal.getAndReset,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,208,todo,,
 core.IOLocal.lens,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,241,todo,,
 core.IOLocal.asLocal,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,247,todo,,
 core.IOLocal.asLocal#2,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,263,todo,,
-core.IOLocal.apply,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,285,todo,,
+core.IOLocal.apply,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,285,modelled,,core.IOLocal.update.errorValue;core.IOLocal.modify.errorValue
 core.IOLocal.isPropagating,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,290,todo,,
 core.IOLocal.getThreadLocalState,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,292,excluded,internal: private helper; modelled as part of its public caller,
 core.IOLocal.setThreadLocalState,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,297,excluded,internal: private helper; modelled as part of its public caller,
-core.IOLocal.IOLocalImpl.getOrDefault,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,304,todo,,
-core.IOLocal.IOLocalImpl.set,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,307,todo,,
+core.IOLocal.IOLocalImpl.getOrDefault,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,304,modelled,,core.IOLocal.update.errorValue;core.IOLocal.modify.errorValue
+core.IOLocal.IOLocalImpl.set,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,307,modelled,,core.IOLocal.update.errorValue;core.IOLocal.modify.errorValue
 core.IOLocal.IOLocalImpl.reset,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,309,todo,,
 core.IOLocal.IOLocalImpl.lens,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,311,todo,,
 core.IOLocal.IOLocalLens.getOrDefault,core,method,core/shared/src/main/scala/cats/effect/IOLocal.scala,321,todo,,
@@ -2258,19 +2258,19 @@ kernel.Resource.fold,kernel,method,kernel/shared/src/main/scala/cats/effect/kern
 kernel.Resource.use,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,207,modelled,,kernel.Resource.both.releaseOnce;kernel.Resource.use.releaseOnce;kernel.Resource.flatMap.releaseOrder
 kernel.Resource.useEval,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,215,todo,,
 kernel.Resource.useForever,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,224,todo,,
-kernel.Resource.use_,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,230,todo,,
+kernel.Resource.use_,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,230,modelled,,kernel.Resource.guaranteeCase.releaseOnFinError
 kernel.Resource.useKleisli,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,235,todo,,
 kernel.Resource.useKleisliK,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,243,todo,,
 kernel.Resource.both,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,286,modelled,,kernel.Resource.both.releaseOnce
 kernel.Resource.race,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,320,todo,,
-kernel.Resource.flatMap,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,388,todo,,
+kernel.Resource.flatMap,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,388,modelled,,kernel.Resource.allocated.releaseOnError
 kernel.Resource.map,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,396,todo,,
 kernel.Resource.mapK,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,404,todo,,
 kernel.Resource.preAllocate,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,430,todo,,
 kernel.Resource.onFinalize,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,437,todo,,
 kernel.Resource.onFinalizeCase,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,443,todo,,
-kernel.Resource.allocatedCase,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,464,modelled,,kernel.Resource.eval.preservesUncancelable
-kernel.Resource.allocated,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,550,todo,,
+kernel.Resource.allocatedCase,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,464,modelled,,kernel.Resource.eval.preservesUncancelable;kernel.Resource.allocated.releaseOnError
+kernel.Resource.allocated,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,550,modelled,,kernel.Resource.allocated.releaseOnError
 kernel.Resource.evalMap,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,558,todo,,
 kernel.Resource.evalTap,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,565,todo,,
 kernel.Resource.surround,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,572,todo,,
@@ -2278,7 +2278,7 @@ kernel.Resource.surroundK,kernel,method,kernel/shared/src/main/scala/cats/effect
 kernel.Resource.forceR,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,584,todo,,
 kernel.Resource.!>,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,587,todo,,
 kernel.Resource.onCancel,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,590,todo,,
-kernel.Resource.guaranteeCase,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,593,todo,,
+kernel.Resource.guaranteeCase,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,593,modelled,,kernel.Resource.guaranteeCase.releaseOnFinError
 kernel.Resource.start,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,622,todo,,
 kernel.Resource.evalOn,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,704,todo,,
 kernel.Resource.attempt,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,712,excluded,trivial: @deprecated binary-compatibility shim; the current API has its own row,
@@ -2290,9 +2290,9 @@ kernel.Resource.combineK,kernel,method,kernel/shared/src/main/scala/cats/effect/
 kernel.Resource.memoizedAcquire,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,792,todo,,
 kernel.Resource.apply,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,826,todo,,
 kernel.Resource.applyCase,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,849,todo,,
-kernel.Resource.applyFull,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,879,todo,,
+kernel.Resource.applyFull,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,879,modelled,,kernel.Resource.guaranteeCase.releaseOnFinError
 kernel.Resource.suspend,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,885,todo,,
-kernel.Resource.make,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,900,todo,,
+kernel.Resource.make,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,900,modelled,,kernel.Resource.allocated.releaseOnError
 kernel.Resource.makeCase,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,917,todo,,
 kernel.Resource.makeFull,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,942,todo,,
 kernel.Resource.makeCaseFull,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,967,todo,,
@@ -2357,7 +2357,7 @@ kernel.ResourceMonadCancel.canceled,kernel,method,kernel/shared/src/main/scala/c
 kernel.ResourceMonadCancel.forceR,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,1438,todo,,
 kernel.ResourceMonadCancel.onCancel,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,1441,todo,,
 kernel.ResourceMonadCancel.uncancelable,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,1444,todo,,
-kernel.ResourceMonadCancel.guaranteeCase,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,1447,todo,,
+kernel.ResourceMonadCancel.guaranteeCase,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,1447,modelled,,kernel.Resource.guaranteeCase.releaseOnFinError
 kernel.ResourceConcurrent.F,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,1456,excluded,internal: private helper; modelled as part of its public caller,
 kernel.ResourceConcurrent.unique,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,1458,todo,,
 kernel.ResourceConcurrent.never,kernel,method,kernel/shared/src/main/scala/cats/effect/kernel/Resource.scala,1460,todo,,
@@ -2802,7 +2802,7 @@ std.DequeueSink.offer,std,method,std/shared/src/main/scala/cats/effect/std/Deque
 std.DequeueSink.tryOffer,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,490,todo,,std.Dequeue.seqSpec;std.Dequeue.noLoss;std.Dequeue.noDup;std.Dequeue.noDeadlock;std.Dequeue.takerLiveness;std.Dequeue.fifo;std.Dequeue.queueTwin
 std.DequeueSink._tryOfferN,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,492,excluded,internal: private helper; modelled as part of its public caller,
 std.DequeueSink.catsContravariantForDequeueSink,std,method,std/shared/src/main/scala/cats/effect/std/Dequeue.scala,505,todo,,
-std.Dispatcher.unsafeToFutureCancelable,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,66,modelled,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.seqFifo;std.Dispatcher.cancels;std.Dispatcher.noDeadlock;std.Dispatcher.cancelStops;std.Dispatcher.awaitDrains;std.Dispatcher.noLostSubmission
+std.Dispatcher.unsafeToFutureCancelable,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,66,modelled,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.seqFifo;std.Dispatcher.cancels;std.Dispatcher.noDeadlock;std.Dispatcher.cancelStops;std.Dispatcher.awaitDrains;std.Dispatcher.noLostSubmission;std.Dispatcher.canceledFutureFails
 std.Dispatcher.unsafeToFuture,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,72,modelled,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.cancels;std.Dispatcher.noDeadlock;std.Dispatcher.noLostSubmission
 std.Dispatcher.unsafeRunCancelable,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,79,todo,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.cancels;std.Dispatcher.noDeadlock;std.Dispatcher.cancelStops
 std.Dispatcher.unsafeRunAndForget,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,85,modelled,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.seqFifo;std.Dispatcher.cancels;std.Dispatcher.noDeadlock;std.Dispatcher.awaitDrains
@@ -2813,17 +2813,17 @@ std.Dispatcher.Cpus,std,method,std/shared/src/main/scala/cats/effect/std/Dispatc
 std.Dispatcher.apply,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,114,todo,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.cancels;std.Dispatcher.noDeadlock
 std.Dispatcher.parallel,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,121,todo,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.cancels;std.Dispatcher.noDeadlock;std.Dispatcher.cancelStops
 std.Dispatcher.sequential,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,128,todo,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.seqFifo;std.Dispatcher.cancels;std.Dispatcher.noDeadlock
-std.Dispatcher.parallel#2,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,165,modelled,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.cancels;std.Dispatcher.noDeadlock;std.Dispatcher.cancelStops;std.Dispatcher.awaitDrains;std.Dispatcher.noLostSubmission
+std.Dispatcher.parallel#2,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,165,modelled,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.cancels;std.Dispatcher.noDeadlock;std.Dispatcher.cancelStops;std.Dispatcher.awaitDrains;std.Dispatcher.noLostSubmission;std.Dispatcher.canceledFutureFails
 std.Dispatcher.sequential#2,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,201,modelled,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.seqFifo;std.Dispatcher.cancels;std.Dispatcher.noDeadlock;std.Dispatcher.awaitDrains;std.Dispatcher.noLostSubmission
 std.Dispatcher.sequentialCancelable,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,205,excluded,internal: private helper; modelled as part of its public caller,
 std.Dispatcher.impl,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,246,excluded,internal: private helper; modelled as part of its public caller,
 std.Dispatcher.Worker.doneR,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,409,excluded,internal: private helper; modelled as part of its public caller,
-std.Dispatcher.Worker.run,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,411,modelled,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.seqFifo;std.Dispatcher.cancels;std.Dispatcher.noDeadlock;std.Dispatcher.cancelStops;std.Dispatcher.awaitDrains;std.Dispatcher.noLostSubmission
+std.Dispatcher.Worker.run,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,411,modelled,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.seqFifo;std.Dispatcher.cancels;std.Dispatcher.noDeadlock;std.Dispatcher.cancelStops;std.Dispatcher.awaitDrains;std.Dispatcher.noLostSubmission;std.Dispatcher.canceledFutureFails
 std.Dispatcher.Worker.apply,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,475,modelled,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.cancels;std.Dispatcher.noDeadlock;std.Dispatcher.awaitDrains;std.Dispatcher.noLostSubmission
 std.Dispatcher.Executor.apply,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,493,todo,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.noDeadlock
 std.Dispatcher.Executor.inplace,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,499,modelled,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.seqFifo;std.Dispatcher.cancels;std.Dispatcher.noDeadlock;std.Dispatcher.awaitDrains
 std.Dispatcher.Executor.sequential,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,509,excluded,internal: only private[std] sequentialCancelable (DP:205-207) uses it; no public caller (only the Cats Effect tests),
-std.Dispatcher.Executor.parallel,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,615,modelled,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.cancels;std.Dispatcher.noDeadlock;std.Dispatcher.cancelStops;std.Dispatcher.awaitDrains;std.Dispatcher.noLostSubmission
+std.Dispatcher.Executor.parallel,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,615,modelled,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.cancels;std.Dispatcher.noDeadlock;std.Dispatcher.cancelStops;std.Dispatcher.awaitDrains;std.Dispatcher.noLostSubmission;std.Dispatcher.canceledFutureFails
 std.Dispatcher.RightUnit,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,624,excluded,internal: private helper; modelled as part of its public caller,
 std.Dispatcher.UnsafeAsyncQueue.buffer,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,630,excluded,internal: private helper; modelled as part of its public caller,
 std.Dispatcher.UnsafeAsyncQueue.unsafeOffer,std,method,std/shared/src/main/scala/cats/effect/std/Dispatcher.scala,632,modelled,,std.Dispatcher.runsOnce;std.Dispatcher.closedRejects;std.Dispatcher.seqFifo;std.Dispatcher.noDeadlock;std.Dispatcher.cancelStops;std.Dispatcher.noLostSubmission
