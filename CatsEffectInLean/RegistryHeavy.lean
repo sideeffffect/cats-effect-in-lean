@@ -109,7 +109,14 @@ def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
   -- std.Queue.Async.seqSpec (import Lean)
   `CatsEffectInLean.Proofs.Phase8.QueueFamL,
   `CatsEffectInLean.Proofs.Phase8.QueueAsyncFam,
-  `CatsEffectInLean.Proofs.Phase8.QueueAsyncSpec]
+  `CatsEffectInLean.Proofs.Phase8.QueueAsyncSpec,
+  -- batch 8.13, track Q8: ranked progress lemma (MultiFiberProg), the queue harness has a
+  -- halting run (QueueProgPos, QueueProg), progress per kind and twinSeq false in the model
+  -- (QueueTwinSeq) (import Lean)
+  `CatsEffectInLean.Proofs.Phase8.MultiFiberProg,
+  `CatsEffectInLean.Proofs.Phase8.QueueProgPos,
+  `CatsEffectInLean.Proofs.Phase8.QueueProg,
+  `CatsEffectInLean.Proofs.Phase8.QueueTwinSeq]
 
 /-- The heavy registry. -/
 def registryHeavy : List Entry := [

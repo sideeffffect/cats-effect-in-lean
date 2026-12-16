@@ -153,6 +153,15 @@ Found while proving `acSeqSpec` (2026-12-14, [Phase 8 proofs](../methodology/pha
 - A tactic macro that names local hypotheses (`rest`, `hb`) needs `set_option hygiene false in`. A doc comment before `set_option … in macro` is a parse error; use `--` comments.
 - Source: [track Q7 notes](../../raw/project-decisions/2026-12-16-phase8-track-q7-notes.md).
 
+## Ranked progress (track Q8, Phase 8)
+
+- A progress proof over `outcomesP` (there is a halting run) needs a measure. `MultiFiberProg`: rank `Nat × Nat × Nat`, lexicographic, with `RkLt` written out by components; prove the cases with `omega`. `simp` on `Prod.Lex` made no progress.
+- An auto-yield can keep the rank only when `autoCedeIters ≤ cancelationCheckThreshold`; after a resume the counters are 512 and 1024, so this holds. `omega` does not see `({} : Config).cancelationCheckThreshold`: write `show a ≤ 512` first.
+- `rcases` does not unfold a definition (`SChg`, `RootStep`) unless it is the last pattern. Use nested anonymous-constructor patterns.
+- No Mathlib, so no `convert`: rewrite the hypothesis, then `exact`.
+- A spec lemma over `List.replicate (intMax + 1) …`: induction on `n` with the invariant `q.length ≤ c`. `intMax` is never evaluated.
+- Source: [track Q8 notes](../../raw/project-decisions/2026-12-16-phase8-track-q8-notes.md).
+
 ## Open points
 
 - `decide_cbv` memory grows with state size (7 GB at 48,000 three-fiber states). Large real states may need a compact state encoding or symmetry reduction.

@@ -902,6 +902,18 @@
 - Added: raw/project-decisions/2026-12-16-phase8-batch13-start.md (decisions 97–98: gate PASS on C1–C2; CI failure on 8d93d3d is the T1 race; review 32 N1 and N5 handled; batch 8.13 = tracks Q8, N8)
 - Updated: methodology/project-plan.md (Phase 8 status), index.md; bugs/CE-0147.yaml (issue #2448 wording, review 32 N1)
 
+## [2026-12-16] ingest | Phase 8 batch 8.13 track Q8: `std.Queue.twinSeq` false in the model, progress for every queue kind
+- Added: raw/project-decisions/2026-12-16-phase8-track-q8-notes.md (result, progress lemma, real-library check, missing out lemma, Lean findings); spikes/queue-twin-seq/README.md
+- Updated: methodology/phase8-proofs.md (track Q8 section, Limits, Raw), lean/kernel-evaluation.md (ranked progress section), cats-effect/queue-families-model.md (twinSeq status), index.md
+
+## [2026-12-16] ingest | Track K2: sharded paranoid heavy workflow (decision 86)
+- Added: raw/project-decisions/2026-12-15-track-k2-sharded-paranoid-heavy.md (runs 49538334680, 49555466426, 49651455308; local nanoda, con-ron, leanchecker-paranoid measurements)
+- Updated: methodology/registry-and-audit.md (sharded workflow, coverage check, realized-constant gotcha), lean/proof-hygiene-and-agent-tooling.md (external kernel limits, nanoda one thread, `--progress`, export-prefix bisection), methodology/project-plan.md (K2 result, Q7)
+
+## [2026-12-16] review | Track K2 workflow change (sharded paranoid heavy), independent check
+- Added: review/2026-12-16-review-k2-workflow.md (branch `track-k2` at 2cba0a4 vs origin/main 98d354c; verdict PASS: no check, kernel, axiom allowlist, timeout or coverage requirement weakened; notes N1–N4)
+- Updated: lean/proof-hygiene-and-agent-tooling.md (link to the review), index.md
+
 ## [2026-12-16] ingest | Phase 8 batch 8.13 track N8: review 32 N2-N4, CE-0148, futureHoldsResult
 - Added: raw/project-decisions/2026-12-16-phase8-track-n8-notes.md (N3 companion row and runs; N2 reproducer (D); N4 throw-vs-raise probe and decision; eighth search round on Dequeue/PQueue: probes Q, Q2, Z; CE-0148; duplicate searches; smoke)
 - Updated: methodology/phase8-search.md (batch 8.13 track N8 section, two gotchas), cats-effect/dispatcher-model.md (futureHoldsResult, variants 34/35, reproducer (D)), cats-effect/dequeue-pqueue-model.md (CE-0148 section), cats-effect/bracket-model.md (throw-vs-raise candidate), cats-effect/queue-families-model.md (See Also), index.md; bugs/CE-0147.yaml (scenario (D), Unstarted wording, companion row), bugs/CE-0148.yaml (new)
