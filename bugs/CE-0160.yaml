@@ -77,6 +77,7 @@ promised_by:
   - "IO#guaranteeCase (IO.scala:527): `case e => finalizer(Outcome.errored(e)).reportError` with commits 40a7dde791 ('if the onError callback raises any error, We'll report that error and then re-raise the original error') and 4764d05e48 ('Use reportError when applicable', applied to guaranteeCase), 2024-08-22."
   - "typelevel/cats-effect issue #1494 (2020, 'Finalizer error semantics'): for `F.guaranteeCase(F.raiseError(e1), F.raiseError(e2))`, 'e1 is raised, e2 is side-channel reported', 'consistent with Cats Effect 2 and Java's try-with-resources'."
   - "Twin: IO treats a function that throws like one that returns IO.raiseError (IOSuite.scala:264-283, 'catch exceptions thrown in map / flatMap / handleErrorWith functions'; IOSuite.scala:186-200 for redeem)."
+  - "IO#bracket Scaladoc (IO.scala:305-324, review batch 35 N1). It contradicts itself. Its example (:308-324): use raises foo, release raises bar; 'the resulting IO will raise error foo, while the bar error gets reported on a side-channel', which supports this record. Its first sentence (:305-306): 'in case both the release function and the use function throws, the error raised by release gets signaled', which matches the current throw form. Both are quoted here; the record relies on the example and on the raise twin."
 cause: >
   `IO#guaranteeCase` (IO.scala:523-530) builds `onError = { case e =>
   finalizer(Outcome.errored(e)).reportError }` and runs it through `onError(pf)` (IO.scala:605-606:

@@ -953,3 +953,7 @@
 ## [2026-12-16] review | Review batch 35: Phase 8 batch 8.15 gate (tracks Q10, N10)
 - Added: review/2026-12-16-review-batch-35.md, raw/project-decisions/2026-12-16-review-batch-35-notes.md (2 new rows FAITHFUL: `std.Queue.twinSeq.finite` proven, `core.IO.guaranteeCase.finalizerErrorKeepsPrimary` refuted CE-0160; `std.Hotswap.swapReturnsOwn` stays FAITHFUL with fixed twin variant 51; audit 133/11/29/93; review 34 C1–C2 not met yet; gate PASS on C1–C2; notes N1–N7)
 - Updated: methodology/agent-workflow.md (batch 35 entry), methodology/phase8-proofs.md (review 35 on track Q10), methodology/phase8-search.md (review 35 on track N10), cats-effect/bracket-model.md (N1, N2), cats-effect/hotswap-model.md (variant 51 check), cats-effect/queue-families-model.md (row table), index.md (review 35 summaries)
+
+## [2026-12-16] ingest | Phase 8 batch 8.15 gate (review batch 35) and batch 8.16 start
+- Added: raw/project-decisions/2026-12-16-phase8-batch16-start.md (decisions 103–104: gate PASS on C1–C2; review 35 N1 handled; batch 8.16 = tracks Q11, N11)
+- Updated: methodology/project-plan.md (Phase 8 status), index.md; bugs/CE-0160.yaml (IO#bracket Scaladoc quoted, review 35 N1)
