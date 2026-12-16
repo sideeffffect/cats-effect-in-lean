@@ -70,7 +70,14 @@ say why. No bug record (ids CE-0150..CE-0159 unused).
 
 ## Checks
 
-See the commit message and the final report of the track (exit codes of the full chain).
+All exit 0 on the branch (origin/main had no new commits): `lake build --wfail`,
+`python3 scripts/check_forbidden.py`, `python3 scripts/check_wiki.py`,
+`python3 scripts/check_inventory.py`, `lake exe audit` (132 entries, 11 proven, 28 refuted,
+93 open), `bash scripts/test_audit.sh`, `python3 difftest/py/selftest.py`, `lake check`,
+`python3 scripts/heavy_shards.py plan`, and `scripts/check_heavy_module.sh` on 29 heavy modules in
+one call: `QueueTwinSeqFinite` and every heavy root that imports `Props/Phase7/Queue.lean` (the 9
+Phase 7 Queue battery and witness modules, `SyncHandoff`, `MSymRun`, `JoinRoot`, the Q tower
+`QueueChild` .. `QueueTwinSeqOrdinary`). Built in the sandbox, axioms checked, kernel replay OK.
 
 ## For the reviewer
 
