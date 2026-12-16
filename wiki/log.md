@@ -957,3 +957,7 @@
 ## [2026-12-16] ingest | Phase 8 batch 8.15 gate (review batch 35) and batch 8.16 start
 - Added: raw/project-decisions/2026-12-16-phase8-batch16-start.md (decisions 103–104: gate PASS on C1–C2; review 35 N1 handled; batch 8.16 = tracks Q11, N11)
 - Updated: methodology/project-plan.md (Phase 8 status), index.md; bugs/CE-0160.yaml (IO#bracket Scaladoc quoted, review 35 N1)
+
+## [2026-12-16] ingest | Phase 8 batch 8.16, track N11: review 35 N2, eleventh search round
+- Added: raw/project-decisions/2026-12-16-phase8-track-n11-notes.md (N2 change and outcome sets, probe table S1–S3, T1, T3, P1, L1, A1, duplicate searches)
+- Updated: methodology/phase8-search.md (track N11 section, two gotchas), cats-effect/bracket-model.md (CE-0160 `bracketCase` part, Resource path), cats-effect/iolocal-model.md (`asLocal` path of CE-0144), index.md; bugs/CE-0160.yaml (lean `bracketCase`, Resource functions, reproducer cases E, F), bugs/CE-0144.yaml (`asLocal` functions)

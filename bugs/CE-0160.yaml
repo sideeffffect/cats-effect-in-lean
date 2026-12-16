@@ -14,6 +14,7 @@ files:
 functions:
   - IO#guaranteeCase (and MonadCancel[IO].guaranteeCase, IO.asyncForIO forwards to it, IO.scala:2026-2027)
   - IO#bracketCase, IO.bracketFull, IO#bracket (release functions go through guaranteeCase)
+  - Resource#use with Resource.make / makeCase / onFinalizeCase release functions (Resource.fold calls F.bracketFull; track N11 probe T1-T4, reproducer cases E and F)
 summary: >
   When the source of `io.guaranteeCase(finalizer)` fails with E1 and the finalizer fails with E2,
   `IO` keeps E1 and reports E2 to the `ExecutionContext` (`.reportError`, IO.scala:527, :967-972).
@@ -53,6 +54,12 @@ output:
     (C) bracketCase, release throws E2:      result Left(Repro$E: E2), reported List()
     (D) bracketCase, release raises E2:      result Left(Repro$E: E1), reported List(E2)
     REPRODUCED CE-0160
+  # Track N11 (2026-12-16): cases (E) and (F) added (Resource.make release, information only, the
+  # condition is unchanged). Rerun: v3.7.1 and 3.7.1-89-de84c01 print, after the four lines above,
+  #   (E) Resource.make, release throws E2:    result Left(Repro$E: E2), reported List()
+  #   (F) Resource.make, release raises E2:    result Left(Repro$E: E1), reported List(E2)
+  # and REPRODUCED CE-0160. origin/series/3.x afba151302: IO.scala, IOLocal.scala and Resource.scala
+  # are the same as at de84c01f76.
   # series/3.x = 3.7.1-89-de84c01 (publishLocal snapshot of origin/series/3.x de84c01f76; head
   # afba151302 changes only kernel Async.scala and GenSpawnInstances.scala since then, and
   # IO.scala:527 is the same at afba151302)
@@ -111,6 +118,7 @@ lean:
   theorem: CatsEffectInLean.Proofs.Phase8.FinalizerThrowRaise.finalizerErrorKeepsPrimary_refuted
   registry: CatsEffectInLean/Registry.lean (core.IO.guaranteeCase.finalizerErrorKeepsPrimary, refuted)
   run: "Model/Bracket.lean (track G mirror, variant 0 unchanged): guaranteeCaseIO of IO.raiseError(E1) with the throw form (user id 2): exact outcome set {Errored(E2), no report} (throw_outcomes, outcomesPList, kernel)."
+  bracketCase: "Track N11 (review batch 35 N2): the property is guaranteeCaseKeepsPrimary and bracketCaseKeepsPrimary. The second part runs bracketCaseIO (IO.scala:370-371; bracketFull IO.scala:1826-1830 calls guaranteeCase with the finalizer release(a, _)) on IO.pure(7) with use = _ => IO.raiseError(E1) and a release that throws (id 2) or raises (id 4) E2 for (a, Errored(E1)), the IO#bracket Scaladoc example (IO.scala:308-324). Exact sets (kernel): throw {Errored(E2), no report} (bc_throw_outcomes), raise {Errored(E1), [E2]} (bc_raise_outcomes, witness bc_raise_sat), fixed twin both {Errored(E1), [E2]} (fixed_bc_throw_outcomes, fixed_bc_raise_outcomes). Each part is refuted on its own: guaranteeCaseKeepsPrimary_refuted, bracketCaseKeepsPrimary_refuted. Same cause (IO.scala:527): the release call is the finalizer call. Reproducer cases C and D."
   witness: "raise_sat: the raise form (id 4) meets every hypothesis and the conclusion, exact set {Errored(E1), reported [E2]} (raise_outcomes)."
   wrong_function: "kernel_raise_outcomes: the kernel default guaranteeCase (Bracket.defaultGuaranteeCaseIO) gives {Errored(E1), no report} for the raise form."
   fixed_twin: "fixed_throw_outcomes, fixed_raise_outcomes: IO.defer(finalizer(Outcome.errored(e))).reportError (environment fixEnv, closure namespace 166): both forms give {Errored(E1), reported [E2]}."
