@@ -925,3 +925,7 @@
 ## [2026-12-16] ingest | Phase 8 batch 8.13 gate (review batch 33) and batch 8.14 start
 - Added: raw/project-decisions/2026-12-16-phase8-batch14-start.md (decisions 99–100: gate PASS on C1–C2; review 33 N2 and N4 handled; batch 8.14 = tracks Q9, N9)
 - Updated: methodology/project-plan.md (Phase 8 status), index.md; CatsEffectInLean/Registry.lean (notes of std.Queue.twinSeq and std.Dispatcher.futureHoldsResult, review 33 N2 and N4)
+
+## [2026-12-16] ingest | Phase 8 batch 8.14, track N9 (review 33 N3, ninth search round)
+- Added: raw/project-decisions/2026-12-16-phase8-track-n9-notes.md (CE-0148 k table for k = 2..5 on v3.7.1 and series/3.x; probes H1-H3, M1-M4; model schedule search; duplicate searches); bugs/CE-0149.yaml (`Hotswap#swap` returns another fiber's resource or raises `NoSuchElementException`, regression in 3.7.0, low)
+- Updated: methodology/phase8-search.md (batch 8.14 track N9 section and round table), cats-effect/hotswap-model.md (CE-0149), cats-effect/dequeue-pqueue-model.md (review 33 N3: k = 4, k = 3 breaks, fixed twin variant 71), cats-effect/semaphore-mutex-model.md (Mutex twin probes), index.md; bugs/CE-0148.yaml (outputs, `ordinary_inputs`, `fixed_twin`)

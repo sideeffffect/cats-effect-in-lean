@@ -179,6 +179,11 @@ lean_lib HeavyProofs where
     `CatsEffectInLean.Proofs.Phase8.DispatcherValue,
     -- batch 8.13, track N8: CE-0148 (Dequeue.bounded(0) zero-capacity FIFO), kernel runs
     `CatsEffectInLean.Proofs.Phase8.DequeueZeroFifo,
+    -- batch 8.14, track N9: CE-0148 fixed twin (variant 71, review 33 N3), kernel runs
+    `CatsEffectInLean.Proofs.Phase8.DequeueZeroFifoFixed,
+    -- batch 8.14, track N9: CE-0149 (Hotswap#swap returns another fiber's resource), witness,
+    -- wrong function (kernel runs HotswapSwapOwnRuns/R_*, in chunks)
+    `CatsEffectInLean.Proofs.Phase8.HotswapSwapOwn,
     -- batch 8.12, track Q7: queue cells as a list (QueueFamL), the Async op and root chains,
     -- std.Queue.Async.seqSpec (import Lean)
     `CatsEffectInLean.Proofs.Phase8.QueueFamL,

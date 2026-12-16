@@ -23,11 +23,23 @@ def inputOf : String → Nat × List IO × List (List Op) × List Op × Nat
   | "w3" => (0, C3, [[.get 0], [.swap 1]], [], 0)
   | "v11" => (0, C3, [[.get 0], [.swap 1]], [], 11)
   | "v19" => (2, C3, [[.swap 0], [.get 0], [.swap 1]], [], 19)
+  -- track N9 (`std.Hotswap.swapReturnsOwn`, CE-0149)
+  | "own_ref" => (2, P3, [[.swap 1], [.swap 2]], [], 0)
+  | "own_w" => (2, P3, [[.swap 1], [.swap 2]], [], 0)
+  | "own_v7" => (2, P3, [[.swap 1], [.swap 2]], [], 7)
+  | "own_clr" => (2, P3, [[.swap 1], [.clear]], [], 0)
   | n =>
     let v := (n.drop 1).toNat!
     if v ≤ 12 then (0, P3, [[.swap 1, .get 0]], [], v)
     else if v ≤ 16 then (2, P3, [[.swap 1, .clear]], [], v)
     else (2, P3, [[.get 0]], [], v)
+
+/-- Track N9: the run takes the choice `preempt` at micro-step `k` (0-based), `pick 0` elsewhere
+(the schedule `List.replicate k (.pick 0) ++ [.preempt]`). Chunk boundaries at `k` and `k + 1`. -/
+def preOf : String → Option Nat
+  | "own_ref" => some 109
+  | "own_clr" => some 109
+  | _ => none
 
 def main (args : List String) : IO Unit := do
   match args with
@@ -41,8 +53,12 @@ def main (args : List String) : IO Unit := do
       match s.halt with
       | some _ => break
       | none =>
-        s := s.tickP {} counterMaskModel e (.pick 0); n := n + 1
-        if s.halt.isNone && n - last ≥ chunk.toNat! then
+        let c : PChoice := if preOf name == some n then .preempt else .pick 0
+        s := s.tickP {} counterMaskModel e c; n := n + 1
+        let force := match preOf name with
+          | some k => n == k || n == k + 1
+          | none => false
+        if s.halt.isNone && (force || n - last ≥ chunk.toNat!) then
           IO.println s!"step {n}"
           IO.println (Std.Format.pretty (repr s) 1000000)
           last := n
