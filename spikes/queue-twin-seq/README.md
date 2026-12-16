@@ -47,4 +47,9 @@ FIFO: 41355/41355 pairs agree
 TestControl (3 seeds, result sets): 41355/41355 pairs agree
 default runtime: 41355/41355 pairs agree (79 pairs run again with a 5 s timeout)
 CHECK OK twinSeqOrdinary
+series/3.x 3.7.1-89-de84c01 (de84c01f76, in a copy with the two `using dep` lines changed):
+FIFO: 41355/41355 pairs agree
+TestControl (3 seeds, result sets): 41355/41355 pairs agree
+default runtime: 41355/41355 pairs agree (57 pairs run again with a 5 s timeout)
+CHECK OK twinSeqOrdinary
 ```

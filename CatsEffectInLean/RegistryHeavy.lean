@@ -361,7 +361,8 @@ def registryHeavy : List Entry := [
       specRun gives out (evs_inj) and still events out = specRun (events_of_evs, qq_seq). Real library \
       (spikes/queue-twin-seq/QueueTwinSeqOrdinaryCheck.scala: 1555 exhaustive scripts of length <= 4, \
       3000 random of length 5..12, 40 with 10..2000 adds; caps 2, 3, 4, 65533 and the unbounded pair; \
-      41355 pairs): FIFO, TestControl (3 seeds) and default runtime agree on v3.7.1. Notes: \
+      41355 pairs): FIFO, TestControl (3 seeds) and default runtime agree on v3.7.1 and on series/3.x \
+      3.7.1-89-de84c01. Notes: \
       raw/project-decisions/2026-12-16-phase8-track-q9-notes.md." },
   { id := "std.Queue.Async.seqSpec"
     rows := ["std.Queue.bounded", "std.Queue.dropping", "std.Queue.unbounded", "std.Queue.BaseBoundedAsyncQueue.take", "std.Queue.BaseBoundedAsyncQueue.tryTake", "std.Queue.BaseBoundedAsyncQueue.size", "std.Queue.BoundedAsyncQueue.offer", "std.Queue.BoundedAsyncQueue.tryOffer", "std.Queue.BoundedAsyncQueue.unsafeTryOffer", "std.Queue.DroppingAsyncQueue.offer", "std.Queue.DroppingAsyncQueue.tryOffer", "std.Queue.UnboundedAsyncQueue.offer", "std.Queue.UnboundedAsyncQueue.unsafeOffer", "std.Queue.UnboundedAsyncQueue.tryOffer", "std.Queue.UnboundedAsyncQueue.take", "std.Queue.UnboundedAsyncQueue.tryTake", "std.Queue.UnboundedAsyncQueue.size"]

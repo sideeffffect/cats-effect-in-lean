@@ -58,7 +58,8 @@ the unbounded pair: 41355 pairs.
 
 - v3.7.1: FIFO 41355/41355, TestControl (3 seeds, result sets) 41355/41355, default runtime
   41355/41355 (79 pairs run again with a 5 s timeout). `CHECK OK twinSeqOrdinary`.
-- series/3.x `3.7.1-89-de84c01`: see the "series/3.x" line below.
+- series/3.x `3.7.1-89-de84c01`: FIFO 41355/41355, TestControl 41355/41355, default runtime
+  41355/41355 (57 pairs run again with 5 s). `CHECK OK twinSeqOrdinary`.
 - Gotcha: the first run used only the 200 ms timeout of the Q8 check and reported 94 default-runtime
   differences. All were runs cut by the timeout (CPU load from parallel Lean builds; the eager
   65533-cell buffer of the Async side): the shorter trace was a prefix of the other, and FIFO and
@@ -66,7 +67,11 @@ the unbounded pair: 41355 pairs.
 
 ## Checks
 
-Listed in the track report and in `wiki/methodology/phase8-proofs.md` (track Q9 section).
+`scripts/check_heavy_module.sh` on the 8 new or changed heavy modules (`QueueConcCore`,
+`QueueConcChild`, `QueueConcSpec`, `QueueAsyncSpec`, `QueueProgPos`, `QueueProg`, `QueueTwinSeq`,
+`QueueTwinSeqOrdinary`): exit 0 (709 constants, 0 forbidden axiom uses, kernel replay OK). The first
+try failed with "changed the work tree" because wiki files were edited during the sandboxed build:
+do not edit the work tree while the check runs.
 
 ## For the reviewer
 
