@@ -921,3 +921,7 @@
 ## [2026-12-16] review | Review batch 33: Phase 8 batch 8.13 gate (tracks Q8, N8)
 - Added: review/2026-12-16-review-batch-33.md, raw/project-decisions/2026-12-16-review-batch-33-notes.md (3 rows FAITHFUL: `std.Queue.twinSeq` open (false in the model, `open` correct), `std.Dispatcher.futureHoldsResult` open, `std.Dequeue.zeroCapacityFifo` refuted CE-0148; audit 129/9/27/93; review 32 C1 met; gate PASS on C1–C2; notes N1–N7)
 - Updated: methodology/phase8-proofs.md (review 33 on track Q8), methodology/phase8-search.md (review 33 on track N8), methodology/agent-workflow.md (batch 33 entry), cats-effect/dispatcher-model.md, cats-effect/dequeue-pqueue-model.md, cats-effect/queue-families-model.md (review 33 notes), index.md (review 33 summaries; lint: removed a stale duplicate row of agent-workflow.md dated 2026-12-15)
+
+## [2026-12-16] ingest | Phase 8 batch 8.13 gate (review batch 33) and batch 8.14 start
+- Added: raw/project-decisions/2026-12-16-phase8-batch14-start.md (decisions 99–100: gate PASS on C1–C2; review 33 N2 and N4 handled; batch 8.14 = tracks Q9, N9)
+- Updated: methodology/project-plan.md (Phase 8 status), index.md; CatsEffectInLean/Registry.lean (notes of std.Queue.twinSeq and std.Dispatcher.futureHoldsResult, review 33 N2 and N4)
