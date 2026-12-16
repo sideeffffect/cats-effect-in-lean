@@ -1,7 +1,7 @@
 # IOLocal model and CE-0144
 
 > Sources: Cats Effect source at v3.7.1 (`core/shared/src/main/scala/cats/effect/IOLocal.scala:143-341`, `IOFiber.scala:1058-1063`, `IO.scala:2318-2321`, `core/jvm-native/src/main/scala/cats/effect/unsafe/WorkerThread.scala:376-378`, `kernel/jvm-native/src/main/scala/cats/effect/kernel/SyncRef.scala:65-95`); own Lean work, difftest runs and scala-cli runs, 2026-12-15
-> Raw: [Review batch 29 notes](../../raw/project-decisions/2026-12-15-review-batch-29-notes.md), [Phase 8 track N4 notes](../../raw/project-decisions/2026-12-15-phase8-track-n4-notes.md)
+> Raw: [Track N11 notes](../../raw/project-decisions/2026-12-16-phase8-track-n11-notes.md), [Review batch 29 notes](../../raw/project-decisions/2026-12-15-review-batch-29-notes.md), [Phase 8 track N4 notes](../../raw/project-decisions/2026-12-15-phase8-track-n4-notes.md)
 
 ## Overview
 
@@ -38,6 +38,7 @@ The `Local` case of the run loop has **no** `try` (`IOFiber.scala:1061`). Every 
 - Refutation: `d = 3`, `f` throws `UserError(5)`: the run stops `uncaught` (kernel).
 - Fixed twin: `update(f) = get.map(f).flatMap(set)` (exact, because the state is fiber-local): `Errored`. Wrong functions (always error, never call `f`, always fatal, always cancel): each refuted.
 - Real library (`scripts/run_reproducers.sh CE-0144`, v3.7.1 and series/3.x): `attempt`, `guarantee` (finalizer never runs), `timeout(1s)` and a lens getter all hang; twins `Ref#update` and `get.flatMap(set(f(_)))` give `Left(Boom)`. `WorkerThread` reports the exception and drops the fiber.
+- Track N11 probe L1: `IOLocal#asLocal` and `asLocal[F]` (new in 3.7.0, `IOLocal.scala:247-269`) build `local(fa)(f)` with `self.modify(e => f(e) -> e)`, so a throwing `f` hangs too (TestControl non-termination). Added to `bugs/CE-0144.yaml`; not a new record.
 - `maybe_intended`: possibly. `IOLocalLens` says "our getters and setters are pure" (`IOLocal.scala:333`); the Scaladoc of `update`/`modify` says nothing about exceptions.
 
 ## Gotchas

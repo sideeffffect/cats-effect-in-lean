@@ -21,10 +21,14 @@
 //   (B) io.guaranteeCase(finalizer that returns IO.raiseError(E2) for Errored)  (the twin)
 //   (C) IO.unit.bracketCase(_ => io)(release that throws E2 for Errored)
 //   (D) IO.unit.bracketCase(_ => io)(release that returns IO.raiseError(E2) for Errored)
+//   (E) Resource.make(IO.unit)(release that throws E2).use(_ => io)       (track N11, information)
+//   (F) Resource.make(IO.unit)(release that returns IO.raiseError(E2)).use(_ => io)
 // Expected: (A) = (B) = Left(E1), reported [E2]; (C) = (D) likewise.
-// REPRODUCED if (A) differs from (B) or (C) differs from (D).
+// REPRODUCED if (A) differs from (B) or (C) differs from (D). (E) and (F) show the same cause
+// through Resource#use (Resource.fold calls F.bracketFull); they do not change the condition.
 
 import cats.effect.*
+import cats.effect.kernel.Resource
 import cats.effect.unsafe.implicits.global
 import scala.util.Try
 
@@ -59,6 +63,10 @@ object Repro {
     println(s"(B) guaranteeCase, finalizer raises E2:  result ${b._1}, reported ${b._2}")
     println(s"(C) bracketCase, release throws E2:      result ${c._1}, reported ${c._2}")
     println(s"(D) bracketCase, release raises E2:      result ${d._1}, reported ${d._2}")
+    val e = outcome(Resource.make(IO.unit)(_ => (throw E(2)): IO[Unit]).use(_ => src))
+    val f = outcome(Resource.make(IO.unit)(_ => IO.raiseError[Unit](E(2))).use(_ => src))
+    println(s"(E) Resource.make, release throws E2:    result ${e._1}, reported ${e._2}")
+    println(s"(F) Resource.make, release raises E2:    result ${f._1}, reported ${f._2}")
     println(if (a != b || c != d) "REPRODUCED CE-0160" else "NOT REPRODUCED CE-0160")
   }
 }

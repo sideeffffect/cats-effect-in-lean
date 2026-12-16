@@ -35,7 +35,9 @@ keeps `E1` and reports `E2`.
 
 ## Statement
 
-`finalizerErrorKeepsPrimary`: for every user environment that runs the mirror's closures
+`finalizerErrorKeepsPrimary` = `guaranteeCaseKeepsPrimary ∧ bracketCaseKeepsPrimary`.
+
+`guaranteeCaseKeepsPrimary`: for every user environment that runs the mirror's closures
 (`LibEnv`), every source `io = ioOf s = IO.raiseError(e1)` with a non-fatal `e1`, and every
 finalizer function `k` whose call on `Outcome.errored(e1)` fails with a non-fatal error `t`, in
 either form (`FailsWith`: it throws `t`, or it returns `IO.raiseError(t)`; no effects), and whose
@@ -43,16 +45,31 @@ call on `Outcome.canceled` returns a program: if the user code is well formed (d
 outcome of `io.guaranteeCase(k)` (`outcomesP`, all schedules with preemption) is `Errored(e1)`, and
 `t` is among the reported errors.
 
+`bracketCaseKeepsPrimary` (review batch 35 N2): the same for `io.bracketCase(use)(rel)`
+(`IO.scala:370-371`, `IO.bracketFull` `:1826-1830`: `IO.defer(poll(use(a))).guaranteeCase(release(a, _))`),
+with a source `ioOf s = IO.pure(a)`, a `use` whose call on `a` returns `IO.raiseError(e1)`, and a
+`release` whose call on `(a, Outcome.errored(e1))` throws `t` or returns `IO.raiseError(t)`
+(`FailsWithOn`) and whose call on `(a, Outcome.canceled)` returns a program. This is the example
+of the `IO#bracket` Scaladoc (`IO.scala:308-324`: "the resulting `IO` will raise error `foo`,
+while the `bar` error gets reported on a side-channel"). Well-formedness: `WellFormed` of the
+source (this gives the clauses on the environment) and `use`, `rel` are user closures
+(`UserFnOK`); `WellFormed` of `bracketCaseIO` as a root program is never true (the library closure
+`_ => this`, decision 58; `GuaranteeCaseBracket`).
+
 Hypotheses:
 
 * `ioOf s = IO.raiseError(e1)`: the case that the `onError` handler serves (the source fails).
-* `FailsWith`: the two forms of one failure (the twin). No effects: the effects of the call are not
+* `FailsWith`, `FailsWithOn`: the two forms of one failure (the twin). No effects: the effects of the call are not
   the point; the call is made once in both forms.
 * `k` on `Outcome.canceled` returns a program: `finalizer(Outcome.canceled)` is called eagerly
   when the region starts (`IO.scala:525`), so a throw there fails every call, also with a
   successful source (track N5 row A4, a different class, not filed). The source here never cancels.
+  The same for `release` on `(a, Outcome.canceled)` (`IO.scala:525` through `release(a, _)`).
+* `bracketCaseKeepsPrimary`: `ioOf s = IO.pure(a)` and `use(a) = IO.raiseError(e1)` are the
+  Scaladoc example (a narrower source class: acceptable for a refuted row, review batch 30).
 
-Satisfiable: the raise form (`Proofs/Phase8/FinalizerThrowRaise.lean`, `raise_outcomes`).
+Satisfiable: the raise form (`Proofs/Phase8/FinalizerThrowRaise.lean`, `raise_outcomes`,
+`bc_raise_outcomes`).
 Wrong functions: the kernel default `MonadCancel#guaranteeCase` (`K/MonadCancel.scala:365-372`,
 `Bracket.defaultGuaranteeCaseIO`, `handleError(fin(...))(_ => ())`) swallows `t` without a report;
 a `guaranteeCase` that never runs the finalizer reports nothing; one that lets the finalizer error
@@ -75,8 +92,8 @@ def FailsWith (env : UserEnv) (k : Nat) (e1 t : Err) : Prop :=
 def CanceledProg (env : UserEnv) (k : Nat) : Prop :=
   ∀ v : View, ∃ p : IO, (env.callV k .ocCanceled v).out = .prog p
 
-/-- The statement (module doc). -/
-def finalizerErrorKeepsPrimary : Prop :=
+/-- The `IO#guaranteeCase` part (module doc). -/
+def guaranteeCaseKeepsPrimary : Prop :=
   ∀ (env : UserEnv) (ioOf : Val → IO) (s : Val) (k : Nat) (e1 t : Err),
     LibEnv env ioOf →
     ioOf s = .error e1 → e1.isNonFatal = true → t.isNonFatal = true →
@@ -85,5 +102,34 @@ def finalizerErrorKeepsPrimary : Prop :=
     WellFormed lib [] env (guaranteeCaseIO (.ext s) k) →
     ∀ o, outcomesP {} counterMaskModel env (guaranteeCaseIO (.ext s) k) o →
       o.summary = .done (.errored e1) ∧ t ∈ o.reports
+
+/-- The call of `rel` on `arg` fails with `t`: it throws `t`, or it returns `IO.raiseError(t)`;
+no effects. -/
+def FailsWithOn (env : UserEnv) (rel : Nat) (arg : Val) (t : Err) : Prop :=
+  ∀ v : View,
+    env.callV rel arg v = { out := .throw t } ∨
+    env.callV rel arg v = { out := .prog (.error t) }
+
+/-- The call of `use` on `a` returns `IO.raiseError(e1)`; no effects. -/
+def UseRaises (env : UserEnv) (use : Nat) (a : Val) (e1 : Err) : Prop :=
+  ∀ v : View, env.callV use a v = { out := .prog (.error e1) }
+
+/-- The `IO#bracketCase` part (module doc, review batch 35 N2): the `IO#bracket` Scaladoc example
+(`IO.scala:308-324`) with a `release` function that throws or raises. -/
+def bracketCaseKeepsPrimary : Prop :=
+  ∀ (env : UserEnv) (ioOf : Val → IO) (s a : Val) (use rel : Nat) (e1 t : Err),
+    LibEnv env ioOf →
+    ioOf s = .pure a → UseRaises env use a e1 →
+    e1.isNonFatal = true → t.isNonFatal = true →
+    FailsWithOn env rel (.pair a (.ocErrored e1)) t →
+    (∀ v : View, ∃ p : IO, (env.callV rel (.pair a .ocCanceled) v).out = .prog p) →
+    WellFormed lib [] env (ioOf s) →
+    GuaranteeCaseBracket.UserFnOK use → GuaranteeCaseBracket.UserFnOK rel →
+    ∀ o, outcomesP {} counterMaskModel env (bracketCaseIO (.ext s) use rel) o →
+      o.summary = .done (.errored e1) ∧ t ∈ o.reports
+
+/-- The statement (module doc): both parts. -/
+def finalizerErrorKeepsPrimary : Prop :=
+  guaranteeCaseKeepsPrimary ∧ bracketCaseKeepsPrimary
 
 end CatsEffectInLean.Props.Phase8.FinalizerThrowRaise

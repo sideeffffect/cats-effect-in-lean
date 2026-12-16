@@ -1513,7 +1513,14 @@ def registry : List Entry := [
       report} (throw_outcomes, kernel). Witness raise_sat (raise form: {Errored(e1), [t]}). Wrong \
       function: kernel default guaranteeCase swallows t (kernel_raise_outcomes). Fixed twin \
       IO.defer(finalizer(...)).reportError (fixEnv, namespace 166): both forms {Errored(e1), [t]}. \
-      Reproduced on v3.7.1, series/3.x, series/3.7.x, 3.6.3, 3.5.7 (also IO#bracketCase release)." }
+      Reproduced on v3.7.1, series/3.x, series/3.7.x, 3.6.3, 3.5.7 (also IO#bracketCase release). \
+      Track N11 (review batch 35 N2): the statement is guaranteeCaseKeepsPrimary and \
+      bracketCaseKeepsPrimary; the second part runs bracketCaseIO (IO.scala:370-371, bracketFull \
+      :1826-1830) with source IO.pure(a), use(a) = IO.raiseError(e1), release on (a, Errored(e1)) \
+      throwing or raising t (the IO#bracket Scaladoc example, IO.scala:308-324), UserFnOK use and \
+      rel. Each part is refuted on its own (guaranteeCaseKeepsPrimary_refuted, \
+      bracketCaseKeepsPrimary_refuted: bc_throw_outcomes {Errored(t), no report}); witness \
+      bc_raise_sat; fixed twin fixed_bc_throw_outcomes, fixed_bc_raise_outcomes {Errored(e1), [t]}." }
 ]
 
 end CatsEffectInLean
