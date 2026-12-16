@@ -84,13 +84,15 @@ cause: >
   swap's resource; if a `clear` runs in between, the read gives `None` and `_.get` throws
   `NoSuchElementException` inside `use`.
 possible_fix: >
-  Allocate first, then install the allocated value and return it, as v3.6.x did. For example
-  `F.uncancelable(poll => poll(next.allocated).flatMap { case (r, fin) =>
-  nes.swap(Resource.make(F.pure(r.some))(_ => fin)).as(r) })`: if the lock wait inside `nes.swap`
-  is canceled, `nes.swap` runs the release of its new resource (`onCancel(Resource.eval(fin))`,
-  NonEmptyHotswap.scala:125), which is `fin`. The returned `R` is still used outside the lock (the
-  known, documented leak). Or document in the Scaladoc that under concurrency `swap` returns the
-  current resource after the swap and that a concurrent `clear` makes it raise.
+  Not compiled and not run against the library (review batch 34 N2). Keep the value that this
+  swap allocated in a cell and return it, so that the single lock section of `nes.swap` stays the
+  only lock wait and stays cancelable. For example
+  `nes.swap(next.evalTap(r => cell.set(r.some)).map(_.some)) *> cell.get.map(_.get)`, with a
+  fresh `Ref` per call. An earlier sketch here wrapped `nes.swap` in an outer `F.uncancelable`;
+  that is wrong, because it makes the lock wait uncancelable (review batch 34 N2). The returned
+  `R` is still used outside the lock (the known, documented leak). Or document in the Scaladoc
+  that under concurrency `swap` returns the current resource after the swap and that a
+  concurrent `clear` makes it raise.
 duplicates:
   upstream: []
   related:

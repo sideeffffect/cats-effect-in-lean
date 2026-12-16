@@ -937,3 +937,7 @@
 ## [2026-12-16] review | Review batch 34: Phase 8 batch 8.14 gate (tracks Q9, N9)
 - Added: review/2026-12-16-review-batch-34.md, raw/project-decisions/2026-12-16-review-batch-34-notes.md (2 new rows FAITHFUL: `std.Queue.twinSeq.ordinary` proven, `std.Hotswap.swapReturnsOwn` refuted CE-0149; seqSpec rows and `std.Dequeue.zeroCapacityFifo` stay FAITHFUL; audit 131/10/28/93; review 33 C1–C2 not met yet; gate PASS on C1–C2; notes N1–N7)
 - Updated: methodology/agent-workflow.md (batch 34 entry), methodology/phase8-proofs.md (review 34 on track Q9), methodology/phase8-search.md (review 34 on track N9), cats-effect/hotswap-model.md (N2–N4), cats-effect/dequeue-pqueue-model.md (variant 71 check), cats-effect/queue-families-model.md (N1), index.md (review 34 summaries)
+
+## [2026-12-16] ingest | Phase 8 batch 8.14 gate (review batch 34) and batch 8.15 start
+- Added: raw/project-decisions/2026-12-16-phase8-batch15-start.md (decisions 101–102: gate PASS on C1–C2; review 34 N2 handled; batch 8.15 = tracks Q10, N10)
+- Updated: methodology/project-plan.md (Phase 8 status), index.md; bugs/CE-0149.yaml (possible_fix, review 34 N2)
