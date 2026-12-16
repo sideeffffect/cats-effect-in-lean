@@ -40,8 +40,9 @@ maybe_intended: >
   returning a `Future` that holds the result of its evaluation, along with a cancelation token
   that can be used to cancel the original effect". It does not say what the `Future` holds after
   a cancel. The self-cancel case is listed in the open issue #2448 ("Make dispatcher safer",
-  point 3: self cancellation "prevent[s] the dispatch call from ever returning"), and the
-  maintainers called it hard (2022-06-19: "requires a lot more thought"). The external cancel
+  point 3: self cancellation "prevent[s] the dispatch call from ever returning"). That issue
+  was opened by a user and has no labels and no milestone. Its 2022-06-19 comment ("requires a
+  lot more thought") is about the fix that the issue proposes, not about self-cancel. The external cancel
   case is not found upstream. The `IO` twin with the same name and the same signature fails the
   `Future`, so a user who switches from `IO#unsafeToFutureCancelable` to a `Dispatcher` gets a
   hang instead of an error. `DispatcherSuite` at v3.7.1 never looks at the result `Future` after
@@ -80,7 +81,7 @@ expected: |
 promised_by:
   - "Twin with the same name and signature: IO#unsafeToFutureCancelable (IO.scala:1092-1102) completes its Future with Failure(CancellationException) when the cancel action stops the fiber (T)."
   - "No-hang invariant (AGENTS.md source b): a Future that never completes hangs every caller that waits for it; the Scaladoc (Dispatcher.scala:62-66) says the Future 'holds the result of its evaluation', and a canceled evaluation has an outcome (Canceled)."
-  - "Issue #2448 (open, maintainers): self-cancelation that keeps the dispatch call from ever returning is listed as a defect to fix ('Make dispatcher safer')."
+  - "Issue #2448 (open, opened by a user, no labels, no milestone): self-cancelation that keeps the dispatch call from ever returning is listed as a defect to fix ('Make dispatcher safer')."
 cause: >
   `promisory` (Dispatcher.scala:300-321) completes `result` only in `redeemWith`, which runs only
   when the `poll` region ends with a success or an error. A cancel ends the region with
