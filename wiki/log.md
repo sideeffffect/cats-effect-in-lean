@@ -901,3 +901,7 @@
 ## [2026-12-16] ingest | Phase 8 batch 8.12 gate (review batch 32) and batch 8.13 start
 - Added: raw/project-decisions/2026-12-16-phase8-batch13-start.md (decisions 97–98: gate PASS on C1–C2; CI failure on 8d93d3d is the T1 race; review 32 N1 and N5 handled; batch 8.13 = tracks Q8, N8)
 - Updated: methodology/project-plan.md (Phase 8 status), index.md; bugs/CE-0147.yaml (issue #2448 wording, review 32 N1)
+
+## [2026-12-16] ingest | Phase 8 batch 8.13 track Q8: `std.Queue.twinSeq` false in the model, progress for every queue kind
+- Added: raw/project-decisions/2026-12-16-phase8-track-q8-notes.md (result, progress lemma, real-library check, missing out lemma, Lean findings); spikes/queue-twin-seq/README.md
+- Updated: methodology/phase8-proofs.md (track Q8 section, Limits, Raw), lean/kernel-evaluation.md (ranked progress section), cats-effect/queue-families-model.md (twinSeq status), index.md
