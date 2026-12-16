@@ -1,7 +1,7 @@
 # Kernel evaluation of the model
 
 > Sources: own spike `spikes/kernel_eval/` (toy fiber interpreter), Lean v4.35.0, 2026-11-10; Lean reference manual (decide, cbv, decide_cbv); Lean source `Lean/Meta/Tactic/Cbv/Main.lean`, `Lean/Meta/Sym/Simp/SimpM.lean` at v4.35.0
-> Raw: [Track Q7 notes](../../raw/project-decisions/2026-12-16-phase8-track-q7-notes.md), [Track Q notes](../../raw/project-decisions/2026-12-15-phase8-track-q-notes.md), [Kernel-eval spike notes](../../raw/lean-tooling/2026-11-10-kernel-eval-spike-notes.md); [decide / cbv / vcgen](../../raw/lean-tooling/lean-reference-tactics-decide-cbv-vcgen.md); [Local experiments](../../raw/lean-tooling/2026-11-10-local-experiments-lean-v4-35-0.md); [Track P7D mirror notes](../../raw/cats-effect/2026-11-25-track-p7d-mirror-notes.md); [Track P proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md)
+> Raw: [Track Q9 notes](../../raw/project-decisions/2026-12-16-phase8-track-q9-notes.md), [Track Q7 notes](../../raw/project-decisions/2026-12-16-phase8-track-q7-notes.md), [Track Q notes](../../raw/project-decisions/2026-12-15-phase8-track-q-notes.md), [Kernel-eval spike notes](../../raw/lean-tooling/2026-11-10-kernel-eval-spike-notes.md); [decide / cbv / vcgen](../../raw/lean-tooling/lean-reference-tactics-decide-cbv-vcgen.md); [Local experiments](../../raw/lean-tooling/2026-11-10-local-experiments-lean-v4-35-0.md); [Track P7D mirror notes](../../raw/cats-effect/2026-11-25-track-p7d-mirror-notes.md); [Track P proof notes](../../raw/project-decisions/2026-12-14-phase8-track-p-proof-notes.md)
 
 ## Overview
 
@@ -161,6 +161,14 @@ Found while proving `acSeqSpec` (2026-12-14, [Phase 8 proofs](../methodology/pha
 - No Mathlib, so no `convert`: rewrite the hypothesis, then `exact`.
 - A spec lemma over `List.replicate (intMax + 1) …`: induction on `n` with the invariant `q.length ≤ c`. `intMax` is never evaluated.
 - Source: [track Q8 notes](../../raw/project-decisions/2026-12-16-phase8-track-q8-notes.md).
+
+## Strict trace reading (track Q9, Phase 8)
+
+- A filtering decoder (`events` = `filterMap`) is not injective, so an invariant over it cannot give trace equality. A total decoder with a junk tag (`decEv`: non-event value → tag 8) has the same cons lemma shape, so the switch in the Q6/Q7 invariants was a rename; injectivity then needs only "no spec tag is 8".
+- `simp [Op.adds] at h` made no progress on `q.length + (op :: rest).countP Op.adds ≤ c` inside a theorem defined by pattern matching. `rw [List.countP_cons] at h` first, then `simp [Op.adds] at h`.
+- One tactic line settles every case of a spec-op fact: `cases op <;> cases r <;> cases q <;> simp only [specOp] at h <;> (repeat' split at h) <;> simp only [Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at h <;> obtain ⟨h1, -⟩ := h <;> subst h1 <;> simp`.
+- Changing the light spec file (`Props/Phase7/Queue.lean`) rebuilds every Queue heavy module (about 2 min for the Q tower, from a copied `.lake` of the same commit).
+- Source: [track Q9 notes](../../raw/project-decisions/2026-12-16-phase8-track-q9-notes.md).
 
 ## Open points
 

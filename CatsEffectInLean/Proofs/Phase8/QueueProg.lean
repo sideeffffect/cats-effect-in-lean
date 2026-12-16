@@ -220,7 +220,7 @@ inductive RunR : Rk → Exec CM → IO → Prop
   | cblk (X : LS) (g c0 : Fiber CM) : X.2 = .endFiber → X.1.fib.outcome = none → X.1.fib.id = 1 →
       X.1.fibers = [g, c0] → HOK X.1.heap → RLb X.1.heap.ready false false →
       RB (o := o) g X.1.fib.callbacks X.1.heap false →
-      events X.1.heap.out = (specRun r [] s₀).1 → (specRun r [] s₀).2 = true → RunR (1, 0, 3) X.1 X.2
+      evs X.1.heap.out = (specRun r [] s₀).1 → (specRun r [] s₀).2 = true → RunR (1, 0, 3) X.1 X.2
   | cdone (s : LS) (c0 : Fiber CM) (rt : ResumeTag) (ci hd : Nat) (q : List Val) : s.2 = .endFiber →
       s.1.fib = childDone → s.1.fibers = [rootWokenG o rt ci hd (Val.ocSucceeded .unit), c0] →
       HOK2 s.1.heap → RLb s.1.heap.ready true false → FinK I q s.1.heap → RunR (1, 0, 2) s.1 s.2
@@ -237,14 +237,14 @@ inductive IdleR : Rk → List (Fiber CM) → Heap → Prop
   | cw (g c : Fiber CM) (h : Heap) (n d : Nat) : HOK h → RLb h.ready false true → CLR I n d c h →
       RB (o := o) g c.callbacks h false → IdleR (2, n, d) [g, c] h
   | blk (g c : Fiber CM) (h : Heap) : HOK h → RLb h.ready false false → c.outcome = none →
-      events h.out = (specRun r [] s₀).1 → (specRun r [] s₀).2 = true → RB (o := o) g c.callbacks h false →
+      evs h.out = (specRun r [] s₀).1 → (specRun r [] s₀).2 = true → RB (o := o) g c.callbacks h false →
       IdleR (0, 0, 0) [g, c] h
   | woken (rt : ResumeTag) (ci hd : Nat) (h : Heap) (q : List Val) : HOK2 h → RLb h.ready true false →
       FinK I q h → IdleR (1, 0, 1) [rootWokenG o rt ci hd (Val.ocSucceeded .unit), childDone] h
   | pp (V : DFr CM → LS) (φ : DFr CM) (h : Heap) (n d : Nat) : HOK2 h → RLb h.ready true false →
       PPosR I n d V φ → TrD childDone V → h = { (V φ).1.heap with ready := h.ready } →
       IdleR (0, n, d) [pauseEntry (V φ), childDone] h
-  | done (h : Heap) : HOK2 h → RLb h.ready false false → events h.out = (specRun r [] s₀).1 →
+  | done (h : Heap) : HOK2 h → RLb h.ready false false → evs h.out = (specRun r [] s₀).1 →
       (specRun r [] s₀).2 = false → IdleR (0, 0, 0) [rootDone, childDone] h
 
 variable {I io}
@@ -396,7 +396,7 @@ theorem stepR_cb (hdp : Disp o r I.sv I.Ok) (U : CFr CM → LS) (w : CFr CM) (g 
 
 theorem stepR_cblk (X : LS) (g c0 : Fiber CM) (hs : X.2 = .endFiber) (hout : X.1.fib.outcome = none)
     (hid : X.1.fib.id = 1) (hfs : X.1.fibers = [g, c0]) (hh : HOK X.1.heap) (hl : RLb X.1.heap.ready false false)
-    (hb : RB (o := o) g X.1.fib.callbacks X.1.heap false) (hev : events X.1.heap.out = (specRun r [] s₀).1)
+    (hb : RB (o := o) g X.1.fib.callbacks X.1.heap false) (hev : evs X.1.heap.out = (specRun r [] s₀).1)
     (hfl : (specRun r [] s₀).2 = true) (n a : Nat) :
     GRR (RunR I io) (IdleR I io) (1, 0, 3) a (step {} cmm qenv true ⟨X.1, X.2, n, a, false⟩) := by
   rw [hs, step_end_none _ _ _ hout]

@@ -580,6 +580,28 @@ def twinSeq : Prop :=
   ∀ cap, 2 ≤ cap → cap < asyncLimit → ∀ p ∈ twinPairs cap, ∀ s,
     SameResults p.1 p.2 s ∧ SameResults p.2 p.1 s
 
+/-! ## Statement 6, ordinary scripts (review batch 33, N1; decision 99)
+
+`twinSeq` is false in the model only through the capacity `Int.MaxValue` of the `Concurrent`
+unbounded queue: `unboundedForConcurrent` is `boundedForConcurrent(Int.MaxValue)` (`Q:101-103`),
+`unbounded` for `Async` is `UnboundedAsyncQueue` (`Q:105-106`). A `BoundedQueue` refuses an add
+only when `size < capacity` fails (`offer` `Q:405`, `tryOffer` `Q:422`), and the size before an
+add is at most the number of earlier adds. So a script with at most `intMax` ops that add an
+element (`offer`, `tryOffer`) never meets the bound. `AGENTS.md` section 6: state the property
+for these ordinary inputs too. Every other quantifier of `twinSeq` stays (all caps, all pairs,
+all such scripts, all schedules); `intMax + 1` adds is the input of
+`QueueTwinSeq.twinSeq_false_model`, so the bound is exact. -/
+
+/-- An op that adds an element to the queue (`offer`, `tryOffer`). -/
+def Op.adds : Op → Bool
+  | .offer _ | .tryOffer _ => true
+  | _ => false
+
+/-- Statement 6 for scripts with at most `intMax` adds. -/
+def twinSeqOrdinary : Prop :=
+  ∀ cap, 2 ≤ cap → cap < asyncLimit → ∀ p ∈ twinPairs cap, ∀ s, s.countP Op.adds ≤ intMax →
+    SameResults p.1 p.2 s ∧ SameResults p.2 p.1 s
+
 /-! ## Statement 8: `Synchronous#tryTake` and `#tryOffer` meet a waiting partner (decision 63 gap)
 
 Scaladoc: `tryTake` "Attempts to dequeue an element from the front of the queue, if one is

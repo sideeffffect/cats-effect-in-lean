@@ -30,3 +30,21 @@ The check cannot reach the difference of the unbounded pair: `unboundedForConcur
 `BoundedQueue` with capacity `Int.MaxValue` (`Queue.scala:101-103`), so it blocks only after
 2^31 - 1 elements (about 48 GB of queue cells). In the Lean model this difference refutes
 statement 6 (`QueueTwinSeq.twinSeq_false_model`).
+
+## Ordinary scripts (Phase 8 track Q9)
+
+Run: `scala-cli run QueueTwinSeqOrdinaryCheck.scala`. Statement `std.Queue.twinSeq.ordinary`
+(`twinSeqOrdinary`: at most `intMax` adds). Same pairs and schedules; scripts: the 1555 scripts of
+length 0..4, 3000 random scripts of length 5..12 (seed 99), 40 offer-heavy scripts of 10..2000 ops
+(41355 pairs). A pair that differs on the default runtime at 200 ms is run again, alone, with a 5 s
+timeout (a 200 ms timeout alone cut slow runs under CPU load: 94 false differences).
+
+Result (2026-12-16):
+
+```
+v3.7.1:
+FIFO: 41355/41355 pairs agree
+TestControl (3 seeds, result sets): 41355/41355 pairs agree
+default runtime: 41355/41355 pairs agree (79 pairs run again with a 5 s timeout)
+CHECK OK twinSeqOrdinary
+```

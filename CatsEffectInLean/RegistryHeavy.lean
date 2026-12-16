@@ -116,7 +116,9 @@ def heavyModules : Array Lean.Name := #[`CatsEffectInLean.Proofs.Phase6.RaceLaw,
   `CatsEffectInLean.Proofs.Phase8.MultiFiberProg,
   `CatsEffectInLean.Proofs.Phase8.QueueProgPos,
   `CatsEffectInLean.Proofs.Phase8.QueueProg,
-  `CatsEffectInLean.Proofs.Phase8.QueueTwinSeq]
+  `CatsEffectInLean.Proofs.Phase8.QueueTwinSeq,
+  -- batch 8.14, track Q9: std.Queue.twinSeq.ordinary (strict trace reading evs in the Q6/Q7 core)
+  `CatsEffectInLean.Proofs.Phase8.QueueTwinSeqOrdinary]
 
 /-- The heavy registry. -/
 def registryHeavy : List Entry := [
@@ -336,6 +338,31 @@ def registryHeavy : List Entry := [
       it is not in the statement. Real library (spikes/n8-probe2, TestControl): Dequeue.bounded(0) \
       [0, 1, 3, 2, 4] and [0, 2, 4, 3, 1] (random TestControl seeds); Queue.synchronous [0, 1, 2, 3, 4]. \
       Heavy (kernel runs, 31 s)." },
+  { id := "std.Queue.twinSeq.ordinary"
+    rows := ["std.Queue.bounded", "std.Queue.dropping", "std.Queue.unbounded", "std.Queue.AbstractQueue.offer", "std.Queue.AbstractQueue.tryOffer", "std.Queue.AbstractQueue.take", "std.Queue.AbstractQueue.tryTake", "std.Queue.AbstractQueue.size", "std.Queue.BaseBoundedAsyncQueue.take", "std.Queue.BaseBoundedAsyncQueue.tryTake", "std.Queue.BaseBoundedAsyncQueue.size", "std.Queue.BoundedAsyncQueue.offer", "std.Queue.BoundedAsyncQueue.tryOffer", "std.Queue.BoundedAsyncQueue.unsafeTryOffer", "std.Queue.DroppingAsyncQueue.offer", "std.Queue.DroppingAsyncQueue.tryOffer", "std.Queue.UnboundedAsyncQueue.offer", "std.Queue.UnboundedAsyncQueue.unsafeOffer", "std.Queue.UnboundedAsyncQueue.tryOffer", "std.Queue.UnboundedAsyncQueue.take", "std.Queue.UnboundedAsyncQueue.tryTake", "std.Queue.UnboundedAsyncQueue.size"]
+    prop := ``Props.Phase7.Queue.twinSeqOrdinary
+    status := .proven
+    thm := `CatsEffectInLean.Proofs.Phase8.QueueTwinSeqOrdinary.twinSeqOrdinary_proven
+    note := "Statement 6 (std.Queue.twinSeq) for ordinary scripts (review batch 33 N1, AGENTS.md section 6, \
+      decision 99): for 2 <= cap < 65534, the pairs (boundedForConcurrent(cap), bounded(cap)), \
+      (droppingForConcurrent(cap), dropping(cap)), (unboundedForConcurrent, unbounded) and every script \
+      with at most intMax adds (offer, tryOffer), each run of one side (all schedules) has a run of the \
+      other side with the same summary and the same trace, in both directions. Bound: twinSeq is false in \
+      the model only through the capacity Int.MaxValue of unboundedForConcurrent (Queue.scala:101-103 \
+      vs :105-106); a BoundedQueue refuses an add only when size < capacity fails (offer :405, tryOffer \
+      :422), and the size before an add is at most the number of earlier adds. intMax + 1 adds is the \
+      input of QueueTwinSeq.twinSeq_false_model, so the bound is exact. PROVEN (batch 8.14, track Q9; \
+      Proofs/Phase8/QueueTwinSeqOrdinary.lean, heavy; axioms propext, Classical.choice, Quot.sound): \
+      every run of a side meets QQ (concQQ, asyncQQ: the Q6/Q7 coupling proofs), the other side has a \
+      halting run with QQ (concProgress, asyncProgress, track Q8), both sides have the same specRun \
+      (same rule; block intMax = unbounded for at most intMax adds: specRun_block_eq_unbounded), and \
+      QQ now fixes the trace itself: the Q6/Q7 bookkeeping reads the trace with evs (every value \
+      decoded, a non-event value gets tag 8, which no spec event has) instead of events, so evs out = \
+      specRun gives out (evs_inj) and still events out = specRun (events_of_evs, qq_seq). Real library \
+      (spikes/queue-twin-seq/QueueTwinSeqOrdinaryCheck.scala: 1555 exhaustive scripts of length <= 4, \
+      3000 random of length 5..12, 40 with 10..2000 adds; caps 2, 3, 4, 65533 and the unbounded pair; \
+      41355 pairs): FIFO, TestControl (3 seeds) and default runtime agree on v3.7.1. Notes: \
+      raw/project-decisions/2026-12-16-phase8-track-q9-notes.md." },
   { id := "std.Queue.Async.seqSpec"
     rows := ["std.Queue.bounded", "std.Queue.dropping", "std.Queue.unbounded", "std.Queue.BaseBoundedAsyncQueue.take", "std.Queue.BaseBoundedAsyncQueue.tryTake", "std.Queue.BaseBoundedAsyncQueue.size", "std.Queue.BoundedAsyncQueue.offer", "std.Queue.BoundedAsyncQueue.tryOffer", "std.Queue.BoundedAsyncQueue.unsafeTryOffer", "std.Queue.DroppingAsyncQueue.offer", "std.Queue.DroppingAsyncQueue.tryOffer", "std.Queue.UnboundedAsyncQueue.offer", "std.Queue.UnboundedAsyncQueue.unsafeOffer", "std.Queue.UnboundedAsyncQueue.tryOffer", "std.Queue.UnboundedAsyncQueue.take", "std.Queue.UnboundedAsyncQueue.tryTake", "std.Queue.UnboundedAsyncQueue.size"]
     prop := ``Props.Phase7.Queue.asyncSeqSpec

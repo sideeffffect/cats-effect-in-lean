@@ -40,7 +40,7 @@ structure NBD (q : List Val) (op : Op) (rest : List Op) where
   ch : FC (fun _ => True) (cBL o (sv q) ((op :: rest).map Op.toVal))
     (fun φ => cBL o (sv q') (rest.map Op.toVal) (reH φ (f φ.H)))
   spec : specOp r q op = some (es, q')
-  ev : ∀ H, events (f H).out = events H.out ++ es
+  ev : ∀ H, evs (f H).out = evs H.out ++ es
   sh : ∀ H, (f H).conts = H.conts ∧ (f H).ready = H.ready ∧ (f H).broken = H.broken ∧
     (f H).timers = H.timers ∧ (f H).handles = H.handles
   ok : Ok q'
@@ -64,7 +64,7 @@ structure BlkD (q : List Val) (op : Op) (rest : List Op) where
   tB : ∀ c, TrC (B c)
   tC : ∀ c hd, TrC (C c hd)
   dF : ∀ c hd w, HasCell c w → BlkW (D c hd w) w
-  dOut : ∀ c hd w, events (D c hd w).1.heap.out = events w.H.out ++ blockEvs op
+  dOut : ∀ c hd w, evs (D c hd w).1.heap.out = evs w.H.out ++ blockEvs op
   spec : specOp r q op = none
 
 /-- An op that blocks with one allocation (track Q7): the cont cell of `IOCont`, then a chain to
@@ -78,7 +78,7 @@ structure Blk1D (q : List Val) (op : Op) (rest : List Op) where
   hB : ∀ c, FC (HasCell c) (B c) (D c)
   tB : ∀ c, TrC (B c)
   dF : ∀ c w, HasCell c w → BlkW (D c w) w
-  dOut : ∀ c w, events (D c w).1.heap.out = events w.H.out ++ blockEvs op
+  dOut : ∀ c w, evs (D c w).1.heap.out = evs w.H.out ++ blockEvs op
   spec : specOp r q op = none
 
 /-- The dispatcher of a kind. -/
@@ -196,7 +196,7 @@ theorem schg_of {U U' : CFr CM → LS} (hU : TrC U) (hU' : TrC U') {w w' : CFr C
 /-- A terminal position: a block, a `cede`, or the end of the script. -/
 def Term (o : Nat) (r : Rule) (s₀ : List Op) (sv : List Val → List Val) (Ok : List Val → Prop) (s : LS) : Prop :=
   CedeOK (CP o r s₀ sv Ok) s ∨
-  (s.2 = .endFiber ∧ events s.1.heap.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = true) ∨
+  (s.2 = .endFiber ∧ evs s.1.heap.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = true) ∨
   (∃ q w, s = cBL o (sv q) [] w ∧ BK r s₀ s.1.heap.out q [] ∧ Ok q)
 
 /-- The `cede` terminal: `run()` after the cede at any later world is the next boundary. -/
@@ -228,7 +228,7 @@ theorem cseg_end (hd : Disp o r sv Ok) {P : CFr CM → Prop} {S T : CFr CM → L
     (h : CSeg o r s₀ sv Ok P S T J n) (w : CFr CM) (hP : P w) (hJ : J w) :
     (∃ P' S' T' J' n' w', CSeg o r s₀ sv Ok P' S' T' J' n' ∧ n' < n ∧ T w = S' w' ∧ P' w' ∧ J' w' ∧ FrRel w w') ∨
     (TrC T ∧ Term o r s₀ sv Ok (T w)) ∨
-    (BlkW (T w) w ∧ events (T w).1.heap.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = true) := by
+    (BlkW (T w) w ∧ evs (T w).1.heap.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = true) := by
   cases h with
   | bnd q rest =>
     obtain ⟨hb, hok⟩ := hJ

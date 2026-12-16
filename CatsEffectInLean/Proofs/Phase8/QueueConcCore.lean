@@ -96,7 +96,7 @@ def BlkX (s X : LS) : Prop :=
   X.2 = .endFiber ∧ X.1.fib.outcome = none ∧ X.1.fib.id = 1 ∧ X.1.fibers = s.1.fibers ∧
     X.1.fib.callbacks = s.1.fib.callbacks ∧ X.1.heap.ready = s.1.heap.ready ∧ X.1.heap.broken = s.1.heap.broken ∧
     X.1.heap.timers = s.1.heap.timers ∧ s.1.heap.handles ≤ X.1.heap.handles ∧ RootKeep s.1.heap X.1.heap ∧
-    events X.1.heap.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = true
+    evs X.1.heap.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = true
 
 /-- What one child position does next: a step to a position (`SChg`), a `cede`, a step to a
 suspended state, a block (the spec blocks with the trace so far), or the end of the script. -/
@@ -104,7 +104,7 @@ def CNorm (s : LS) : Prop :=
   (∃ U' w', MStep {} cmm qenv s (U' w') ∧ CP U' w' ∧ SChg s (U' w')) ∨
   CedeOK CP s ∨
   (∃ X, MStep {} cmm qenv s X ∧ BlkX r s₀ s X) ∨
-  (s.2 = .endFiber ∧ events s.1.heap.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = true) ∨
+  (s.2 = .endFiber ∧ evs s.1.heap.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = true) ∨
   (∃ q w, s = cBL o (sv q) [] w ∧ BK r s₀ s.1.heap.out q [] ∧ Ok q)
 
 end
@@ -271,7 +271,7 @@ def JK (q : List Val) (H : Heap) : Prop :=
 
 /-- In the drain, contents `qr` left: the trace with their drain events is the spec. -/
 def DK (qr : List Val) (H : Heap) : Prop :=
-  events (drainedOut qr ++ H.out) = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = false
+  evs (drainedOut qr ++ H.out) = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = false
 
 /-- The chains of the root after the child is done (contents `q`): precondition, start, end,
 bookkeeping, rank. -/
@@ -320,7 +320,7 @@ theorem dseg_end {q : List Val} {P : DFr CM → Prop} {S T : DFr CM → LS} {J :
     (h : DSeg I q P S T J n) (φ : DFr CM) (hP : P φ) (hJ : J φ) :
     (∃ P' S' T' J' n' φ', DSeg I q P' S' T' J' n' ∧ n' < n ∧ T φ = S' φ' ∧ P' φ' ∧ J' φ' ∧
       φ'.rt = φ.rt ∧ φ'.g = φ.g ∧ φ'.H.ready = φ.H.ready ∧ φ'.H.broken = φ.H.broken ∧ φ'.H.timers = φ.H.timers) ∨
-    (∃ H, T φ = rootEnd H [φ.g, childDone] ∧ events H.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = false ∧
+    (∃ H, T φ = rootEnd H [φ.g, childDone] ∧ evs H.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = false ∧
       H.ready = φ.H.ready ∧ H.broken = φ.H.broken ∧ H.timers = φ.H.timers) := by
   cases h with
   | j0d | jp4d _ | jp7d _ _ =>
@@ -366,7 +366,7 @@ theorem pnorm (V : DFr CM → LS) (φ : DFr CM) (hV : PPos I V φ) :
     (∃ V' φ', V φ = V' φ' ∧ PPos I V' φ' ∧ TrD childDone V' ∧ φ'.rt = φ.rt ∧ φ'.g = φ.g ∧
       φ'.H.ready = φ.H.ready ∧ φ'.H.broken = φ.H.broken ∧ φ'.H.timers = φ.H.timers ∧
       ∃ V'', MS (V' φ') (V'' φ') ∧ PPos I V'' φ') ∨
-    (∃ H, V φ = rootEnd H [φ.g, childDone] ∧ events H.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = false ∧
+    (∃ H, V φ = rootEnd H [φ.g, childDone] ∧ evs H.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = false ∧
       H.ready = φ.H.ready ∧ H.broken = φ.H.broken ∧ H.timers = φ.H.timers) := by
   obtain ⟨q, P, S, T, J, n, hs, hon, hP, hJ⟩ := hV
   induction n using Nat.strongRecOn generalizing P S T J V φ with
@@ -549,7 +549,7 @@ inductive CL : Fiber CM → Heap → Bool → Prop
       ownC (U w).1.heap h = h → RootChg (U w).1.heap h → CL { pauseEntry (U w) with callbacks := cbs } h true
   | ceded (s : LS) (cbs : List (Nat × OutcomeCb)) (h : Heap) : CedeOK I.CP s → s.1.fib.outcome = none →
       ownC s.1.heap h = h → RootChg s.1.heap h → CL { s.1.fib with resumeTag := .cedeR, callbacks := cbs } h true
-  | blocked (c : Fiber CM) (h : Heap) : c.outcome = none → events h.out = (specRun r [] s₀).1 →
+  | blocked (c : Fiber CM) (h : Heap) : c.outcome = none → evs h.out = (specRun r [] s₀).1 →
       (specRun r [] s₀).2 = true → CL c h false
 
 /-- The root entry while the child is live (`cbs`: the child's callbacks). -/
@@ -567,7 +567,7 @@ inductive RC : Fiber CM → Heap → Bool → Prop
       RC (rootWokenG o rt ci hd (Val.ocSucceeded .unit)) h true
   | pp (V : DFr CM → LS) (φ : DFr CM) (h : Heap) : PPos I V φ → TrD childDone V →
       h = { (V φ).1.heap with ready := h.ready } → RC (pauseEntry (V φ)) h true
-  | done (h : Heap) : events h.out = (specRun r [] s₀).1 → (specRun r [] s₀).2 = false → RC rootDone h false
+  | done (h : Heap) : evs h.out = (specRun r [] s₀).1 → (specRun r [] s₀).2 = false → RC rootDone h false
 
 /-- The facts of every world after the child is done. -/
 def HOK2 (h : Heap) : Prop := h.broken = none ∧ h.timers = []
@@ -598,13 +598,13 @@ inductive Run : Exec CM → IO → Prop
       HOK (U w).1.heap → RLb (U w).1.heap.ready b0 false → RB (o := o) g w.cbs (U w).1.heap b0 → Run (U w).1 (U w).2
   | cblk (X : LS) (g c0 : Fiber CM) (b0 : Bool) : X.2 = .endFiber → X.1.fib.outcome = none → X.1.fib.id = 1 →
       X.1.fibers = [g, c0] → HOK X.1.heap → RLb X.1.heap.ready b0 false → RB (o := o) g X.1.fib.callbacks X.1.heap b0 →
-      events X.1.heap.out = (specRun r [] s₀).1 → (specRun r [] s₀).2 = true → Run X.1 X.2
+      evs X.1.heap.out = (specRun r [] s₀).1 → (specRun r [] s₀).2 = true → Run X.1 X.2
   | cdone (s : LS) (g c0 : Fiber CM) (b0 : Bool) : s.2 = .endFiber → s.1.fib = childDone → s.1.fibers = [g, c0] →
       HOK2 s.1.heap → RLb s.1.heap.ready b0 false → RC I g s.1.heap b0 → Run s.1 s.2
   | rc (k : RK) (w : RFr CM) (q : List Val) : w.c = childDone → HOK2 w.H → w.H.ready = [] → ProtoD k w.H →
       FinK I q w.H → Run (rS o k w).1 (rS o k w).2
   | p (V : DFr CM → LS) (φ : DFr CM) : PPos I V φ → HOK2 φ.H → φ.H.ready = [] → Run (V φ).1 (V φ).2
-  | pend (H : Heap) (g : Fiber CM) : events H.out = (specRun r [] s₀).1 → (specRun r [] s₀).2 = false →
+  | pend (H : Heap) (g : Fiber CM) : evs H.out = (specRun r [] s₀).1 → (specRun r [] s₀).2 = false →
       HOK2 H → H.ready = [] → Run (rootEnd H [g, childDone]).1 (rootEnd H [g, childDone]).2
 
 /-! ### The invariant under changes of the other fiber -/
@@ -917,7 +917,7 @@ theorem step_cb (U : CFr CM → LS) (w : CFr CM) (g c0 : Fiber CM) (b0 : Bool) (
 
 theorem step_cblk (X : LS) (g c0 : Fiber CM) (b0 : Bool) (hs : X.2 = .endFiber) (hout : X.1.fib.outcome = none)
     (hid : X.1.fib.id = 1) (hfs : X.1.fibers = [g, c0]) (hh : HOK X.1.heap) (hl : RLb X.1.heap.ready b0 false)
-    (hb : RB (o := o) g X.1.fib.callbacks X.1.heap b0) (hev : events X.1.heap.out = (specRun r [] s₀).1)
+    (hb : RB (o := o) g X.1.fib.callbacks X.1.heap b0) (hev : evs X.1.heap.out = (specRun r [] s₀).1)
     (hfl : (specRun r [] s₀).2 = true) (n a : Nat) : GR I io (step {} cmm qenv true ⟨X.1, X.2, n, a, false⟩) := by
   rw [hs, step_end_none _ _ _ hout]
   refine ⟨hh.1, ?_⟩
@@ -934,7 +934,7 @@ theorem step_cdone (s : LS) (g c0 : Fiber CM) (b0 : Bool) (hs : s.2 = .endFiber)
   rw [hfs, hf]
   exact .c g _ b0 hh hl hc
 
-theorem step_pend (H : Heap) (g : Fiber CM) (hev : events H.out = (specRun r [] s₀).1)
+theorem step_pend (H : Heap) (g : Fiber CM) (hev : evs H.out = (specRun r [] s₀).1)
     (hfl : (specRun r [] s₀).2 = false) (hh : HOK2 H) (hrd : H.ready = []) (n a : Nat) :
     GR I io (step {} cmm qenv true ⟨(rootEnd H [g, childDone]).1, (rootEnd H [g, childDone]).2, n, a, false⟩) := by
   rw [show (rootEnd H [g, childDone]).2 = .endFiber from rfl, step_end_some _ _ _ (.succeeded .unit) rfl]
@@ -1016,8 +1016,14 @@ variable {o : Nat} {r : Rule} {s₀ : List Op} (I : ChildI o r s₀) (io : IO)
 
 /-- The statement of `SeqSpec` for one run. -/
 def QQ (r : Rule) (s₀ : List Op) (ob : Obs) : Prop :=
-  events ob.out = (specRun r [] s₀).1 ∧
+  evs ob.out = (specRun r [] s₀).1 ∧
     ob.summary = (if (specRun r [] s₀).2 then .blocked else .done (.succeeded .unit))
+
+/-- `QQ` gives the statement of `SeqSpec` for one run (`events` from `evs`: no spec tag is `8`). -/
+theorem qq_seq {r : Rule} {s₀ : List Op} {ob : Obs} (h : QQ r s₀ ob) :
+    events ob.out = (specRun r [] s₀).1 ∧
+      ob.summary = (if (specRun r [] s₀).2 then .blocked else .done (.succeeded .unit)) :=
+  ⟨events_of_evs h.1 (fun e he => Nat.ne_of_lt (specRun_tag_lt r s₀ [] e he)), h.2⟩
 
 theorem heap_ready_eta (H : Heap) : ({ H with ready := H.ready } : Heap) = H := rfl
 

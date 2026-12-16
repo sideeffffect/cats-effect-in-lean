@@ -925,3 +925,7 @@
 ## [2026-12-16] ingest | Phase 8 batch 8.13 gate (review batch 33) and batch 8.14 start
 - Added: raw/project-decisions/2026-12-16-phase8-batch14-start.md (decisions 99–100: gate PASS on C1–C2; review 33 N2 and N4 handled; batch 8.14 = tracks Q9, N9)
 - Updated: methodology/project-plan.md (Phase 8 status), index.md; CatsEffectInLean/Registry.lean (notes of std.Queue.twinSeq and std.Dispatcher.futureHoldsResult, review 33 N2 and N4)
+
+## [2026-12-16] ingest | Phase 8 batch 8.14 track Q9: std.Queue.twinSeq.ordinary proven
+- Added: raw/project-decisions/2026-12-16-phase8-track-q9-notes.md (statement for at most `intMax` adds, exact bound from `Queue.scala:101-106`, `:405`, `:422`; strict trace reading `evs` in the Q6/Q7 core; proof; real-library check 41355 pairs on v3.7.1 and series/3.x; 200 ms timeout gotcha)
+- Updated: methodology/phase8-proofs.md (track Q9 section), cats-effect/queue-families-model.md (new row), lean/kernel-evaluation.md (strict trace reading section), index.md; CatsEffectInLean/Registry.lean (twinSeq note), CatsEffectInLean/RegistryHeavy.lean (new row), inventory/inventory.csv (22 rows name the new entry)

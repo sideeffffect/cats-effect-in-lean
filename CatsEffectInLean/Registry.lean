@@ -785,7 +785,7 @@ def registry : List Entry := [
       runtime 13995/13995 agree on v3.7.1 and on series/3.x 3.7.1-89-de84c01. Still missing for a \
       variant on ordinary scripts (fewer than intMax ops): the lemma that every value in o.out is an \
       event of the harness (seqSpec and QQ fix only events o.out). Notes: \
-      raw/project-decisions/2026-12-16-phase8-track-q8-notes.md. Review batch 33 N2: the public API reaches the Concurrent side of the unbounded pair only through Queue.unbounded[F] for an F that is not Async; for IO, Queue.unbounded always builds UnboundedAsyncQueue (Queue.scala:101-106)." },
+      raw/project-decisions/2026-12-16-phase8-track-q8-notes.md. Review batch 33 N2: the public API reaches the Concurrent side of the unbounded pair only through Queue.unbounded[F] for an F that is not Async; for IO, Queue.unbounded always builds UnboundedAsyncQueue (Queue.scala:101-106). Batch 8.14, track Q9: the variant for ordinary scripts (at most intMax adds) is the heavy row std.Queue.twinSeq.ordinary, PROVEN (QueueTwinSeqOrdinary.twinSeqOrdinary_proven); the missing out lemma above is now in the Q6/Q7 core (strict trace reading evs, QueueSpecSteps.evs_inj). This row stays open." },
   -- Phase 7, track S (Semaphore, Mutex)
   { id := "std.Semaphore.noLostPermit"
     rows := ["std.Semaphore.apply", "std.Semaphore.acquireN", "std.Semaphore.releaseN",

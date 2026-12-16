@@ -25,21 +25,22 @@ open CatsEffectInLean.Proofs.Phase8.QueueConcCore CatsEffectInLean.Proofs.Phase8
 open CatsEffectInLean.Proofs.Phase8.QueueFamL
 open CatsEffectInLean.Proofs.Phase8.QueueDec (DecQ DecS decQ_objId decS_syncObjId)
 open CatsEffectInLean.Std
+open CatsEffectInLean.Std.QueueFactory (QKind)
 
 set_option autoImplicit false
 set_option maxRecDepth 20000
 
 /-! ## Events of the op heaps -/
 
-theorem ev_hEv (H : Heap) (t i : Nat) (x : Val) : events (hEv H (ev t i x)).out = events H.out ++ [(t, i, x)] :=
-  events_cons_ev t i x H.out
+theorem ev_hEv (H : Heap) (t i : Nat) (x : Val) : evs (hEv H (ev t i x)).out = evs H.out ++ [(t, i, x)] :=
+  evs_cons_ev t i x H.out
 
-theorem ev_hEvD (H : Heap) (t i : Nat) (x : Val) : events (hEvD H (ev t i x)).out = events H.out ++ [(t, i, x)] :=
-  events_cons_ev t i x H.out
+theorem ev_hEvD (H : Heap) (t i : Nat) (x : Val) : evs (hEvD H (ev t i x)).out = evs H.out ++ [(t, i, x)] :=
+  evs_cons_ev t i x H.out
 
-theorem ev_hOff (H : Heap) (x : Val) : events (hOff H x).out = events H.out ++ [(6, 0, x), (0, 0, x)] := by
-  show events (ev evOffered 0 x :: ev evOfferStart 0 x :: H.out) = _
-  rw [events_cons_ev, events_cons_ev]
+theorem ev_hOff (H : Heap) (x : Val) : evs (hOff H x).out = evs H.out ++ [(6, 0, x), (0, 0, x)] := by
+  show evs (ev evOffered 0 x :: ev evOfferStart 0 x :: H.out) = _
+  rw [evs_cons_ev, evs_cons_ev]
   simp [evOffered, evOfferStart]
 
 /-! ## The abstract kinds -/
@@ -61,7 +62,7 @@ variable (o : Nat) (qk : QueueConcurrent.Kind) (cap : Nat) (hq : DecQ o qk cap 0
 def nbA (q q' : List Val) (op : Op) (rest : List Op) (f : Heap → Heap) (es : List (Nat × Nat × Val))
     (ch : FC (fun _ => True) (cBL o (svA q) ((op :: rest).map Op.toVal))
       (fun φ => cBL o (svA q') (rest.map Op.toVal) (reH φ (f φ.H))))
-    (spec : specOp (ruleK qk cap) q op = some (es, q')) (hev : ∀ H, events (f H).out = events H.out ++ es)
+    (spec : specOp (ruleK qk cap) q op = some (es, q')) (hev : ∀ H, evs (f H).out = evs H.out ++ es)
     (sh : ∀ H, (f H).conts = H.conts ∧ (f H).ready = H.ready ∧ (f H).broken = H.broken ∧
       (f H).timers = H.timers ∧ (f H).handles = H.handles) :
     NBD o (ruleK qk cap) svA OkA q op rest :=
@@ -98,8 +99,8 @@ def offerBlk (o cap : Nat) (hq : DecQ o .bounded cap 0) (q : List Val) (hn : ¬ 
   tC := fun _ _ => ⟨fun _ _ => rfl, fun _ => ⟨rfl, rfl, rfl⟩⟩
   dF := fun _ _ _ hc => ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Nat.le_of_eq rfl, rootKeep_set hc rfl⟩
   dOut := fun _ _ w => by
-    show events (ev evOfferStart 0 x :: w.H.out) = _
-    rw [events_cons_ev]; rfl
+    show evs (ev evOfferStart 0 x :: w.H.out) = _
+    rw [evs_cons_ev]; rfl
   spec := by simp [specOp, ruleK, hn]
 
 section
@@ -215,7 +216,7 @@ variable (o : Nat) (hq : DecS o 0)
 def nbS (op : Op) (rest : List Op) (f : Heap → Heap) (es : List (Nat × Nat × Val))
     (ch : FC (fun _ => True) (cBL o [sv0] ((op :: rest).map Op.toVal))
       (fun φ => cBL o [sv0] (rest.map Op.toVal) (reH φ (f φ.H))))
-    (spec : specOp .sync [] op = some (es, [])) (hev : ∀ H, events (f H).out = events H.out ++ es)
+    (spec : specOp .sync [] op = some (es, [])) (hev : ∀ H, evs (f H).out = evs H.out ++ es)
     (sh : ∀ H, (f H).conts = H.conts ∧ (f H).ready = H.ready ∧ (f H).broken = H.broken ∧
       (f H).timers = H.timers ∧ (f H).handles = H.handles) :
     NBD o .sync svS OkS [] op rest :=
@@ -233,8 +234,8 @@ def sOfferBlk (x : Val) (rest : List Op) : BlkD o .sync svS [] (.offer x) rest w
   tC := fun _ _ => ⟨fun _ _ => rfl, fun _ => ⟨rfl, rfl, rfl⟩⟩
   dF := fun _ _ _ hc => ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Nat.le_of_eq rfl, rootKeep_set hc rfl⟩
   dOut := fun _ _ w => by
-    show events (ev evOfferStart 0 x :: w.H.out) = _
-    rw [events_cons_ev]; rfl
+    show evs (ev evOfferStart 0 x :: w.H.out) = _
+    rw [evs_cons_ev]; rfl
   spec := rfl
 
 /-- Synchronous `take`. -/
@@ -282,11 +283,10 @@ end
 /-! ## The registered theorem -/
 
 open CatsEffectInLean.Props.Phase7.Queue (ConcAny ConcKeep) in
-/-- **`std.Queue.Concurrent.seqSpec`.** One script on a fresh `Concurrent` queue of any kind
-(`bounded(cap ≥ 1)`, `unbounded`, `synchronous`, `dropping(cap ≥ 1)`, `circularBuffer(cap ≥ 1)`)
-gives exactly the events of the sequential specification, and blocks exactly when it says so. -/
-theorem concSeqSpec_proven : CatsEffectInLean.Props.Phase7.Queue.concSeqSpec := by
-  intro k s hk ob hrun
+/-- Every run of the harness on a `Concurrent` kind meets `QQ` (the strict trace `evs` and the
+summary of the sequential specification). -/
+theorem concQQ (k : QKind) (s : List Op) (hk : ConcAny k) (ob : Obs)
+    (hrun : runs k [s] [] (.join [0]) ob) : QQ (ruleOf k) s ob := by
   change outcomesP {} cmm qenv _ ob at hrun
   rcases hk with (⟨cap, hcap, rfl⟩ | rfl | rfl) | ⟨cap, hcap, rfl | rfl⟩
   · have hc : ¬ (QueueConcurrent.Kind.bounded == QueueConcurrent.Kind.bounded && cap == 0) = true := by
@@ -302,5 +302,12 @@ theorem concSeqSpec_proven : CatsEffectInLean.Props.Phase7.Queue.concSeqSpec := 
       (root_init_droppingConc_A0 cap s) ob hrun
   · exact outcomes_of_child (childA _ .circular cap (decQ_objId .circular cap 0) s hcap) _
       (root_init_circular_A0 cap s) ob hrun
+
+open CatsEffectInLean.Props.Phase7.Queue (ConcAny ConcKeep) in
+/-- **`std.Queue.Concurrent.seqSpec`.** One script on a fresh `Concurrent` queue of any kind
+(`bounded(cap ≥ 1)`, `unbounded`, `synchronous`, `dropping(cap ≥ 1)`, `circularBuffer(cap ≥ 1)`)
+gives exactly the events of the sequential specification, and blocks exactly when it says so. -/
+theorem concSeqSpec_proven : CatsEffectInLean.Props.Phase7.Queue.concSeqSpec :=
+  fun k s hk ob hrun => qq_seq (concQQ k s hk ob hrun)
 
 end CatsEffectInLean.Proofs.Phase8.QueueConcSpec

@@ -28,15 +28,16 @@ open CatsEffectInLean.Proofs.Phase8.QueueFamL CatsEffectInLean.Proofs.Phase8.Que
 open CatsEffectInLean.Proofs.Phase8.QueueConcSpec (ev_hEv sh_hEv len_snoc)
 open CatsEffectInLean.Proofs.Phase8.QueueDecA (DecA DecU decA_bObjId decU_uObjId)
 open CatsEffectInLean.Std
+open CatsEffectInLean.Std.QueueFactory (QKind)
 
 set_option autoImplicit false
 set_option maxRecDepth 20000
 
 /-! ## Events and owned fields of the op heaps -/
 
-theorem ev_hOffA (H : Heap) (x : Val) : events (hOffA H x).out = events H.out ++ [(6, 0, x), (0, 0, x)] := by
-  show events (ev evOffered 0 x :: ev evOfferStart 0 x :: H.out) = _
-  rw [events_cons_ev, events_cons_ev]
+theorem ev_hOffA (H : Heap) (x : Val) : evs (hOffA H x).out = evs H.out ++ [(6, 0, x), (0, 0, x)] := by
+  show evs (ev evOffered 0 x :: ev evOfferStart 0 x :: H.out) = _
+  rw [evs_cons_ev, evs_cons_ev]
   simp [evOffered, evOfferStart]
 
 theorem sh_hOffA (x : Val) (H : Heap) : (hOffA H x).conts = H.conts ∧ (hOffA H x).ready = H.ready ∧
@@ -68,7 +69,7 @@ variable (o : Nat) (k : QueueAsync.BKind) (cap : Nat) (hq : DecA o k cap 0)
 def nbB (q q' : List Val) (op : Op) (rest : List Op) (f : Heap → Heap) (es : List (Nat × Nat × Val))
     (ch : FC (fun _ => True) (cBL o (svB q) ((op :: rest).map Op.toVal))
       (fun φ => cBL o (svB q') (rest.map Op.toVal) (reH φ (f φ.H))))
-    (spec : specOp (ruleB k cap) q op = some (es, q')) (hev : ∀ H, events (f H).out = events H.out ++ es)
+    (spec : specOp (ruleB k cap) q op = some (es, q')) (hev : ∀ H, evs (f H).out = evs H.out ++ es)
     (sh : ∀ H, (f H).conts = H.conts ∧ (f H).ready = H.ready ∧ (f H).broken = H.broken ∧
       (f H).timers = H.timers ∧ (f H).handles = H.handles) :
     NBD o (ruleB k cap) svB OkT q op rest :=
@@ -97,8 +98,8 @@ def bOfferBlk (o cap : Nat) (hq : DecA o .bounded cap 0) (q : List Val) (hn : ¬
   tB := fun _ => ⟨fun _ _ => rfl, fun _ => ⟨rfl, rfl, rfl⟩⟩
   dF := fun _ _ hc => ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Nat.le_of_eq rfl, rootKeep_set hc rfl⟩
   dOut := fun _ w => by
-    show events (ev evOfferStart 0 x :: w.H.out) = _
-    rw [events_cons_ev]; rfl
+    show evs (ev evOfferStart 0 x :: w.H.out) = _
+    rw [evs_cons_ev]; rfl
   spec := by simp [specOp, ruleB, hn]
 
 section
@@ -176,7 +177,7 @@ variable (o : Nat) (hq : DecU o 0)
 def nbU (q q' : List Val) (op : Op) (rest : List Op) (f : Heap → Heap) (es : List (Nat × Nat × Val))
     (ch : FC (fun _ => True) (cBL o (svU q) ((op :: rest).map Op.toVal))
       (fun φ => cBL o (svU q') (rest.map Op.toVal) (reH φ (f φ.H))))
-    (spec : specOp .unbounded q op = some (es, q')) (hev : ∀ H, events (f H).out = events H.out ++ es)
+    (spec : specOp .unbounded q op = some (es, q')) (hev : ∀ H, evs (f H).out = evs H.out ++ es)
     (sh : ∀ H, (f H).conts = H.conts ∧ (f H).ready = H.ready ∧ (f H).broken = H.broken ∧
       (f H).timers = H.timers ∧ (f H).handles = H.handles) :
     NBD o .unbounded svU OkT q op rest :=
@@ -239,11 +240,10 @@ end
 
 /-! ## The registered theorem -/
 
-/-- **`std.Queue.Async.seqSpec`.** One script on a fresh `Async` queue of any kind
-(`bounded(cap)` and `dropping(cap)` with `1 < cap < asyncLimit`, `unbounded`) gives exactly
-the events of the sequential specification, and blocks exactly when it says so. -/
-theorem asyncSeqSpec_proven : CatsEffectInLean.Props.Phase7.Queue.asyncSeqSpec := by
-  intro k s hk ob hrun
+/-- Every run of the harness on an `Async` kind meets `QQ` (the strict trace `evs` and the
+summary of the sequential specification). -/
+theorem asyncQQ (k : QKind) (s : List Op) (hk : AsyncAny k) (ob : Obs)
+    (hrun : runs k [s] [] (.join [0]) ob) : QQ (ruleOf k) s ob := by
   change outcomesP {} cmm qenv _ ob at hrun
   rcases hk with (⟨cap, h1, h2, rfl⟩ | rfl) | ⟨cap, h1, h2, rfl⟩
   · have hr : ruleOf (.bounded cap) = ruleB .bounded cap := by
@@ -258,5 +258,11 @@ theorem asyncSeqSpec_proven : CatsEffectInLean.Props.Phase7.Queue.asyncSeqSpec :
     have hc : (decide (1 < cap) && decide (cap < QueueFactory.asyncLimit)) = true := by simp [h1, h2]
     exact outcomes_of_child (childB _ .dropping cap (decA_bObjId .dropping cap 0) s) _
       (root_init_dropping_A0 cap hn1 hc s) ob hrun
+
+/-- **`std.Queue.Async.seqSpec`.** One script on a fresh `Async` queue of any kind
+(`bounded(cap)` and `dropping(cap)` with `1 < cap < asyncLimit`, `unbounded`) gives exactly
+the events of the sequential specification, and blocks exactly when it says so. -/
+theorem asyncSeqSpec_proven : CatsEffectInLean.Props.Phase7.Queue.asyncSeqSpec :=
+  fun k s hk ob hrun => qq_seq (asyncQQ k s hk ob hrun)
 
 end CatsEffectInLean.Proofs.Phase8.QueueAsyncSpec

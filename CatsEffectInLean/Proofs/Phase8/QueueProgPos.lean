@@ -152,7 +152,7 @@ theorem cseg_endR (hd : Disp o r sv Ok) {P : CFr CM → Prop} {S T : CFr CM → 
     (∃ P' S' T' J' n' w', CSeg o r s₀ sv Ok P' S' T' J' n' ∧ n' < n ∧ T w = S' w' ∧ P' w' ∧ J' w' ∧ FrRel w w') ∨
     (TrC T ∧ ∃ m, m < n ∧ CedeOKR o r s₀ sv Ok m (T w)) ∨
     (TrC T ∧ ∃ q w1, T w = cBL o (sv q) [] w1 ∧ BK r s₀ (T w).1.heap.out q [] ∧ Ok q) ∨
-    (BlkW (T w) w ∧ events (T w).1.heap.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = true) := by
+    (BlkW (T w) w ∧ evs (T w).1.heap.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = true) := by
   cases h with
   | bnd q rest =>
     obtain ⟨hb, hok⟩ := hJ
@@ -197,7 +197,7 @@ theorem cnormR (hd : Disp o r sv Ok) (U : CFr CM → LS) (w : CFr CM) (n d : Nat
     (∃ U' w' n' d', MS (U w) (U' w') ∧ CPR o r s₀ sv Ok n' d' U' w' ∧ SChg (U w) (U' w') ∧ NdLt n' d' n d) ∨
     (∃ m, m < n ∧ CedeOKR o r s₀ sv Ok m (U w)) ∨
     (∃ X, MS (U w) X ∧ BlkX r s₀ (U w) X) ∨
-    ((U w).2 = .endFiber ∧ events (U w).1.heap.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = true) ∨
+    ((U w).2 = .endFiber ∧ evs (U w).1.heap.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = true) ∨
     (∃ q w1, U w = cBL o (sv q) [] w1 ∧ BK r s₀ (U w).1.heap.out q [] ∧ Ok q) := by
   obtain ⟨P, S, T, J, hs, hon, hP, hJ, htU⟩ := hU
   induction n using Nat.strongRecOn generalizing P S T J U w d with
@@ -275,7 +275,7 @@ theorem pnormR (V : DFr CM → LS) (φ : DFr CM) (n d : Nat) (hV : PPosR I n d V
       φ'.H.ready = φ.H.ready ∧ φ'.H.broken = φ.H.broken ∧ φ'.H.timers = φ.H.timers ∧
       (n' < n ∨ (n' = n ∧ d' ≤ d)) ∧
       ∃ V'' d'', MS (V' φ') (V'' φ') ∧ PPosR I n' d'' V'' φ' ∧ d'' < d') ∨
-    (∃ H, V φ = rootEnd H [φ.g, childDone] ∧ events H.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = false ∧
+    (∃ H, V φ = rootEnd H [φ.g, childDone] ∧ evs H.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = false ∧
       H.ready = φ.H.ready ∧ H.broken = φ.H.broken ∧ H.timers = φ.H.timers) := by
   obtain ⟨q, P, S, T, J, hs, hon, hP, hJ⟩ := hV
   induction n using Nat.strongRecOn generalizing P S T J V φ d with
