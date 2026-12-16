@@ -1,4 +1,4 @@
-import CatsEffectInLean.Proofs.Phase8.QueueFam3
+import CatsEffectInLean.Proofs.Phase8.QueueFamL
 import CatsEffectInLean.Proofs.Phase8.QueueSpecSteps
 import CatsEffectInLean.Proofs.Phase8.FamFrame
 
@@ -29,6 +29,7 @@ open CatsEffectInLean.Proofs.Phase8.SeqEnv CatsEffectInLean.Proofs.Phase8.QueueC
 open CatsEffectInLean.Proofs.Phase8.FamChain CatsEffectInLean.Proofs.Phase8.FamFrame
 open CatsEffectInLean.Proofs.Phase8.QueueFam CatsEffectInLean.Proofs.Phase8.QueueFam2
 open CatsEffectInLean.Proofs.Phase8.QueueFam3 CatsEffectInLean.Proofs.Phase8.QueueSpecSteps
+open CatsEffectInLean.Proofs.Phase8.QueueFamL
 open CatsEffectInLean.Proofs.Phase8.MultiFiber (MStep MCStep GoodRes finFibers Spec)
 open CatsEffectInLean.Proofs.Phase8.SingleFiber (LState yieldX cedeX obsOf)
 open CatsEffectInLean.Proofs.Phase8.QueueSegs (jp1 jp2 jp3 jp4 jp5 jp6 jp7 jp8 cell0 cellRes cellWait
@@ -78,7 +79,7 @@ def cedeEntry (s : LS) (cbs : List (Nat × OutcomeCb)) (h : Heap) (fs : List (Fi
   { fib := { s.1.fib with resumeTag := .cedeR, callbacks := cbs }, heap := h, fibers := fs }
 
 section
-variable (o : Nat) (r : Rule) (s₀ : List Op) (sv : List Val → Val) (Ok : List Val → Prop)
+variable (o : Nat) (r : Rule) (s₀ : List Op) (sv : List Val → List Val) (Ok : List Val → Prop)
   (CP : (CFr CM → LS) → CFr CM → Prop)
 
 /-- After a `cede`: the `run()` of the ceded entry at any later world (owned fields and child
@@ -104,13 +105,13 @@ def CNorm (s : LS) : Prop :=
   CedeOK CP s ∨
   (∃ X, MStep {} cmm qenv s X ∧ BlkX r s₀ s X) ∨
   (s.2 = .endFiber ∧ events s.1.heap.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = true) ∨
-  (∃ q w, s = cBV o (sv q) [] w ∧ BK r s₀ s.1.heap.out q [] ∧ Ok q)
+  (∃ q w, s = cBL o (sv q) [] w ∧ BK r s₀ s.1.heap.out q [] ∧ Ok q)
 
 end
 
 /-- The kind-specific part of the proof. -/
 structure ChildI (o : Nat) (r : Rule) (s₀ : List Op) where
-  sv : List Val → Val
+  sv : List Val → List Val
   Ok : List Val → Prop
   CP : (CFr CM → LS) → CFr CM → Prop
   trc : ∀ U w, CP U w → TrC U
@@ -118,13 +119,13 @@ structure ChildI (o : Nat) (r : Rule) (s₀ : List Op) where
     CP U w → RootChg w.H H → CP U ⟨rt, cbs, fs, ownC w.H H⟩
   cls : ∀ U w, CP U w → CNorm o r s₀ sv Ok CP (U w)
   init : ∀ (cbs : List (Nat × OutcomeCb)) (fs : List (Fiber CM)) (H : Heap), H.out = [] →
-    CP (cBV o (sv []) (s₀.map Op.toVal)) ⟨.execR, cbs, fs, H⟩
+    CP (cBL o (sv []) (s₀.map Op.toVal)) ⟨.execR, cbs, fs, H⟩
   drStep : ∀ a q (c : Fiber CM), Ok (a :: q) → Ok q ∧
-    FD c (fun _ => True) (drD o (sv (a :: q)) c)
-      (fun φ => drD o (sv q) c (reD φ { φ.H with out := ev evDrained 0 a :: φ.H.out }))
+    FD c (fun _ => True) (drL o (sv (a :: q)) c)
+      (fun φ => drL o (sv q) c (reD φ { φ.H with out := ev evDrained 0 a :: φ.H.out }))
   drEnd : ∀ (c : Fiber CM), Ok [] →
-    FD c (fun _ => True) (drD o (sv []) c)
-      (fun φ => rootEnd { φ.H with refs := [sv []], trace := .outcomeCb .root (.succeeded .unit) :: φ.H.trace }
+    FD c (fun _ => True) (drL o (sv []) c)
+      (fun φ => rootEnd { φ.H with refs := sv [], trace := .outcomeCb .root (.succeeded .unit) :: φ.H.trace }
         [φ.g, c])
 
 /-! ## Root join positions -/
@@ -262,11 +263,11 @@ variable {o : Nat} {r : Rule} {s₀ : List Op} (I : ChildI o r s₀)
 abbrev JEv : Val := ev evJoined 0 (Val.ocSucceeded .unit)
 
 /-- Before the join event: the child's trace and final contents `q` in the state cell. -/
-def FinK (q : List Val) (H : Heap) : Prop := BK r s₀ H.out q [] ∧ H.refs = [I.sv q] ∧ I.Ok q
+def FinK (q : List Val) (H : Heap) : Prop := BK r s₀ H.out q [] ∧ H.refs = I.sv q ∧ I.Ok q
 
 /-- After the join event. -/
 def JK (q : List Val) (H : Heap) : Prop :=
-  ∃ out', H.out = JEv :: out' ∧ BK r s₀ out' q [] ∧ H.refs = [I.sv q] ∧ I.Ok q
+  ∃ out', H.out = JEv :: out' ∧ BK r s₀ out' q [] ∧ H.refs = I.sv q ∧ I.Ok q
 
 /-- In the drain, contents `qr` left: the trace with their drain events is the spec. -/
 def DK (qr : List Val) (H : Heap) : Prop :=
@@ -285,11 +286,11 @@ inductive DSeg (q : List Val) : (DFr CM → Prop) → (DFr CM → LS) → (DFr C
   | cnd : DSeg q (fun _ => True) (cnD o childDone) (fun φ => QueueSegs.dr o φ.rt φ.H [φ.g, childDone])
       (fun φ => JK I q φ.H) (q.length + 2)
   | drs (a : Val) (qr : List Val) : I.Ok (a :: qr) →
-      DSeg q (fun _ => True) (drD o (I.sv (a :: qr)) childDone)
-        (fun φ => drD o (I.sv qr) childDone (reD φ { φ.H with out := ev evDrained 0 a :: φ.H.out }))
+      DSeg q (fun _ => True) (drL o (I.sv (a :: qr)) childDone)
+        (fun φ => drL o (I.sv qr) childDone (reD φ { φ.H with out := ev evDrained 0 a :: φ.H.out }))
         (fun φ => DK (r := r) (s₀ := s₀) (a :: qr) φ.H) (qr.length + 2)
-  | dre : I.Ok [] → DSeg q (fun _ => True) (drD o (I.sv []) childDone)
-      (fun φ => rootEnd { φ.H with refs := [I.sv []], trace := .outcomeCb .root (.succeeded .unit) :: φ.H.trace }
+  | dre : I.Ok [] → DSeg q (fun _ => True) (drL o (I.sv []) childDone)
+      (fun φ => rootEnd { φ.H with refs := I.sv [], trace := .outcomeCb .root (.succeeded .unit) :: φ.H.trace }
         [φ.g, childDone])
       (fun φ => DK (r := r) (s₀ := s₀) [] φ.H) 1
 
@@ -330,17 +331,17 @@ theorem dseg_end {q : List Val} {P : DFr CM → Prop} {S T : DFr CM → LS} {J :
     obtain ⟨out', hout, hb, hr, hok⟩ := hJ
     have hd := bk_end hb
     rw [← hout] at hd
-    have eH : φ.H = { φ.H with refs := [I.sv q] } := by rw [← hr]
+    have eH : φ.H = { φ.H with refs := I.sv q } := by rw [← hr]
     cases q with
     | nil =>
       refine .inl ⟨_, _, _, _, _, φ, .dre hok, by simp, ?_, trivial, ?_, rfl, rfl, rfl, rfl, rfl⟩
-      · show QueueSegs.dr o φ.rt φ.H [φ.g, childDone] = QueueSegs.dr o φ.rt { φ.H with refs := [I.sv []] } [φ.g, childDone]
+      · show QueueSegs.dr o φ.rt φ.H [φ.g, childDone] = QueueSegs.dr o φ.rt { φ.H with refs := I.sv [] } [φ.g, childDone]
         rw [← eH]
       · exact hd
     | cons a qr =>
       refine .inl ⟨_, _, _, _, _, φ, .drs a qr hok, by simp, ?_, trivial, ?_, rfl, rfl, rfl, rfl, rfl⟩
       · show QueueSegs.dr o φ.rt φ.H [φ.g, childDone] =
-          QueueSegs.dr o φ.rt { φ.H with refs := [I.sv (a :: qr)] } [φ.g, childDone]
+          QueueSegs.dr o φ.rt { φ.H with refs := I.sv (a :: qr) } [φ.g, childDone]
         rw [← eH]
       · exact hd
   | drs a qr hok =>
@@ -542,7 +543,7 @@ variable {o : Nat} {r : Rule} {s₀ : List Op} (I : ChildI o r s₀) (io : IO)
 
 /-- The child entry while the child is live (`true`: it is in the ready list). -/
 inductive CL : Fiber CM → Heap → Bool → Prop
-  | new (cbs : List (Nat × OutcomeCb)) (h : Heap) : h.out = [] → h.refs = [I.sv []] →
+  | new (cbs : List (Nat × OutcomeCb)) (h : Heap) : h.out = [] → h.refs = I.sv [] →
       CL (childNew o (s₀.map Op.toVal) cbs) h true
   | paused (U : CFr CM → LS) (w : CFr CM) (cbs : List (Nat × OutcomeCb)) (h : Heap) : I.CP U w →
       ownC (U w).1.heap h = h → RootChg (U w).1.heap h → CL { pauseEntry (U w) with callbacks := cbs } h true
@@ -574,7 +575,7 @@ def HOK2 (h : Heap) : Prop := h.broken = none ∧ h.timers = []
 /-- The start chain of the root. -/
 abbrev OnA (V : AFr CM → LS) : Prop :=
   OnF {} cmm qenv (TrA0 (M := CM)) (fun _ => True) (fun w => QueueSegs.rootStart w.rt w.g io) V
-    (fun w => QueueSegs.jStart o w.rt w.g (s₀.map Op.toVal) (I.sv []))
+    (fun w => jStartL o w.rt w.g (s₀.map Op.toVal) (I.sv []))
 
 /-- A good world between tasks. -/
 inductive Idle : List (Fiber CM) → Heap → Prop
@@ -726,10 +727,10 @@ variable {o : Nat} {r : Rule} {s₀ : List Op} (I : ChildI o r s₀) (io : IO)
 
 /-- The frame of the root right after the fork. -/
 def w0 (rt : ResumeTag) (g : Fiber CM) : RFr CM :=
-  ⟨rt, g, childNew o (s₀.map Op.toVal) [], { refs := [I.sv []], ready := [.fiber 1] }⟩
+  ⟨rt, g, childNew o (s₀.map Op.toVal) [], { refs := I.sv [], ready := [.fiber 1] }⟩
 
 theorem jStart_eq (rt : ResumeTag) (g : Fiber CM) :
-    QueueSegs.jStart o rt g (s₀.map Op.toVal) (I.sv []) = rS o .j0 (w0 I rt g) := rfl
+    jStartL o rt g (s₀.map Op.toVal) (I.sv []) = rS o .j0 (w0 I rt g) := rfl
 
 theorem w0_facts (rt : ResumeTag) (g : Fiber CM) :
     HOK (w0 I rt g).H ∧ RLb (w0 I rt g).H.ready false true ∧ CL I (w0 I rt g).c (w0 I rt g).H true ∧
@@ -880,7 +881,7 @@ theorem step_cb (U : CFr CM → LS) (w : CFr CM) (g c0 : Fiber CM) (b0 : Bool) (
     obtain ⟨rt1, cbs1, fs1, H1⟩ := w1
     have ef : fs1 = [g, c0] := by rw [← hfib, e]; rfl
     have ec : cbs1 = w.cbs := by rw [← hcbs, e]; rfl
-    have eh : (U w).1.heap = { H1 with refs := [I.sv q] } := by rw [e]; rfl
+    have eh : (U w).1.heap = { H1 with refs := I.sv q } := by rw [e]; rfl
     rw [eh] at hh hl hb hbk
     rw [← ec] at hb
     subst ef
@@ -890,27 +891,27 @@ theorem step_cb (U : CFr CM → LS) (w : CFr CM) (g c0 : Fiber CM) (b0 : Bool) (
       cases k with
       | j0 | j1 | j2 =>
         simp only [ProtoL] at hpl; subst hpl
-        refine MultiFiber.goodRes_of_mStep (end_none_M o (I.sv q) rt1 _ H1) ?_ hh.1 (by rw [← e]; exact hy) n a
-        refine Run.cdone (doneF (I.sv q) H1 _) _ c0 true rfl rfl rfl ⟨hh.1, hh.2.1⟩ hl
+        refine MultiFiber.goodRes_of_mStep (end_none_L o (I.sv q) rt1 _ H1) ?_ hh.1 (by rw [← e]; exact hy) n a
+        refine Run.cdone (doneL (I.sv q) H1 _) _ c0 true rfl rfl rfl ⟨hh.1, hh.2.1⟩ hl
           (.paused _ w2 _ q ?_ ⟨hbk, rfl, hok⟩)
         exact trivial
       | j3 ci | j4 ci =>
         obtain ⟨hpl, -⟩ := hpl; subst hpl
-        refine MultiFiber.goodRes_of_mStep (end_none_M o (I.sv q) rt1 _ H1) ?_ hh.1 (by rw [← e]; exact hy) n a
-        refine Run.cdone (doneF (I.sv q) H1 _) _ c0 true rfl rfl rfl ⟨hh.1, hh.2.1⟩ hl
+        refine MultiFiber.goodRes_of_mStep (end_none_L o (I.sv q) rt1 _ H1) ?_ hh.1 (by rw [← e]; exact hy) n a
+        refine Run.cdone (doneL (I.sv q) H1 _) _ c0 true rfl rfl rfl ⟨hh.1, hh.2.1⟩ hl
           (.paused _ w2 _ q ?_ ⟨hbk, rfl, hok⟩)
         exact trivial
       | j5 ci hd | j6 ci hd | j7 ci hd =>
         obtain ⟨hpl, hd1, hcell⟩ := hpl; subst hpl
         obtain ⟨hd', rfl⟩ : ∃ hd', hd = hd' + 1 := ⟨hd - 1, by omega⟩
-        refine MultiFiber.goodRes_of_mStep (end_init_M o (I.sv q) hd' ci rt1 _ H1 hcell) ?_ hh.1
+        refine MultiFiber.goodRes_of_mStep (end_init_L o (I.sv q) hd' ci rt1 _ H1 hcell) ?_ hh.1
           (by rw [← e]; exact hy) n a
         exact Run.cdone _ _ c0 true rfl rfl rfl ⟨hh.1, hh.2.1⟩ hl
           (.paused _ w2 _ q (getElem?_set_eq hcell) ⟨hbk, rfl, hok⟩)
     | wait rt ci hd cbs h he hd1 hw =>
       subst he
       obtain ⟨hd', rfl⟩ : ∃ hd', hd = hd' + 1 := ⟨hd - 1, by omega⟩
-      refine MultiFiber.goodRes_of_mStep (end_wait_M o o (I.sv q) hd' ci (hd' + 1) rt1 rt c0 H1 hw) ?_ hh.1
+      refine MultiFiber.goodRes_of_mStep (end_wait_L o o (I.sv q) hd' ci (hd' + 1) rt1 rt c0 H1 hw) ?_ hh.1
         (by rw [← e]; exact hy) n a
       exact Run.cdone _ _ c0 true rfl rfl rfl ⟨hh.1, hh.2.1⟩ (rlb_append0 hl) (.woken rt ci (hd' + 1) _ q ⟨hbk, rfl, hok⟩)
 
@@ -1037,7 +1038,7 @@ theorem resume_b (g c : Fiber CM) (h : Heap) (b0 b1 : Bool) (hh : HOK h) (hl : R
     cases hc with
     | blocked => cases hb1
     | new cbs _ ho hr =>
-      rw [childNew_resume_F o _ cbs { h with ready := h.ready.eraseIdx i } _ (I.sv []) hr]
+      rw [childNew_resume_L o _ cbs { h with ready := h.ready.eraseIdx i } _ (I.sv []) hr]
       refine ⟨rfl, hh.1, Run.cb _ ⟨.execR, cbs, _, _⟩ g _ b0 (I.init cbs _ _ ho) rfl hh' hl' ?_⟩
       exact rb_child hb (rootKeep_refl _ _ rfl)
     | paused U w cbs _ hp hown hrc =>
@@ -1104,7 +1105,7 @@ theorem resume_c (g : Fiber CM) (h : Heap) (b0 : Bool) (hh : HOK2 h) (hl : RLb h
 
 theorem idle_resume (fs : List (Fiber CM)) (h : Heap) (hid : Idle I io fs h) (hout : (fs[0]?).bind (·.outcome) = none)
     (hst : FA0 (fun w => QueueSegs.rootStart w.rt w.g io)
-      (fun w => QueueSegs.jStart o w.rt w.g (s₀.map Op.toVal) (I.sv []))) (i : Nat) (hi : i < h.ready.length) :
+      (fun w => jStartL o w.rt w.g (s₀.map Op.toVal) (I.sv []))) (i : Nat) (hi : i < h.ready.length) :
     ∃ j f, h.ready[i] = .fiber j ∧ fs[j]? = some f ∧
       GR I io (resume {} cmm qenv { fib := f, heap := { h with ready := h.ready.eraseIdx i }, fibers := fs }) := by
   cases hid with
@@ -1173,7 +1174,7 @@ theorem idle_blocked (fs : List (Fiber CM)) (h : Heap) (hid : Idle I io fs h)
 
 /-- The obligations of `MultiFiber.Spec`. -/
 def theSpec (hst : FA0 (fun w => QueueSegs.rootStart w.rt w.g io)
-      (fun w => QueueSegs.jStart o w.rt w.g (s₀.map Op.toVal) (I.sv []))) :
+      (fun w => jStartL o w.rt w.g (s₀.map Op.toVal) (I.sv []))) :
     Spec {} cmm qenv (QQ r s₀) io where
   run := Run I io
   idle := Idle I io
@@ -1187,7 +1188,7 @@ def theSpec (hst : FA0 (fun w => QueueSegs.rootStart w.rt w.g io)
 /-- **The coupling theorem.** For a kind with a child interface and a root start chain, every
 observation of the harness meets the sequential specification. -/
 theorem outcomes_of_child (hst : FA0 (fun w => QueueSegs.rootStart w.rt w.g io)
-      (fun w => QueueSegs.jStart o w.rt w.g (s₀.map Op.toVal) (I.sv []))) :
+      (fun w => jStartL o w.rt w.g (s₀.map Op.toVal) (I.sv []))) :
     ∀ ob, outcomesP {} cmm qenv io ob → QQ r s₀ ob :=
   MultiFiber.outcomes_of_spec (theSpec I io hst)
 

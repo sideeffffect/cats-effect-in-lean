@@ -22,6 +22,7 @@ open CatsEffectInLean.Proofs.Phase8.FamChain
 open CatsEffectInLean.Proofs.Phase8.QueueFam CatsEffectInLean.Proofs.Phase8.QueueFam2
 open CatsEffectInLean.Proofs.Phase8.QueueFam3 CatsEffectInLean.Proofs.Phase8.QueueSpecSteps
 open CatsEffectInLean.Proofs.Phase8.QueueConcCore CatsEffectInLean.Proofs.Phase8.QueueConcChild
+open CatsEffectInLean.Proofs.Phase8.QueueFamL
 open CatsEffectInLean.Proofs.Phase8.QueueDec (DecQ DecS decQ_objId decS_syncObjId)
 open CatsEffectInLean.Std
 
@@ -49,7 +50,7 @@ def ruleK : QueueConcurrent.Kind → Nat → Rule
   | .dropping, cap => .drop cap
   | .circular, cap => .circular cap
 
-abbrev svA (q : List Val) : Val := stQ q q.length
+abbrev svA (q : List Val) : List Val := [stQ q q.length]
 
 abbrev OkA (_ : List Val) : Prop := True
 
@@ -58,8 +59,8 @@ variable (o : Nat) (qk : QueueConcurrent.Kind) (cap : Nat) (hq : DecQ o qk cap 0
 
 /-- A non-blocking op from a chain whose heap function changes only owned fields. -/
 def nbA (q q' : List Val) (op : Op) (rest : List Op) (f : Heap → Heap) (es : List (Nat × Nat × Val))
-    (ch : FC (fun _ => True) (cBV o (svA q) ((op :: rest).map Op.toVal))
-      (fun φ => cBV o (svA q') (rest.map Op.toVal) (reH φ (f φ.H))))
+    (ch : FC (fun _ => True) (cBL o (svA q) ((op :: rest).map Op.toVal))
+      (fun φ => cBL o (svA q') (rest.map Op.toVal) (reH φ (f φ.H))))
     (spec : specOp (ruleK qk cap) q op = some (es, q')) (hev : ∀ H, events (f H).out = events H.out ++ es)
     (sh : ∀ H, (f H).conts = H.conts ∧ (f H).ready = H.ready ∧ (f H).broken = H.broken ∧
       (f H).timers = H.timers ∧ (f H).handles = H.handles) :
@@ -133,7 +134,7 @@ theorem dispA (hcap : 1 ≤ cap) : Disp o (ruleK qk cap) svA OkA := by
       · simp only [svA, len_snoc]; exact offer_room_F o qk cap hq q q.length hn x (rest.map Op.toVal)
       · cases qk <;> simp [specOp, ruleK, hn]
     · cases qk with
-      | bounded => exact .inr ⟨offerBlk o cap hq q hn x rest⟩
+      | bounded => exact .inr (.inl ⟨offerBlk o cap hq q hn x rest⟩)
       | dropping =>
         refine .inl ⟨nbA o .dropping cap q q (.offer x) rest (fun H => hOff H x) [(6, 0, x), (0, 0, x)]
           (offer_full_dropping_F o cap hq q q.length hn x (rest.map Op.toVal)) ?_ (fun H => ev_hOff H x) (sh_hOff x)⟩
@@ -175,7 +176,7 @@ theorem dispA (hcap : 1 ≤ cap) : Disp o (ruleK qk cap) svA OkA := by
           simp [specOp, ruleK, h', evTryOffered]
   | take =>
     cases q with
-    | nil => exact .inr ⟨takeBlk o qk cap hq rest⟩
+    | nil => exact .inr (.inl ⟨takeBlk o qk cap hq rest⟩)
     | cons a q' =>
       exact .inl ⟨nbA o qk cap (a :: q') q' .take rest (fun H => hEvD H (ev evTook 0 a)) [(evTook, 0, a)]
         (take_some_F o qk cap hq a q' q'.length (rest.map Op.toVal)) rfl (fun H => ev_hEvD H _ _ _) (sh_hEvD _)⟩
@@ -203,7 +204,7 @@ end
 
 /-! ## The synchronous kind -/
 
-abbrev svS (_ : List Val) : Val := sv0
+abbrev svS (_ : List Val) : List Val := [sv0]
 
 abbrev OkS (q : List Val) : Prop := q = []
 
@@ -212,8 +213,8 @@ variable (o : Nat) (hq : DecS o 0)
 
 /-- A non-blocking op of the synchronous queue. -/
 def nbS (op : Op) (rest : List Op) (f : Heap → Heap) (es : List (Nat × Nat × Val))
-    (ch : FC (fun _ => True) (cBV o sv0 ((op :: rest).map Op.toVal))
-      (fun φ => cBV o sv0 (rest.map Op.toVal) (reH φ (f φ.H))))
+    (ch : FC (fun _ => True) (cBL o [sv0] ((op :: rest).map Op.toVal))
+      (fun φ => cBL o [sv0] (rest.map Op.toVal) (reH φ (f φ.H))))
     (spec : specOp .sync [] op = some (es, [])) (hev : ∀ H, events (f H).out = events H.out ++ es)
     (sh : ∀ H, (f H).conts = H.conts ∧ (f H).ready = H.ready ∧ (f H).broken = H.broken ∧
       (f H).timers = H.timers ∧ (f H).handles = H.handles) :
@@ -256,12 +257,12 @@ theorem dispS : Disp o .sync svS OkS := by
   intro q op rest h0 hc
   subst h0
   cases op with
-  | offer x => exact .inr ⟨sOfferBlk o hq x rest⟩
+  | offer x => exact .inr (.inl ⟨sOfferBlk o hq x rest⟩)
   | tryOffer x =>
     exact .inl ⟨nbS o (.tryOffer x) rest (fun H => hEv H (ev evTryOffered 0 (.pair x (.bool false))))
       [(evTryOffered, 0, .pair x (.bool false))] (s_tryOffer_F o hq x (rest.map Op.toVal)) rfl
       (fun H => ev_hEv H _ _ _) (sh_hEv _)⟩
-  | take => exact .inr ⟨sTakeBlk o hq rest⟩
+  | take => exact .inr (.inl ⟨sTakeBlk o hq rest⟩)
   | tryTake =>
     exact .inl ⟨nbS o .tryTake rest (fun H => hEv H (ev evTryTook 0 .none)) [(evTryTook, 0, .none)]
       (s_tryTake_F o hq (rest.map Op.toVal)) rfl (fun H => ev_hEv H _ _ _) (sh_hEv _)⟩

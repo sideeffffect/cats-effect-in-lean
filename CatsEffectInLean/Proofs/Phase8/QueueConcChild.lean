@@ -23,22 +23,22 @@ open CatsEffectInLean.Proofs.Phase8.SeqEnv CatsEffectInLean.Proofs.Phase8.QueueC
 open CatsEffectInLean.Proofs.Phase8.FamChain CatsEffectInLean.Proofs.Phase8.FamFrame
 open CatsEffectInLean.Proofs.Phase8.QueueFam CatsEffectInLean.Proofs.Phase8.QueueFam2
 open CatsEffectInLean.Proofs.Phase8.QueueFam3 CatsEffectInLean.Proofs.Phase8.QueueSpecSteps
-open CatsEffectInLean.Proofs.Phase8.QueueConcCore
+open CatsEffectInLean.Proofs.Phase8.QueueConcCore CatsEffectInLean.Proofs.Phase8.QueueFamL
 open CatsEffectInLean.Proofs.Phase8.MultiFiber (MStep MCStep)
 
 set_option autoImplicit false
 set_option maxRecDepth 20000
 
 section
-variable (o : Nat) (r : Rule) (sv : List Val → Val) (Ok : List Val → Prop)
+variable (o : Nat) (r : Rule) (sv : List Val → List Val) (Ok : List Val → Prop)
 
 /-- An op that does not block, at contents `q`. -/
 structure NBD (q : List Val) (op : Op) (rest : List Op) where
   q' : List Val
   f : Heap → Heap
   es : List (Nat × Nat × Val)
-  ch : FC (fun _ => True) (cBV o (sv q) ((op :: rest).map Op.toVal))
-    (fun φ => cBV o (sv q') (rest.map Op.toVal) (reH φ (f φ.H)))
+  ch : FC (fun _ => True) (cBL o (sv q) ((op :: rest).map Op.toVal))
+    (fun φ => cBL o (sv q') (rest.map Op.toVal) (reH φ (f φ.H)))
   spec : specOp r q op = some (es, q')
   ev : ∀ H, events (f H).out = events H.out ++ es
   sh : ∀ H, (f H).conts = H.conts ∧ (f H).ready = H.ready ∧ (f H).broken = H.broken ∧
@@ -57,7 +57,7 @@ structure BlkD (q : List Val) (op : Op) (rest : List Op) where
   B : Nat → CFr CM → LS
   C : Nat → Nat → CFr CM → LS
   D : Nat → Nat → CFr CM → LS
-  hA : FC (fun _ => True) (cBV o (sv q) ((op :: rest).map Op.toVal))
+  hA : FC (fun _ => True) (cBL o (sv q) ((op :: rest).map Op.toVal))
     (fun w => B w.H.conts.length (reH w { w.H with conts := w.H.conts ++ [cellC] }))
   hB : ∀ c, FC (HasCell c) (B c) (fun w => C c w.H.handles (reH w { w.H with handles := w.H.handles + 1 }))
   hC : ∀ c hd, FC (HasCell c) (C c hd) (D c hd)
@@ -67,27 +67,42 @@ structure BlkD (q : List Val) (op : Op) (rest : List Op) where
   dOut : ∀ c hd w, events (D c hd w).1.heap.out = events w.H.out ++ blockEvs op
   spec : specOp r q op = none
 
+/-- An op that blocks with one allocation (track Q7): the cont cell of `IOCont`, then a chain to
+a suspended state at `EndFiber`. The `Async` queues block this way (`F.cont`/`F.async`, no
+`Deferred` and no handle). -/
+structure Blk1D (q : List Val) (op : Op) (rest : List Op) where
+  B : Nat → CFr CM → LS
+  D : Nat → CFr CM → LS
+  hA : FC (fun _ => True) (cBL o (sv q) ((op :: rest).map Op.toVal))
+    (fun w => B w.H.conts.length (reH w { w.H with conts := w.H.conts ++ [cellC] }))
+  hB : ∀ c, FC (HasCell c) (B c) (D c)
+  tB : ∀ c, TrC (B c)
+  dF : ∀ c w, HasCell c w → BlkW (D c w) w
+  dOut : ∀ c w, events (D c w).1.heap.out = events w.H.out ++ blockEvs op
+  spec : specOp r q op = none
+
 /-- The dispatcher of a kind. -/
 def Disp : Prop :=
-  ∀ q op rest, Ok q → op ≠ .cede → Nonempty (NBD o r sv Ok q op rest) ∨ Nonempty (BlkD o r sv q op rest)
+  ∀ q op rest, Ok q → op ≠ .cede →
+    Nonempty (NBD o r sv Ok q op rest) ∨ Nonempty (BlkD o r sv q op rest) ∨ Nonempty (Blk1D o r sv q op rest)
 
 end
 
 section
-variable {o : Nat} {r : Rule} {s₀ : List Op} {sv : List Val → Val} {Ok : List Val → Prop}
+variable {o : Nat} {r : Rule} {s₀ : List Op} {sv : List Val → List Val} {Ok : List Val → Prop}
 
 /-- The child's segments: precondition, start, end, bookkeeping, rank. -/
-inductive CSeg (o : Nat) (r : Rule) (s₀ : List Op) (sv : List Val → Val) (Ok : List Val → Prop) :
+inductive CSeg (o : Nat) (r : Rule) (s₀ : List Op) (sv : List Val → List Val) (Ok : List Val → Prop) :
     (CFr CM → Prop) → (CFr CM → LS) → (CFr CM → LS) → (CFr CM → Prop) → Nat → Prop
   | bnd (q : List Val) (rest : List Op) :
-      CSeg o r s₀ sv Ok (fun _ => True) (cBV o (sv q) (rest.map Op.toVal)) (cBV o (sv q) (rest.map Op.toVal))
+      CSeg o r s₀ sv Ok (fun _ => True) (cBL o (sv q) (rest.map Op.toVal)) (cBL o (sv q) (rest.map Op.toVal))
         (fun w => BK r s₀ w.H.out q rest ∧ Ok q) (5 * rest.length)
   | nb (q : List Val) (op : Op) (rest : List Op) (d : NBD o r sv Ok q op rest) :
-      CSeg o r s₀ sv Ok (fun _ => True) (cBV o (sv q) ((op :: rest).map Op.toVal))
-        (fun φ => cBV o (sv d.q') (rest.map Op.toVal) (reH φ (d.f φ.H)))
+      CSeg o r s₀ sv Ok (fun _ => True) (cBL o (sv q) ((op :: rest).map Op.toVal))
+        (fun φ => cBL o (sv d.q') (rest.map Op.toVal) (reH φ (d.f φ.H)))
         (fun w => BK r s₀ w.H.out q (op :: rest)) (5 * rest.length + 4)
   | bA (q : List Val) (op : Op) (rest : List Op) (d : BlkD o r sv q op rest) :
-      CSeg o r s₀ sv Ok (fun _ => True) (cBV o (sv q) ((op :: rest).map Op.toVal))
+      CSeg o r s₀ sv Ok (fun _ => True) (cBL o (sv q) ((op :: rest).map Op.toVal))
         (fun w => d.B w.H.conts.length (reH w { w.H with conts := w.H.conts ++ [cellC] }))
         (fun w => BK r s₀ w.H.out q (op :: rest)) (5 * rest.length + 4)
   | bB (q : List Val) (op : Op) (rest : List Op) (d : BlkD o r sv q op rest) (c : Nat) :
@@ -95,12 +110,18 @@ inductive CSeg (o : Nat) (r : Rule) (s₀ : List Op) (sv : List Val → Val) (Ok
         (fun w => BK r s₀ w.H.out q (op :: rest)) (5 * rest.length + 3)
   | bC (q : List Val) (op : Op) (rest : List Op) (d : BlkD o r sv q op rest) (c hd : Nat) :
       CSeg o r s₀ sv Ok (HasCell c) (d.C c hd) (d.D c hd) (fun w => BK r s₀ w.H.out q (op :: rest)) (5 * rest.length + 2)
+  | b1A (q : List Val) (op : Op) (rest : List Op) (d : Blk1D o r sv q op rest) :
+      CSeg o r s₀ sv Ok (fun _ => True) (cBL o (sv q) ((op :: rest).map Op.toVal))
+        (fun w => d.B w.H.conts.length (reH w { w.H with conts := w.H.conts ++ [cellC] }))
+        (fun w => BK r s₀ w.H.out q (op :: rest)) (5 * rest.length + 4)
+  | b1B (q : List Val) (op : Op) (rest : List Op) (d : Blk1D o r sv q op rest) (c : Nat) :
+      CSeg o r s₀ sv Ok (HasCell c) (d.B c) (d.D c) (fun w => BK r s₀ w.H.out q (op :: rest)) (5 * rest.length + 3)
   | cS (q : List Val) (rest : List Op) :
-      CSeg o r s₀ sv Ok (fun _ => True) (cBV o (sv q) ((Op.cede :: rest).map Op.toVal))
-        (cedeF o (sv q) (rest.map Op.toVal)) (fun w => BK r s₀ w.H.out q (.cede :: rest) ∧ Ok q)
+      CSeg o r s₀ sv Ok (fun _ => True) (cBL o (sv q) ((Op.cede :: rest).map Op.toVal))
+        (cedeL o (sv q) (rest.map Op.toVal)) (fun w => BK r s₀ w.H.out q (.cede :: rest) ∧ Ok q)
         (5 * rest.length + 4)
   | cT (q : List Val) (rest : List Op) :
-      CSeg o r s₀ sv Ok (fun _ => True) (cedeF o (sv q) (rest.map Op.toVal)) (cedeF o (sv q) (rest.map Op.toVal))
+      CSeg o r s₀ sv Ok (fun _ => True) (cedeL o (sv q) (rest.map Op.toVal)) (cedeL o (sv q) (rest.map Op.toVal))
         (fun w => BK r s₀ w.H.out q (.cede :: rest) ∧ Ok q) (5 * rest.length + 3)
 
 theorem rootKeep_set {H H' : Heap} {c : Nat} {x : ContState} (hc : H.conts[c]? = some cellC)
@@ -112,7 +133,7 @@ theorem rootKeep_set {H H' : Heap} {c : Nat} {x : ContState} (hc : H.conts[c]? =
   · simp [ei, hv]
 
 /-- A child position: a family on a segment, with precondition and bookkeeping, transparent. -/
-def CP (o : Nat) (r : Rule) (s₀ : List Op) (sv : List Val → Val) (Ok : List Val → Prop)
+def CP (o : Nat) (r : Rule) (s₀ : List Op) (sv : List Val → List Val) (Ok : List Val → Prop)
     (U : CFr CM → LS) (w : CFr CM) : Prop :=
   ∃ P S T J n, CSeg o r s₀ sv Ok P S T J n ∧ OnF {} cmm qenv TrC P S U T ∧ P w ∧ J w ∧ TrC U
 
@@ -124,16 +145,18 @@ theorem cseg_chain {P : CFr CM → Prop} {S T : CFr CM → LS} {J : CFr CM → P
   | bA q op rest d => exact d.hA
   | bB q op rest d c => exact d.hB c
   | bC q op rest d c hd => exact d.hC c hd
-  | cS q rest => exact cede_F o (sv q) (rest.map Op.toVal)
+  | b1A q op rest d => exact d.hA
+  | b1B q op rest d c => exact d.hB c
+  | cS q rest => exact cedeL_F o (sv q) (rest.map Op.toVal)
   | cT => exact .refl _
 
-theorem cedeF_trC (sv' : Val) (rest : List Val) : TrC (cedeF o sv' rest) :=
-  ⟨fun _ _ => rfl, fun _ => ⟨rfl, rfl, rfl⟩⟩
+theorem cedeF_trC (sv' : List Val) (rest : List Val) : TrC (cedeL o sv' rest) := cedeL_trC o sv' rest
 
 theorem cseg_trS {P : CFr CM → Prop} {S T : CFr CM → LS} {J : CFr CM → Prop} {n : Nat}
     (h : CSeg o r s₀ sv Ok P S T J n) : TrC S := by
   cases h with
-  | bnd | nb | bA | cS => exact cBV_trC _ _ _
+  | bnd | nb | bA | b1A | cS => exact cBL_trC _ _ _
+  | b1B q op rest d c => exact d.tB c
   | bB q op rest d c => exact d.tB c
   | bC q op rest d c hd => exact d.tC c hd
   | cT => exact cedeF_trC _ _
@@ -147,6 +170,8 @@ theorem cseg_frame {P : CFr CM → Prop} {S T : CFr CM → LS} {J : CFr CM → P
   | bnd | nb | bA | cS | cT => exact ⟨trivial, hJ⟩
   | bB q op rest d c => exact ⟨hr c hP, hJ⟩
   | bC q op rest d c hd => exact ⟨hr c hP, hJ⟩
+  | b1A => exact ⟨trivial, hJ⟩
+  | b1B q op rest d c => exact ⟨hr c hP, hJ⟩
 
 /-- The frame relation of a cut: the root's view is kept. -/
 def FrRel (w w' : CFr CM) : Prop :=
@@ -169,29 +194,29 @@ theorem schg_of {U U' : CFr CM → LS} (hU : TrC U) (hU' : TrC U') {w w' : CFr C
   · rw [e1, e2]; exact h7
 
 /-- A terminal position: a block, a `cede`, or the end of the script. -/
-def Term (o : Nat) (r : Rule) (s₀ : List Op) (sv : List Val → Val) (Ok : List Val → Prop) (s : LS) : Prop :=
+def Term (o : Nat) (r : Rule) (s₀ : List Op) (sv : List Val → List Val) (Ok : List Val → Prop) (s : LS) : Prop :=
   CedeOK (CP o r s₀ sv Ok) s ∨
   (s.2 = .endFiber ∧ events s.1.heap.out = (specRun r [] s₀).1 ∧ (specRun r [] s₀).2 = true) ∨
-  (∃ q w, s = cBV o (sv q) [] w ∧ BK r s₀ s.1.heap.out q [] ∧ Ok q)
+  (∃ q w, s = cBL o (sv q) [] w ∧ BK r s₀ s.1.heap.out q [] ∧ Ok q)
 
 /-- The `cede` terminal: `run()` after the cede at any later world is the next boundary. -/
 theorem cedeT_ok (q : List Val) (rest : List Op) (w : CFr CM) (hb : BK r s₀ w.H.out q (.cede :: rest)) (hok : Ok q) :
-    CedeOK (CP o r s₀ sv Ok) (cedeF o (sv q) (rest.map Op.toVal) w) := by
+    CedeOK (CP o r s₀ sv Ok) (cedeL o (sv q) (rest.map Op.toVal) w) := by
   refine ⟨QueueSegs.cede_mcstep o w.rt w.cbs w.fs _ _, ?_⟩
   intro cbs fs h hown _
-  have hr : h.refs = [sv q] := ((ownC_self_iff _ _).mp hown).1
+  have hr : h.refs = sv q := ((ownC_self_iff _ _).mp hown).1
   have ho : h.out = w.H.out := ((ownC_self_iff _ _).mp hown).2.1
-  refine ⟨cBV o (sv q) (rest.map Op.toVal), ⟨.cedeR, cbs, fs, h⟩, ?_, ?_, ?_, rfl, rfl⟩
-  · have := QueueSegs.cede_resume o w.rt cbs w.fs fs { w.H with refs := [sv q] } h (rest.map Op.toVal)
-    have eh : ({ h with refs := [sv q] } : Heap) = h := by rw [← hr]
+  refine ⟨cBL o (sv q) (rest.map Op.toVal), ⟨.cedeR, cbs, fs, h⟩, ?_, ?_, ?_, rfl, rfl⟩
+  · have := QueueSegs.cede_resume o w.rt cbs w.fs fs { w.H with refs := sv q } h (rest.map Op.toVal)
+    have eh : ({ h with refs := sv q } : Heap) = h := by rw [← hr]
     refine this.trans ?_
-    show _ = StepResult.continue ⟨(QueueSegs.cBH o .cedeR cbs fs { h with refs := [sv q] } (rest.map Op.toVal)).1,
-      (QueueSegs.cBH o .cedeR cbs fs { h with refs := [sv q] } (rest.map Op.toVal)).2, 512, 1024, false⟩
+    show _ = StepResult.continue ⟨(QueueSegs.cBH o .cedeR cbs fs { h with refs := sv q } (rest.map Op.toVal)).1,
+      (QueueSegs.cBH o .cedeR cbs fs { h with refs := sv q } (rest.map Op.toVal)).2, 512, 1024, false⟩
     rw [eh]
-  · refine ⟨_, _, _, _, _, .bnd q rest, onF_start (.refl _), trivial, ⟨?_, hok⟩, cBV_trC _ _ _⟩
+  · refine ⟨_, _, _, _, _, .bnd q rest, onF_start (.refl _), trivial, ⟨?_, hok⟩, cBL_trC _ _ _⟩
     have hs : specOp r q .cede = some ([], q) := rfl
     exact bk_step hb hs (by simp [ho])
-  · show ({ h with refs := [sv q] } : Heap) = h
+  · show ({ h with refs := sv q } : Heap) = h
     rw [← hr]
 
 theorem rootKeep_append (H : Heap) (v : ContState) : RootKeep H { H with conts := H.conts ++ [v] } :=
@@ -208,7 +233,7 @@ theorem cseg_end (hd : Disp o r sv Ok) {P : CFr CM → Prop} {S T : CFr CM → L
   | bnd q rest =>
     obtain ⟨hb, hok⟩ := hJ
     cases rest with
-    | nil => exact .inr (.inl ⟨cBV_trC _ _ _, .inr (.inr ⟨q, w, rfl, hb, hok⟩)⟩)
+    | nil => exact .inr (.inl ⟨cBL_trC _ _ _, .inr (.inr ⟨q, w, rfl, hb, hok⟩)⟩)
     | cons op rest' =>
       by_cases hc : op = .cede
       · subst hc
@@ -216,8 +241,11 @@ theorem cseg_end (hd : Disp o r sv Ok) {P : CFr CM → Prop} {S T : CFr CM → L
       · rcases hd q op rest' hok hc with hn | hn
         · obtain ⟨d⟩ := hn
           exact .inl ⟨_, _, _, _, _, w, .nb q op rest' d, by simp; omega, rfl, trivial, hb, FrRel.refl w⟩
-        · obtain ⟨d⟩ := hn
-          exact .inl ⟨_, _, _, _, _, w, .bA q op rest' d, by simp; omega, rfl, trivial, hb, FrRel.refl w⟩
+        · rcases hn with hn | hn
+          · obtain ⟨d⟩ := hn
+            exact .inl ⟨_, _, _, _, _, w, .bA q op rest' d, by simp; omega, rfl, trivial, hb, FrRel.refl w⟩
+          · obtain ⟨d⟩ := hn
+            exact .inl ⟨_, _, _, _, _, w, .b1A q op rest' d, by simp; omega, rfl, trivial, hb, FrRel.refl w⟩
   | nb q op rest d =>
     obtain ⟨s1, s2, s3, s4, s5⟩ := d.sh w.H
     refine .inl ⟨_, _, _, _, _, reH w (d.f w.H), .bnd d.q' rest, by omega, rfl, trivial,
@@ -230,6 +258,11 @@ theorem cseg_end (hd : Disp o r sv Ok) {P : CFr CM → Prop} {S T : CFr CM → L
       rfl, rfl, rfl, rfl, rfl, Nat.le_succ _, rootKeep_refl _ _ rfl⟩
   | bC q op rest d c hd' =>
     exact .inr (.inr ⟨d.dF c hd' w hP, bk_block hJ d.spec (d.dOut c hd' w)⟩)
+  | b1A q op rest d =>
+    exact .inl ⟨_, _, _, _, _, _, .b1B q op rest d w.H.conts.length, by omega, rfl, getElem?_append_cell _ _, hJ,
+      rfl, rfl, rfl, rfl, rfl, Nat.le_refl _, rootKeep_append _ _⟩
+  | b1B q op rest d c =>
+    exact .inr (.inr ⟨d.dF c w hP, bk_block hJ d.spec (d.dOut c w)⟩)
   | cS q rest => exact .inl ⟨_, _, _, _, _, w, .cT q rest, by omega, rfl, trivial, hJ, FrRel.refl w⟩
   | cT q rest => exact .inr (.inl ⟨cedeF_trC _ _, .inl (cedeT_ok q rest w hJ.1 hJ.2)⟩)
 
@@ -269,11 +302,11 @@ theorem cnorm (hd : Disp o r sv Ok) (U : CFr CM → LS) (w : CFr CM) (hU : CP o 
 /-- The child interface from a dispatcher and the drain chains. -/
 def mkChildI (hd : Disp o r sv Ok) (hok0 : Ok [])
     (drStep : ∀ a q (c : Fiber CM), Ok (a :: q) → Ok q ∧
-      FD c (fun _ => True) (drD o (sv (a :: q)) c)
-        (fun φ => drD o (sv q) c (reD φ { φ.H with out := ev evDrained 0 a :: φ.H.out })))
+      FD c (fun _ => True) (drL o (sv (a :: q)) c)
+        (fun φ => drL o (sv q) c (reD φ { φ.H with out := ev evDrained 0 a :: φ.H.out })))
     (drEnd : ∀ (c : Fiber CM), Ok [] →
-      FD c (fun _ => True) (drD o (sv []) c)
-        (fun φ => rootEnd { φ.H with refs := [sv []], trace := .outcomeCb .root (.succeeded .unit) :: φ.H.trace }
+      FD c (fun _ => True) (drL o (sv []) c)
+        (fun φ => rootEnd { φ.H with refs := sv [], trace := .outcomeCb .root (.succeeded .unit) :: φ.H.trace }
           [φ.g, c])) : ChildI o r s₀ where
   sv := sv
   Ok := Ok
@@ -286,7 +319,7 @@ def mkChildI (hd : Disp o r sv Ok) (hok0 : Ok [])
   cls := cnorm hd
   init := fun cbs fs H ho =>
     ⟨_, _, _, _, _, .bnd [] s₀, onF_start (.refl _), trivial, ⟨by simp only; rw [ho]; exact bk_init r s₀, hok0⟩,
-      cBV_trC _ _ _⟩
+      cBL_trC _ _ _⟩
   drStep := drStep
   drEnd := drEnd
 
