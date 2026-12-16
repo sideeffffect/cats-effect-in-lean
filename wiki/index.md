@@ -8,7 +8,7 @@ How this project works: synthesis, agent loop, difftest design. Start here.
 |---------|---------|---------|
 | [Lessons for Cats Effect in Lean](methodology/lessons-for-cats-effect.md) | Top-level synthesis: what to copy, what is new for CE, order of work | 2026-11-10 |
 | [Agent workflow and review protocol](methodology/agent-workflow.md) | Inventory → mirror → difftest → prove/refute → review; rubric; bug records; no upstream filing | 2026-12-15 |
-| [Project plan](methodology/project-plan.md) | Step-by-step plan: phases 0–9, gates, risks, user decisions; started 2026-11-10 | 2026-12-14 |
+| [Project plan](methodology/project-plan.md) | Step-by-step plan: phases 0–9, gates, risks, user decisions; started 2026-11-10 | 2026-12-16 |
 | [Phase 5 gate report](methodology/phase5-gate-report.md) | Gate PASS (review batch 3), user-approved 2026-11-10: 9/9 FAITHFUL, 3 calibration bugs refuted + reproduced, CE-0004, metrics, caveats | 2026-11-10 |
 | [Phase 6 gate report](methodology/phase6-gate-report.md) | Draft, review batch 10: gate PASS with conditions; 25/25 Phase 6 entries FAITHFUL (1 proven, 3 refuted, 21 open); CE-0005, CE-0020, CE-0030 reproduced; difftest v2 counts; caveats | 2026-11-15 |
 | [Phase 7 batch 7.1 gate report](methodology/phase7-batch1-gate-report.md) | Gate PASSED 2026-11-25 (review batch 15, conditions C2 and C3 closed); 35/35 entries FAITHFUL as statements (0 proven, 1 refuted, 34 open); all 5 batteries complete; CE-0060 reproduced; difftest counts | 2026-11-25 |
@@ -20,7 +20,7 @@ How this project works: synthesis, agent loop, difftest design. Start here.
 | [Differential testing](methodology/differential-testing.md) | Lean-vs-CE difftest harness, generator, driver, results; v1 ops ≥ 65,960 agreeing cases each; preempt coverage via small runtime thresholds; triage bins | 2026-12-14 |
 | [Difftest program format v0](methodology/difftest-program-format.md) | JSON AST v0 (values, ops → exact IO terms, user-fn table, trace events); Scala runner modes replay/testcontrol; commands, limits; v2 ops of the Phase 7 tracks (track H: `hs*`) | 2026-12-14 |
 | [Inventory](methodology/inventory.md) | inventory/inventory.csv: columns, scope, exclusion rules, how to regenerate, counts (3,255 rows) | 2026-11-10 |
-| [Registry and audit](methodology/registry-and-audit.md) | Registry Entry fields; audit checks exact theorem type, axioms, module prefixes, bug record, inventory cross-check; self-test fixtures; CI | 2026-11-15 |
+| [Registry and audit](methodology/registry-and-audit.md) | Registry Entry fields; audit checks exact theorem type, axioms, module prefixes, bug record, inventory cross-check; self-test fixtures; CI; sharded paranoid heavy workflow and its coverage check (decision 86, track K2) | 2026-12-16 |
 
 ## cats-effect
 
@@ -73,7 +73,7 @@ Lean 4 toolchain facts and proof hygiene.
 | Article | Summary | Updated |
 |---------|---------|---------|
 | [Lean v4.35.0 toolchain](lean/toolchain-v4-35.md) | lake check (+ bwrap/AppArmor failure), vcgen, native_decide axioms, recursion styles | 2026-11-10 |
-| [Proof hygiene and agent tooling](lean/proof-hygiene-and-agent-tooling.md) | Forbidden tactics, axiom audit, CI gates (incl. this repo's CI), lean-lsp-mcp, lean4-skills, Plausible; no `import Lean` in the default target (nanoda memory, track K) | 2026-12-15 |
+| [Proof hygiene and agent tooling](lean/proof-hygiene-and-agent-tooling.md) | Forbidden tactics, axiom audit, CI gates (incl. this repo's CI), lean-lsp-mcp, lean4-skills, Plausible; no `import Lean` in the default target (nanoda memory, track K); external kernel limits on heavy proofs, export-prefix bisection (track K2) | 2026-12-16 |
 | [Kernel evaluation of the model](lean/kernel-evaluation.md) | Toy spike: decide +kernel for runs/witnesses (5k steps in 6 s), decide_cbv memoizes schedule enumeration; design rules; free variables stop GMP, print closure ids symbolically, keep env abstract (track P, Phase 8); symbolic runs over families: abstract decoders, one-motive rewrites, `Decidable` instances by hypotheses, Meta whnf for matches with free variables, `Elab.async false`, kill the process tree (track P2); `Nat.succ j` not `j + 1`, free ids by hypotheses, loop context unified from the run (track P3); `msym_run`/`msym_eq` for one fiber among several, projection blockers, one-line structure literals (track Q); keep decoded object ids free, `scriptIO` targets by `cases rest <;> rfl`, decoder hypotheses on free state values (track Q2) | 2026-12-15 |
 | [Certificate checks of closed state sets](lean/certificate-checker.md) | CertP: untrusted BFS generator + linear kernel check (tree replay, edge indices), chunking (EdgesUpTo), cost per state; proves uncancelableRaceNotInherited; refutes a one-sided `acTwin` variant | 2026-12-14 |
 

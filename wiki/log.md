@@ -809,3 +809,7 @@
 ## [2026-12-15] ingest | Phase 8 batch 8.7 gate and batch 8.8 start
 - Added: raw/project-decisions/2026-12-15-phase8-batch8-start.md (decisions 87–88)
 - Updated: methodology/project-plan.md (review 27: batch 8.7 gate PASS on C1–C3; batch 8.8 = tracks N3 and Q3; K2 continues)
+
+## [2026-12-16] ingest | Track K2: sharded paranoid heavy workflow (decision 86)
+- Added: raw/project-decisions/2026-12-15-track-k2-sharded-paranoid-heavy.md (runs 49538334680, 49555466426, 49651455308; local nanoda, con-ron, leanchecker-paranoid measurements)
+- Updated: methodology/registry-and-audit.md (sharded workflow, coverage check, realized-constant gotcha), lean/proof-hygiene-and-agent-tooling.md (external kernel limits, nanoda one thread, `--progress`, export-prefix bisection), methodology/project-plan.md (K2 result, Q7)
