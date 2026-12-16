@@ -19,6 +19,14 @@ The invariant has three phases:
   woken by the join callback, or on a chain after the join (`DSeg`, frame `DFr`), or done.
 
 The ready list holds fiber 0 iff the root can run and fiber 1 iff the child can run (`RLb`).
+Track Q11 (batch 8.16): the proof is generic in the harness. Every root and child family is a
+function of `HI : OneChildHarness.Harness` (its five closure terms `HI.N` and environment
+`HI.env`), and each step of the harness's fixed code is a field of `HI` (proved per instance by
+a symbolic run: `QueueHI.qHI` for the Queue harness, `DequeueHI.dHI` for the Dequeue harness).
+The final specification is a value `Sp` (events and the blocked flag) and the bookkeeping at
+the end of the script is `BKe Sp out q` (`QueueSpecSteps`; for the Queue harness
+`Sp = specRun r [] s`, and `BKe` is `BK r s out q []` by definition). The only Queue-specific
+lemma left here is `qq_seq` (it reads `Props.Phase7.Queue.events`).
 -/
 
 namespace CatsEffectInLean.Proofs.Phase8.QueueConcCore
