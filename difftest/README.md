@@ -11,7 +11,7 @@ The Lean model and the real Cats Effect run the same generated programs. Method:
   - `typecheck.py` — scope and type checker. Each generated case must pass it (decision 8).
   - `drive.py` — subcommands `run`, `check`, `scala-check`, `shrink`, `corpus`.
   - `mock_lean.py` — a fake Lean side with planted faults, for the self-test only.
-  - `selftest.py` — fast self-test (about 15 s). CI runs it after `sbt -batch test`.
+  - `selftest.py` — fast self-test (about 30 s, limit 60 s). CI runs it after `sbt -batch test`. It sets `DIFFTEST_JAVA_OPTS=-XX:TieredStopAtLevel=1` (C1 JIT only, for short runs; `run.sh` passes it to `java`).
 - `corpus/` — shrunk cases that disagreed (regression corpus). `known-*.json`: known model bugs in `CatsEffectInLean/` (`drive.py` `KNOWN_MODEL_BUGS`).
 
 ## Commands

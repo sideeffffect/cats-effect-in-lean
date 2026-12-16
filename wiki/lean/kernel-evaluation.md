@@ -135,6 +135,16 @@ Found while proving `acSeqSpec` (2026-12-14, [Phase 8 proofs](../methodology/pha
 - A transparent family gives `F w = setC (F w) w` (`FamFrame.trC_eq`): its shared fields are the frame's. So only steps into a non-transparent (cut) family change shared fields.
 - Source: [track Q5 notes](../../raw/project-decisions/2026-12-15-phase8-track-q5-notes.md).
 
+## Coupling proof (track Q6, Phase 8)
+
+- Classify a fiber's position by an inductive of segments with a rank and strong induction (`Nat.strongRecOn`) with `onF_next`; `cases` on a concrete `FChain` fails.
+- A state that writes the fiber's own heap cell is not transparent. Give it a separate invariant case (one `MStep` to a suspended state with field equalities) instead of a `TrC` family.
+- A section `variable (h : …)` used only in a theorem's proof is not included: write `include h in`. A `def` includes it from its body.
+- `rcases h with ⟨d⟩ | ⟨d⟩` does not destruct `Nonempty`; use `rcases h with h | h`, then `obtain ⟨d⟩ := h`.
+- Implicit-first structures: `RB o g` misparses when `o` is implicit; write `RB (o := o) g`.
+- `simp` with `hn : ¬ q.length < cap` after `q = a :: q'` leaves `cap ≤ q'.length + 1`: derive it first (`simp at hn; omega`).
+- Source: [track Q6 notes](../../raw/project-decisions/2026-12-15-phase8-track-q6-notes.md).
+
 ## Open points
 
 - `decide_cbv` memory grows with state size (7 GB at 48,000 three-fiber states). Large real states may need a compact state encoding or symmetry reduction.
