@@ -905,3 +905,7 @@
 ## [2026-12-16] ingest | Phase 8 batch 8.13 track Q8: `std.Queue.twinSeq` false in the model, progress for every queue kind
 - Added: raw/project-decisions/2026-12-16-phase8-track-q8-notes.md (result, progress lemma, real-library check, missing out lemma, Lean findings); spikes/queue-twin-seq/README.md
 - Updated: methodology/phase8-proofs.md (track Q8 section, Limits, Raw), lean/kernel-evaluation.md (ranked progress section), cats-effect/queue-families-model.md (twinSeq status), index.md
+
+## [2026-12-16] review | Track K2 workflow change (sharded paranoid heavy), independent check
+- Added: review/2026-12-16-review-k2-workflow.md (branch `track-k2` at 2cba0a4 vs origin/main 98d354c; verdict PASS: no check, kernel, axiom allowlist, timeout or coverage requirement weakened; notes N1–N4)
+- Updated: lean/proof-hygiene-and-agent-tooling.md (link to the review), index.md

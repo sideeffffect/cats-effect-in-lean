@@ -52,6 +52,8 @@ No recursive `def` in a heavy module (run 46364015830): Lean 4.35 adds `<f>._uns
 
 Raw: [track K note](../../raw/project-decisions/2026-12-15-track-k-paranoid-nanoda-memory.md).
 
+Track K2 (sharded `paranoid-heavy.yml`, decision 86): an independent review of the workflow diff ([review](../../review/2026-12-16-review-k2-workflow.md), 2026-12-16) found no dropped or weakened check, kernel, axiom allowlist, timeout or coverage requirement (verdict PASS). Coverage rule: the union of the shard export roots must contain the full `tools/HeavyDecls.lean` list; extra realized roots are checked in addition.
+
 ## See Also
 
 - [Lean v4.35.0 toolchain](toolchain-v4-35.md)
