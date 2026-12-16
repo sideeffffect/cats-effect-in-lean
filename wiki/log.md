@@ -909,3 +909,7 @@
 ## [2026-12-16] ingest | Track K2: sharded paranoid heavy workflow (decision 86)
 - Added: raw/project-decisions/2026-12-15-track-k2-sharded-paranoid-heavy.md (runs 49538334680, 49555466426, 49651455308; local nanoda, con-ron, leanchecker-paranoid measurements)
 - Updated: methodology/registry-and-audit.md (sharded workflow, coverage check, realized-constant gotcha), lean/proof-hygiene-and-agent-tooling.md (external kernel limits, nanoda one thread, `--progress`, export-prefix bisection), methodology/project-plan.md (K2 result, Q7)
+
+## [2026-12-16] review | Track K2 workflow change (sharded paranoid heavy), independent check
+- Added: review/2026-12-16-review-k2-workflow.md (branch `track-k2` at 2cba0a4 vs origin/main 98d354c; verdict PASS: no check, kernel, axiom allowlist, timeout or coverage requirement weakened; notes N1–N4)
+- Updated: lean/proof-hygiene-and-agent-tooling.md (link to the review), index.md
