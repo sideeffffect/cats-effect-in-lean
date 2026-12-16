@@ -1,7 +1,7 @@
 # guarantee and bracket model, CE-0005 and CE-0160
 
 > Sources: Cats Effect source at v3.7.1 (`IO.scala:338-371`, `:496-530`, `:967-972`, `:1826-1830`, `:2023-2064`; `kernel/.../MonadCancel.scala:344-456`; `laws/.../MonadCancelLaws.scala:28-29`); own Lean work and scala-cli runs, 2026-11-10
-> Raw: [Phase 8 track N10 notes](../../raw/project-decisions/2026-12-16-phase8-track-n10-notes.md); [Phase 8 track N8 notes](../../raw/project-decisions/2026-12-16-phase8-track-n8-notes.md); [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md); [Review batch 6 notes](../../raw/project-decisions/2026-11-14-review-batch-6-notes.md); [Track G notes](../../raw/cats-effect/2026-11-10-track-g-bracket-notes.md); [Review 4 fix notes](../../raw/cats-effect/2026-11-10-track-g-review4-fix-notes.md); [Phase 8 track N notes](../../raw/project-decisions/2026-12-15-phase8-track-n-notes.md); [Phase 8 track N3 notes](../../raw/project-decisions/2026-12-15-phase8-track-n3-notes.md)
+> Raw: [Review batch 35 notes](../../raw/project-decisions/2026-12-16-review-batch-35-notes.md); [Phase 8 track N10 notes](../../raw/project-decisions/2026-12-16-phase8-track-n10-notes.md); [Phase 8 track N8 notes](../../raw/project-decisions/2026-12-16-phase8-track-n8-notes.md); [Review batch 28 notes](../../raw/project-decisions/2026-12-15-review-batch-28-notes.md); [Review batch 6 notes](../../raw/project-decisions/2026-11-14-review-batch-6-notes.md); [Track G notes](../../raw/cats-effect/2026-11-10-track-g-bracket-notes.md); [Review 4 fix notes](../../raw/cats-effect/2026-11-10-track-g-review4-fix-notes.md); [Phase 8 track N notes](../../raw/project-decisions/2026-12-15-phase8-track-n-notes.md); [Phase 8 track N3 notes](../../raw/project-decisions/2026-12-15-phase8-track-n3-notes.md)
 
 ## Overview
 
@@ -51,6 +51,7 @@ Track N10 (Phase 8 batch 8.15; review batch 34 N5). `IO#guaranteeCase` calls `fi
 - `Model/Bracket.lean` is unchanged: variant 0 already mirrors the eager call. No heavy module was rebuilt.
 - Real library: `reproducers/CE-0160` REPRODUCED on 3.7.1, series/3.x, series/3.7.x, 3.6.3, 3.5.7. `SyncIO` (kernel default) has the same throw-vs-raise asymmetry without a report (probe K/K2). Priority low. Record: `bugs/CE-0160.yaml`.
 - Not filed (track N5 A4 class): `finalizer(Outcome.canceled)` is called on every run, also without a cancel (`IO.scala:525`); a finalizer that throws for `Canceled` fails a successful source (track N10 probe R2).
+- Review batch 35 ([review](../../review/2026-12-16-review-batch-35.md)): FAITHFUL (refuted). The `IO#bracket` Scaladoc (`IO.scala:305-326` at v3.7.1) contradicts itself: its example says the use error is raised and the release error "reported on a side-channel" (supports CE-0160), but its first sentence (`:305-306`) says "the error raised by `release` gets signaled" when both "throw". CE-0160 should cite both (N1). The entry lists `core.IO.bracketCase`, but the Lean statement runs only `guaranteeCaseIO` (N2).
 
 ## Properties
 
