@@ -26,7 +26,7 @@ jobs:
       # - lake test               (only when a test driver exists)
       # - leanchecker             (re-checks the environment with the kernel)
       # - axiom-audit             (only propext, Classical.choice, Quot.sound)
-      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
+      - uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1.8.0
         with:
           build-args: "--wfail"
           leanchecker: "true"
@@ -109,7 +109,7 @@ jobs:
       # choice, gate caveat 3). Each format-v1 op must be in >= 150 agreeing cases. Any mismatch, harness error or hang fails the job. A mismatch of a known
       # model bug fails the job too (decision 32: CI never passes --allow-known-model-bugs). Installs only the Lean
       # toolchain; `cediff` needs the model, not the proofs.
-      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
+      - uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1.8.0
         with:
           auto-config: "false"
       - name: Difftest agreement (Lean model vs Scala)
@@ -154,7 +154,7 @@ jobs:
         entry: ${{ fromJSON(needs.twin-plan.outputs.entries) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
+      - uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1.8.0
         with:
           auto-config: "false"
       - name: Allow bwrap user namespaces
@@ -182,7 +182,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
+      - uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1.8.0
         with:
           auto-config: "false"
       - name: Allow bwrap user namespaces
@@ -263,7 +263,7 @@ jobs:
         entry: ${{ fromJSON(needs.heavy-plan.outputs.modules) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
+      - uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1.8.0
         with:
           auto-config: "false"
       - name: Allow bwrap user namespaces
@@ -291,7 +291,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
+      - uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1.8.0
         with:
           auto-config: "false"
       - name: Allow bwrap user namespaces
