@@ -22,7 +22,7 @@ jobs:
       # `nanoda` input: it guesses the module name from the package name
       # ("cats-effect-in-lean") and lean4export panics. `lake check --paranoid`
       # below runs the bundled nanoda kernel anyway.
-      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
+      - uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1.8.0
 
       - name: Allow bwrap user namespaces
         run: |
