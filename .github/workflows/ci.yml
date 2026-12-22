@@ -94,7 +94,7 @@ jobs:
           cache-dependency-path: |
             difftest/build.sbt
             difftest/project/build.properties
-      - uses: sbt/setup-sbt@67d461eba2c4753196c230e02da850757ba4775e # v1.5.14
+      - uses: sbt/setup-sbt@9491e4c02f17d1c7117b88ca1d882a6eb61c1895 # v1.6.1
       - name: sbt test
         working-directory: difftest
         run: sbt -batch test
